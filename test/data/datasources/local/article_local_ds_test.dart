@@ -1971,4 +1971,80 @@ void main() {
       expect(seen.length, taggedIds.length);
     });
   });
+
+  group('Favorites tag timeline', () {
+    // The 收藏 (heart) action only sets `isStarred` — Favorites has no
+    // taggedItems rows of its own — so its timeline must read the star flag.
+    late int favoritesTagId;
+
+    setUp(() async {
+      favoritesTagId = await testDb.into(testDb.tags).insert(
+            TagsCompanion.insert(
+              name: 'Favorites',
+              isBuiltIn: const Value(true),
+              createdAt: DateTime(2024, 1, 1),
+            ),
+          );
+    });
+
+    Future<int> addItem(String title, int day, {int? accountId, bool starred = false}) {
+      return dataSource.upsert(
+        FeedItemsCompanion.insert(
+          feedId: 1,
+          title: title,
+          url: 'https://example.com/$title',
+          publishedAt: DateTime(2024, 1, day),
+          fetchedAt: DateTime(2024, 1, 1),
+          createdAt: DateTime(2024, 1, 1),
+        ).copyWith(isStarred: Value(starred)),
+        accountId: accountId,
+      );
+    }
+
+    test('returns starred articles, newest first, and nothing else', () async {
+      final starred = await addItem('starred', 2, starred: true);
+      await addItem('plain', 3);
+      final older = await addItem('starred older', 1, starred: true);
+
+      final items = await dataSource.getByTagId(favoritesTagId, limit: 10);
+      expect(items.map((i) => i.id), [starred, older]);
+    });
+
+    test('ignores taggedItems rows written for the favorites tag', () async {
+      final plain = await addItem('plain', 1);
+      await testDb.into(testDb.taggedItems).insert(
+            TaggedItemsCompanion.insert(
+              tagId: favoritesTagId,
+              itemId: plain,
+              taggedAt: DateTime(2024, 1, 1),
+            ),
+          );
+
+      expect(await dataSource.getByTagId(favoritesTagId, limit: 10), isEmpty);
+    });
+
+    test('scopes by the article account when asked', () async {
+      final mine = await addItem('mine', 2, accountId: 42, starred: true);
+      final theirs = await addItem('theirs', 3, accountId: 43, starred: true);
+
+      final scoped =
+          await dataSource.getByTagId(favoritesTagId, accountId: 42, limit: 10);
+      expect(scoped.map((i) => i.id), [mine]);
+      final unscoped = await dataSource.getByTagId(favoritesTagId, limit: 10);
+      expect(unscoped.map((i) => i.id), [theirs, mine]);
+    });
+
+    test('picks the next starred article inside tag_Favorites', () async {
+      final newest = await addItem('newest', 3, starred: true);
+      await addItem('plain', 2);
+      final older = await addItem('older', 1, starred: true);
+
+      final next = await dataSource.getNextArticleId(
+        newest,
+        timelineId: 'tag_$favoritesTagId',
+        accountId: null,
+      );
+      expect(next, older);
+    });
+  });
 }

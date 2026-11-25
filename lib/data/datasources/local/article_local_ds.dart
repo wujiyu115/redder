@@ -4,6 +4,7 @@ import '../../../core/database/app_database.dart';
 import '../../models/feed.dart';
 import '../../models/feed_item.dart';
 import '../../models/filter_matcher.dart';
+import '../../models/tag.dart';
 
 /// Local data source for FeedItem (article) operations using Drift.
 ///
@@ -169,19 +170,56 @@ class ArticleLocalDataSource {
     return query.get();
   }
 
+  /// Whether [tagId] is the built-in "Favorites" tag.
+  ///
+  /// Favorites has no rows of its own in `taggedItems`: starring an article
+  /// sets `FeedItems.isStarred`, and this tag id is only a timeline handle.
+  /// Every reader that used to join `taggedItems` must branch on it.
+  Future<bool> isFavoritesTagId(int tagId) async {
+    final row = await (_db.select(_db.tags)
+          ..where((t) => t.id.equals(tagId) &
+              t.isBuiltIn.equals(true) &
+              t.name.equals(TagNames.favoritesName)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
   /// Gets items carrying [tagId], newest first, paginated in SQL.
   ///
   /// The tag timelines used to resolve every tagged item id first, fetch all of
   /// them in one go and slice in Dart — for a tag with a few hundred saved
   /// articles every `loadMore` re-read the whole set (full rows incl. article
   /// HTML). The join lets SQLite walk the index and return just the page.
+  ///
+  /// The Favorites tag is special-cased to `isStarred`; see
+  /// [isFavoritesTagId].
   Future<List<FeedItem>> getByTagId(
     int tagId, {
     int? limit,
     int? offset,
     bool oldestFirst = false,
     int? accountId,
-  }) {
+  }) async {
+    // Favorites is not a tagging relation: the ♡ button writes
+    // `FeedItems.isStarred` (so remote services stay in sync), and the
+    // Favorites entry in the sidebar is a view over that flag. Reading
+    // `taggedItems` for it returned an empty list forever — nothing ever wrote
+    // those rows.
+    if (await isFavoritesTagId(tagId)) {
+      final starredQuery = _db.select(_db.feedItems)
+        ..where((t) => t.isStarred.equals(true))
+        ..orderBy([
+          (t) => oldestFirst
+              ? OrderingTerm.asc(t.publishedAt)
+              : OrderingTerm.desc(t.publishedAt),
+        ]);
+      if (accountId != null) {
+        starredQuery.where((t) => t.accountId.equals(accountId));
+      }
+      if (limit != null) starredQuery.limit(limit, offset: offset ?? 0);
+      return starredQuery.get();
+    }
+
     final query = _db.select(_db.feedItems).join([
       innerJoin(
         _db.taggedItems,
@@ -515,12 +553,17 @@ class ArticleLocalDataSource {
     } else if (timelineId.startsWith('tag_')) {
       final tagId = int.tryParse(timelineId.substring(4));
       if (tagId != null) {
-        final taggedItemIds = await (_db.select(_db.taggedItems)
-              ..where((ti) => ti.tagId.equals(tagId)))
-            .map((ti) => ti.itemId)
-            .get();
-        if (taggedItemIds.isEmpty) return null;
-        query.where((t) => t.id.isIn(taggedItemIds));
+        // Favorites tracks `isStarred`, not `taggedItems` (see [getByTagId]).
+        if (await isFavoritesTagId(tagId)) {
+          query.where((t) => t.isStarred.equals(true));
+        } else {
+          final taggedItemIds = await (_db.select(_db.taggedItems)
+                ..where((ti) => ti.tagId.equals(tagId)))
+              .map((ti) => ti.itemId)
+              .get();
+          if (taggedItemIds.isEmpty) return null;
+          query.where((t) => t.id.isIn(taggedItemIds));
+        }
       }
     } else if (timelineId.startsWith('filter_')) {
       // Filters match on title/summary/content, which SQL cannot express, so

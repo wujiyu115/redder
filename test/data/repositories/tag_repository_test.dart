@@ -808,4 +808,136 @@ void main() {
       expect(await tagRepository.getTagItemCounts(), isEmpty);
     });
   });
+
+  group('Favorites built-in tag is a view over isStarred', () {
+    // 收藏 writes `FeedItems.isStarred` only, so the Favorites tag id resolves
+    // to starred articles. Reading taggedItems for it returned an empty list
+    // forever, which is what "收藏后收藏标签看不到内容" reported.
+    late Tag favoritesTag;
+
+    setUp(() async {
+      await tagRepository.initializeBuiltInTags();
+      favoritesTag = (await tagRepository.getFavoritesTag())!;
+    });
+
+    Future<void> starItems(List<int> ids) {
+      return (testDb.update(testDb.feedItems)
+            ..where((t) => t.id.isIn(ids)))
+          .write(const FeedItemsCompanion(isStarred: Value(true)));
+    }
+
+    test('item ids come from starred articles', () async {
+      await starItems([1, 3]);
+
+      expect(
+        await tagRepository.getItemIdsByTag(favoritesTag.id),
+        unorderedEquals([1, 3]),
+      );
+    });
+
+    test('counts follow the star flag', () async {
+      await starItems([2]);
+
+      expect(await tagRepository.getTagItemCount(favoritesTag.id), equals(1));
+      expect(
+        await tagRepository.getTagItemCounts(),
+        containsPair(favoritesTag.id, 1),
+      );
+    });
+
+    test('taggedItems rows on the favorites id are ignored', () async {
+      await tagRepository.tagItem(favoritesTag.id, 2);
+
+      expect(await tagRepository.getItemIdsByTag(favoritesTag.id), isEmpty);
+      expect(await tagRepository.getTagItemCount(favoritesTag.id), equals(0));
+    });
+
+    test('scopes starred articles by the article account', () async {
+      final mine = await _insertArticle(testDb, accountId: 1, url: 'fav1');
+      final theirs = await _insertArticle(testDb, accountId: 2, url: 'fav2');
+      await starItems([mine, theirs]);
+
+      expect(
+        await tagRepository.getItemIdsByTag(favoritesTag.id, accountId: 1),
+        [mine],
+      );
+      expect(await tagRepository.getTagItemCount(favoritesTag.id,
+          accountId: 1), equals(1));
+      expect(await tagRepository.getTagItemCount(favoritesTag.id), equals(2));
+    });
+
+    test('isFavoritesTagId only matches the built-in favorites row', () async {
+      final custom = await tagRepository.createTag(name: 'Other');
+
+      expect(await tagRepository.isFavoritesTagId(favoritesTag.id), isTrue);
+      expect(await tagRepository.isFavoritesTagId(custom.id), isFalse);
+    });
+  });
+
+  group('initializeBuiltInTags folds duplicate built-in rows', () {
+    // An older build seeded built-ins once per account. Only one of those rows
+    // ever received associations, so the sidebar could show a second "Later"
+    // with an empty timeline — the 标签点进去是空列表 symptom again.
+    Future<int> addScopedRow(String name, int? accountId) {
+      return testDb.into(testDb.tags).insert(
+            TagsCompanion.insert(
+              name: name,
+              isBuiltIn: const Value(true),
+              createdAt: DateTime(2024, 1, 1),
+            ).copyWith(accountId: Value(accountId)),
+          );
+    }
+
+    test('keeps one row per name and repoints its associations', () async {
+      final scoped1 = await addScopedRow(TagNames.laterName, 1);
+      final scoped2 = await addScopedRow(TagNames.laterName, 2);
+      await _insertLegacyAssociation(testDb, tagId: scoped2, itemId: 2);
+      await _insertLegacyAssociation(testDb, tagId: scoped2, itemId: 3);
+
+      await tagRepository.initializeBuiltInTags();
+
+      final laterRows =
+          (await tagRepository.getBuiltInTags()).where((t) => t.name == TagNames.laterName);
+      expect(laterRows, hasLength(1));
+      final canonical = laterRows.single;
+      // Lowest id wins, and the surviving row is app-global.
+      expect(canonical.id, scoped1);
+      expect(canonical.accountId, isNull);
+      expect(await testDb.select(testDb.tags).get(), hasLength(3));
+
+      expect(
+        await tagRepository.getItemIdsByTag(canonical.id),
+        unorderedEquals([2, 3]),
+      );
+      expect(await tagRepository.getTagItemCount(canonical.id), equals(2));
+    });
+
+    test('drops associations the canonical row already holds', () async {
+      final scoped1 = await addScopedRow(TagNames.bookmarksName, 1);
+      final scoped2 = await addScopedRow(TagNames.bookmarksName, 2);
+      for (final tagId in [scoped1, scoped2]) {
+        await _insertLegacyAssociation(testDb, tagId: tagId, itemId: 1);
+      }
+
+      await tagRepository.initializeBuiltInTags();
+
+      final bookmarksRows = (await tagRepository.getBuiltInTags())
+          .where((t) => t.name == TagNames.bookmarksName);
+      expect(bookmarksRows, hasLength(1));
+      expect(
+        await tagRepository.getItemIdsByTag(bookmarksRows.single.id),
+        [1],
+      );
+    });
+
+    test('leaves a single existing built-in row alone', () async {
+      await tagRepository.initializeBuiltInTags();
+      final before = await tagRepository.getBuiltInTags();
+
+      await tagRepository.initializeBuiltInTags();
+
+      final after = await tagRepository.getBuiltInTags();
+      expect(after.map((t) => t.id), before.map((t) => t.id));
+    });
+  });
 }

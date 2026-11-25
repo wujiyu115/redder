@@ -74,7 +74,7 @@ class ArticleDetailController
       final feed = await _feedRepo.getFeedById(article.feedId);
 
       // Load tag states
-      final tagInfo = await _loadTagStates(articleId);
+      final tagInfo = await _loadTagStates(articleId, isStarred: article.isStarred);
 
       // Get reading settings
       final settings = _ref.read(settingsProvider).valueOrNull;
@@ -112,7 +112,7 @@ class ArticleDetailController
   }
 
   /// Loads tag states for the article plus the built-in tag IDs they belong to.
-  Future<_TagInfo> _loadTagStates(int itemId) async {
+  Future<_TagInfo> _loadTagStates(int itemId, {bool isStarred = false}) async {
     final laterTag = await _tagRepo.getLaterTag();
     final bookmarksTag = await _tagRepo.getBookmarksTag();
     final favoritesTag = await _tagRepo.getFavoritesTag();
@@ -127,8 +127,8 @@ class ArticleDetailController
           await _tagRepo.isItemTagged(bookmarksTag.id, itemId);
     }
     if (favoritesTag != null) {
-      states[favoritesTag.id] =
-          await _tagRepo.isItemTagged(favoritesTag.id, itemId);
+      // Favorites is the starring flag, not a `taggedItems` row.
+      states[favoritesTag.id] = isStarred;
     }
 
     return _TagInfo(
@@ -182,6 +182,9 @@ class ArticleDetailController
           article: updatedArticle,
         ));
       }
+      // The Favorites built-in tag is a view over `isStarred`, so its badge and
+      // timeline both move when the heart is tapped.
+      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
     }
   }
 

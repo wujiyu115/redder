@@ -579,6 +579,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     // Reload list to reflect changes
     if (mounted) {
       ref.read(articleListControllerProvider(widget.timelineId).notifier).reload();
+      // The Favorites badge counts starred articles, so it moves too.
+      ref.read(sourceListControllerProvider.notifier).scheduleReload();
     }
   }
 

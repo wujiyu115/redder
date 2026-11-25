@@ -23,12 +23,37 @@ class TagRepository {
   /// [accountId] parameter is accepted for API stability but ignored —
   /// built-in tags are always queried un-scoped and inserted with
   /// `accountId = null`. Call once at app startup.
+  ///
+  /// Also folds duplicate built-in rows into one. An older build seeded the
+  /// built-in tags once *per account*, so a multi-account database can hold two
+  /// "Later" rows: only the one [getTagByName] happens to resolve ever receives
+  /// new associations, while the other sits in the sidebar with an empty
+  /// timeline (same symptom as "标签有数字点进去却是空列表").
   Future<void> initializeBuiltInTags({int? accountId}) async {
     // Built-in tags are global; ignore accountId and query/insert un-scoped.
     final existing = await (_db.select(_db.tags)
           ..where((t) => t.isBuiltIn.equals(true)))
         .get();
-    final existingNames = existing.map((t) => t.name).toSet();
+
+    // Canonical row per built-in name: prefer the app-global row (accountId
+    // null), then the lowest id — the one an existing database already tags.
+    final rowsByName = <String, List<Tag>>{};
+    for (final tag in existing) {
+      rowsByName.putIfAbsent(tag.name, () => []).add(tag);
+    }
+    final canonicalByName = <String, Tag>{};
+    final duplicates = <Tag>[];
+    for (final entry in rowsByName.entries) {
+      final rows = [...entry.value]..sort((a, b) {
+          final aGlobal = a.accountId == null ? 0 : 1;
+          final bGlobal = b.accountId == null ? 0 : 1;
+          if (aGlobal != bGlobal) return aGlobal - bGlobal;
+          return a.id.compareTo(b.id);
+        });
+      canonicalByName[entry.key] = rows.first;
+      duplicates.addAll(rows.skip(1));
+    }
+    final existingNames = canonicalByName.keys.toSet();
 
     final builtInTags = [
       (TagNames.laterName, 'clock', 0),
@@ -37,23 +62,79 @@ class TagRepository {
     ];
 
     final now = DateTime.now();
-    await _db.batch((batch) {
-      for (final (name, icon, order) in builtInTags) {
-        if (!existingNames.contains(name)) {
-          batch.insert(
-            _db.tags,
-            TagsCompanion.insert(
-              name: name,
-              iconName: Value(icon),
-              isBuiltIn: const Value(true),
-              sortOrder: Value(order),
-              createdAt: now,
-              // accountId intentionally null: built-in tags are global.
-            ),
-          );
+    await _db.transaction(() async {
+      for (final duplicate in duplicates) {
+        await _foldIntoCanonicalTag(
+          duplicate: duplicate,
+          canonical: canonicalByName[duplicate.name]!,
+        );
+      }
+
+      // Built-ins are app-global: a canonical row left account-scoped by the
+      // old per-account seeding is normalised so account-filtered lookups see
+      // the same thing regardless of the active account.
+      for (final canonical in canonicalByName.values) {
+        if (canonical.accountId != null) {
+          await (_db.update(_db.tags)..where((t) => t.id.equals(canonical.id)))
+              .write(const TagsCompanion(
+            accountId: Value(null),
+            isBuiltIn: Value(true),
+          ));
         }
       }
+
+      await _db.batch((batch) {
+        for (final (name, icon, order) in builtInTags) {
+          if (!existingNames.contains(name)) {
+            batch.insert(
+              _db.tags,
+              TagsCompanion.insert(
+                name: name,
+                iconName: Value(icon),
+                isBuiltIn: const Value(true),
+                sortOrder: Value(order),
+                createdAt: now,
+                // accountId intentionally null: built-in tags are global.
+              ),
+            );
+          }
+        }
+      });
     });
+  }
+
+  /// Moves [duplicate]'s associations onto [canonical], then deletes it.
+  ///
+  /// Associations the canonical row already holds are dropped rather than
+  /// duplicated — `tagged_items` has no unique `(tag_id, item_id)` index.
+  Future<void> _foldIntoCanonicalTag({
+    required Tag duplicate,
+    required Tag canonical,
+  }) async {
+    final associations = await (_db.select(_db.taggedItems)
+          ..where((ti) => ti.tagId.equals(duplicate.id)))
+        .get();
+
+    for (final association in associations) {
+      final alreadyTagged = await (_db.select(_db.taggedItems)
+            ..where((ti) =>
+                ti.tagId.equals(canonical.id) &
+                ti.itemId.equals(association.itemId))
+            ..limit(1))
+          .getSingleOrNull();
+
+      if (alreadyTagged != null) {
+        await (_db.delete(_db.taggedItems)
+              ..where((ti) => ti.id.equals(association.id)))
+            .go();
+      } else {
+        await (_db.update(_db.taggedItems)
+              ..where((ti) => ti.id.equals(association.id)))
+            .write(TaggedItemsCompanion(tagId: Value(canonical.id)));
+      }
+    }
+
+    await (_db.delete(_db.tags)..where((t) => t.id.equals(duplicate.id))).go();
   }
 
   /// Gets all tags, optionally filtered by [accountId].
@@ -254,6 +335,17 @@ class TagRepository {
   /// written before the association carried an account (all of them, until
   /// [tagItem] learned to inherit it) stay reachable.
   Future<List<int>> getItemIdsByTag(int tagId, {int? accountId}) async {
+    if (await isFavoritesTagId(tagId)) {
+      final query = _db.selectOnly(_db.feedItems)
+        ..addColumns([_db.feedItems.id])
+        ..where(_db.feedItems.isStarred.equals(true));
+      if (accountId != null) {
+        query.where(_db.feedItems.accountId.equals(accountId));
+      }
+      final rows = await query.get();
+      return rows.map((row) => row.read(_db.feedItems.id)!).toList();
+    }
+
     final query = _db.select(_db.taggedItems).join([
       innerJoin(
         _db.feedItems,
@@ -299,13 +391,39 @@ class TagRepository {
       query.where(_db.feedItems.accountId.equals(accountId));
     }
     final rows = await query.get();
-    return {
+    final counts = {
       for (final row in rows)
         row.read(_db.taggedItems.tagId)!: row.read(countExp)!,
     };
+
+    // Favorites is a view over `isStarred` (see [isFavoritesTagId]), so its
+    // badge must count stars — not the (empty) tagged-items join above.
+    final favoritesTag = await getFavoritesTag();
+    if (favoritesTag != null) {
+      final starredQuery = _db.selectOnly(_db.feedItems)
+        ..addColumns([_db.feedItems.id.count()])
+        ..where(_db.feedItems.isStarred.equals(true));
+      if (accountId != null) {
+        starredQuery.where(_db.feedItems.accountId.equals(accountId));
+      }
+      final starred =
+          (await starredQuery.getSingle()).read(_db.feedItems.id.count())!;
+      counts[favoritesTag.id] = starred;
+    }
+    return counts;
   }
 
   Future<int> getTagItemCount(int tagId, {int? accountId}) async {
+    if (await isFavoritesTagId(tagId)) {
+      final starredQuery = _db.selectOnly(_db.feedItems)
+        ..addColumns([_db.feedItems.id.count()])
+        ..where(_db.feedItems.isStarred.equals(true));
+      if (accountId != null) {
+        starredQuery.where(_db.feedItems.accountId.equals(accountId));
+      }
+      return (await starredQuery.getSingle()).read(_db.feedItems.id.count())!;
+    }
+
     final countExp = _db.taggedItems.id.count();
     final query = _db.select(_db.taggedItems).join([
       innerJoin(
@@ -362,6 +480,20 @@ class TagRepository {
   // not these). The [accountId] param is accepted for backward-compat with
   // callers that pass one, but is ignored; lookups are always unscoped so the
   // tag resolves under any active account.
+
+  /// Whether [tagId] is the built-in "Favorites" tag.
+  ///
+  /// Favorites carries no `taggedItems` rows: the ♡ action writes
+  /// `FeedItems.isStarred` (so starred state keeps syncing to remote
+  /// services), and the sidebar entry is just a view over that flag. Every
+  /// query that used to read `taggedItems` must branch on this, otherwise the
+  /// tag shows a badge while its timeline stays empty.
+  Future<bool> isFavoritesTagId(int tagId) async {
+    final tag = await getTagById(tagId);
+    return tag != null &&
+        tag.isBuiltIn &&
+        tag.name == TagNames.favoritesName;
+  }
 
   /// Gets the "Later" built-in tag (app-global; [accountId] ignored).
   Future<Tag?> getLaterTag({int? accountId}) =>
