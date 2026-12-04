@@ -293,7 +293,7 @@ class ArticleListController
     final accountId = _activeAccountId;
     try {
       if (timelineId == 'all') {
-        await _articleRepo.markAllAsRead(accountId: accountId);
+        await _syncBridge.markAllAsReadWithSync(accountId: accountId);
       } else if (timelineId.startsWith('feed_')) {
         final feedId = int.tryParse(timelineId.substring(5));
         if (feedId != null) {

@@ -88,7 +88,6 @@ class ArticleActionBar extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           // Later
           _ActionButton(
@@ -97,9 +96,8 @@ class ArticleActionBar extends StatelessWidget {
             isActive: laterTagId != null && (tagStates[laterTagId] ?? false),
             activeColor: theme.accentColor,
             inactiveColor: theme.iconColor,
-            onTap: laterTagId != null
-                ? () => onToggleTag?.call(laterTagId)
-                : null,
+            onTap:
+                laterTagId != null ? () => onToggleTag?.call(laterTagId) : null,
           ),
 
           // Bookmark
@@ -107,8 +105,8 @@ class ArticleActionBar extends StatelessWidget {
             icon: '🏷',
             activeIcon: '🔖',
             label: l10n.bookmark,
-            isActive: bookmarksTagId != null &&
-                (tagStates[bookmarksTagId] ?? false),
+            isActive:
+                bookmarksTagId != null && (tagStates[bookmarksTagId] ?? false),
             activeColor: theme.accentColor,
             inactiveColor: theme.iconColor,
             onTap: bookmarksTagId != null
@@ -196,56 +194,59 @@ class _ActionButtonState extends State<_ActionButton>
   @override
   Widget build(BuildContext context) {
     final color = widget.isActive ? widget.activeColor : widget.inactiveColor;
-    return GestureDetector(
-      onTapDown: _isEnabled ? (_) => setState(() => _isPressed = true) : null,
-      onTapUp: _isEnabled ? (_) => setState(() => _isPressed = false) : null,
-      onTapCancel: _isEnabled ? () => setState(() => _isPressed = false) : null,
-      onTap: widget.onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedScale(
-        scale: _isPressed ? 0.88 : 1.0,
-        duration: AppDurations.micro,
-        child: AnimatedOpacity(
+    return Expanded(
+      child: GestureDetector(
+        onTapDown: _isEnabled ? (_) => setState(() => _isPressed = true) : null,
+        onTapUp: _isEnabled ? (_) => setState(() => _isPressed = false) : null,
+        onTapCancel:
+            _isEnabled ? () => setState(() => _isPressed = false) : null,
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedScale(
+          scale: _isPressed ? 0.88 : 1.0,
           duration: AppDurations.micro,
-          opacity: !_isEnabled
-              ? 0.3
-              : _isPressed
-                  ? 0.6
-                  : 1.0,
-          child: SizedBox(
-            width: 64,
-            height: AppDimensions.bottomBarHeight,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedDefaultTextStyle(
-                  duration: AppDurations.micro,
-                  style: TextStyle(
-                    fontSize: 20,
-                    color: color,
+          child: AnimatedOpacity(
+            duration: AppDurations.micro,
+            opacity: !_isEnabled
+                ? 0.3
+                : _isPressed
+                    ? 0.6
+                    : 1.0,
+            child: SizedBox(
+              width: double.infinity,
+              height: AppDimensions.bottomBarHeight,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedDefaultTextStyle(
+                    duration: AppDurations.micro,
+                    style: TextStyle(
+                      fontSize: 20,
+                      color: color,
+                    ),
+                    child: Text(
+                      widget.isActive && widget.activeIcon != null
+                          ? widget.activeIcon!
+                          : widget.icon,
+                    ),
                   ),
-                  child: Text(
-                    widget.isActive && widget.activeIcon != null
-                        ? widget.activeIcon!
-                        : widget.icon,
+                  const SizedBox(height: 2),
+                  AnimatedDefaultTextStyle(
+                    duration: AppDurations.micro,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.0,
+                      color: color,
+                    ),
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: AppDurations.micro,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.0,
-                    color: color,
-                  ),
-                  child: Text(
-                    widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

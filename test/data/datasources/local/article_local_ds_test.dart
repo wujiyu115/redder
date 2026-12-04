@@ -169,6 +169,10 @@ void main() {
       final accountTwo = await dataSource.getAll(accountId: 2);
       expect(accountOne.single.title, 'updated');
       expect(accountTwo.single.title, 'second account');
+      expect(await dataSource.getByUrl('https://example.com/shared'), isNull);
+      final localId = await dataSource.upsert(item('local'));
+      expect((await dataSource.getByUrl('https://example.com/shared'))?.id,
+          localId);
     });
 
     test('collapses duplicate URLs inside one batch', () async {

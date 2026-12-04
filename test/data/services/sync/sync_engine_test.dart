@@ -215,7 +215,7 @@ void main() {
   });
 
   group('syncFeed()', () {
-    test('should call incrementalSync for feed sync', () async {
+    test('processes queued writes and uses the account sync window', () async {
       final mockAccount = SyncAccount(
         id: 1,
         serviceType: 0,
@@ -229,20 +229,37 @@ void main() {
 
       when(mockLocalDataSource.getActiveAccount())
           .thenAnswer((_) async => mockAccount);
-      when(mockSyncService.incrementalSync())
+      final since = mockAccount.lastSyncAt!.subtract(const Duration(minutes: 10));
+      when(mockSyncQueue.processQueue(any, any)).thenAnswer((_) async {});
+      when(mockSyncService.incrementalSync(since: since))
           .thenAnswer((_) async => SyncResult.empty());
       when(mockLocalDataSource.updateLastSyncAt(any, any))
           .thenAnswer((_) async {});
 
       await syncEngine.syncFeed(123);
 
-      verify(mockSyncService.incrementalSync()).called(1);
+      verifyInOrder([
+        mockSyncQueue.processQueue(1, mockSyncService),
+        mockSyncService.incrementalSync(since: since),
+        mockLocalDataSource.updateLastSyncAt(1, any),
+      ]);
       verifyNever(mockSyncService.fullSync());
-      verify(mockLocalDataSource.updateLastSyncAt(any, any)).called(1);
     });
   });
 
   group('pushStateChange()', () {
+    test('queues a delayed action for its owner after switching accounts', () async {
+      when(mockLocalDataSource.getActiveAccount()).thenAnswer((_) async =>
+          SyncAccount(id: 2, serviceType: 0, isActive: true, createdAt: DateTime(2024)));
+      when(mockSyncQueue.enqueue(1, SyncQueueAction.star, ['shared-id']))
+          .thenAnswer((_) async {});
+
+      await syncEngine.pushStateChange(SyncQueueAction.star, ['shared-id'], accountId: 1);
+
+      verify(mockSyncQueue.enqueue(1, SyncQueueAction.star, ['shared-id'])).called(1);
+      verifyNever(mockSyncService.markAsStarred(any));
+    });
+
     test('should call remote service when online', () async {
       final mockAccount = SyncAccount(
         id: 1,

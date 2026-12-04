@@ -110,6 +110,15 @@ void main() {
     expect(state.items.last.title, 'Flutter 0');
   });
 
+  test('mark all as read updates every filter match across pages', () async {
+    final key = 'filter_$filterId';
+    await settle(key);
+    await container.read(articleListControllerProvider(key).notifier).markAllAsRead();
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.where((row) => row.isRead).length, 45);
+    expect(rows.every((row) => row.isRead == row.title.startsWith('Flutter')), isTrue);
+  });
+
   test('reload rebuilds the scan cache from scratch', () async {
     final key = 'filter_$filterId';
     final controller = container.read(articleListControllerProvider(key).notifier);

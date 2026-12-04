@@ -155,7 +155,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
 
     final subscriptions = await _remoteDataSource!.getSubscriptions();
     final newSubscription = subscriptions.firstWhere(
-      (sub) => sub.id == 'feed/$feedUrl',
+      (sub) => sub.id == 'feed/$feedUrl' || sub.url == feedUrl,
       orElse: () => throw StateError('Failed to retrieve created subscription'),
     );
 
@@ -369,6 +369,95 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     _log.info('markFeedAsRead: success');
   }
 
+  /// Both sync modes reconcile the current subscription and folder lists.
+  Future<(int added, int updated, int removed)> _syncSubscriptions(
+    int acctId,
+    DateTime now, {
+    required bool removeMissing,
+  }) async {
+    final remoteFolders = await getFolders();
+    final remoteFeeds = await getFeeds();
+    final db = AppDatabase.instance;
+    final folders = await (db.select(db.folders)
+          ..where((t) => t.accountId.equals(acctId)))
+        .get();
+    final foldersByName = <String, int>{};
+    for (final folder in folders) {
+      foldersByName.putIfAbsent(folder.name, () => folder.id);
+    }
+    final folderIds = <String, int>{};
+    for (final folder in remoteFolders) {
+      final localId = foldersByName[folder.name] ??
+          await db.into(db.folders).insert(FoldersCompanion.insert(
+                name: folder.name,
+                accountId: Value(acctId),
+                createdAt: now,
+                updatedAt: now,
+              ));
+      foldersByName[folder.name] = localId;
+      folderIds[folder.remoteId] = localId;
+      await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
+        accountId: acctId,
+        localType: 'folder',
+        localId: localId,
+        remoteId: folder.remoteId,
+      ));
+    }
+
+    final localFeeds = await _feedLocalDs.getAll(accountId: acctId);
+    final localByUrl = {for (final feed in localFeeds) feed.feedUrl: feed};
+    var added = 0;
+    var updated = 0;
+    for (final feed in remoteFeeds) {
+      final existing = localByUrl[feed.feedUrl];
+      final folderId = folderIds[feed.folderId];
+      final changed = existing == null ||
+          existing.title != feed.title ||
+          existing.siteUrl != feed.siteUrl ||
+          existing.iconUrl != feed.iconUrl ||
+          existing.description != feed.description ||
+          existing.folderId != folderId;
+      var localId = existing?.id;
+      if (changed) {
+        localId = await _feedLocalDs.upsert(
+          FeedsCompanion.insert(
+            title: feed.title,
+            feedUrl: feed.feedUrl,
+            siteUrl: Value(feed.siteUrl),
+            iconUrl: Value(feed.iconUrl),
+            description: Value(feed.description),
+            folderId: Value(folderId),
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now,
+          ),
+          accountId: acctId,
+        );
+        if (existing == null) {
+          added++;
+        } else {
+          updated++;
+        }
+      }
+      await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
+        accountId: acctId,
+        localType: 'feed',
+        localId: localId!,
+        remoteId: feed.remoteId,
+      ));
+    }
+
+    var removed = 0;
+    if (removeMissing) {
+      final remoteUrls = remoteFeeds.map((feed) => feed.feedUrl).toSet();
+      final missing = localFeeds
+          .where((feed) => !remoteUrls.contains(feed.feedUrl))
+          .map((feed) => feed.id)
+          .toList();
+      if (missing.isNotEmpty) removed = await _feedLocalDs.deleteAll(missing);
+    }
+    return (added, updated, removed);
+  }
+
   @override
   Future<SyncResult> fullSync() async {
     if (accountId == null) {
@@ -376,9 +465,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     }
 
     final startTime = DateTime.now();
-    int newFeeds = 0;
-    int updatedFeeds = 0;
-    int removedFeeds = 0;
     int newArticles = 0;
     int updatedArticles = 0;
     final errors = <String, String>{};
@@ -387,101 +473,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     _log.info('fullSync: starting for account $acctId');
 
     try {
-      // 1. Sync folders
-      final remoteFolders = await getFolders();
-      _log.info('fullSync: synced ${remoteFolders.length} folders');
-      final remoteFolderIdToLocalId = <String, int>{};
-      final db = AppDatabase.instance;
       final now = DateTime.now();
-
-      for (final remoteFolder in remoteFolders) {
-        // Check if folder already exists for this account by name
-        final existingFolders = await (db.select(db.folders)
-              ..where((t) => t.name.equals(remoteFolder.name))
-              ..where((t) => t.accountId.equals(acctId)))
-            .get();
-
-        int localFolderId;
-        if (existingFolders.isNotEmpty) {
-          localFolderId = existingFolders.first.id;
-        } else {
-          localFolderId = await db.into(db.folders).insert(
-            FoldersCompanion.insert(
-              name: remoteFolder.name,
-              createdAt: now,
-              updatedAt: now,
-            ).copyWith(accountId: Value(acctId)),
-          );
-        }
-
-        remoteFolderIdToLocalId[remoteFolder.remoteId] = localFolderId;
-
-        // Save remote ID mapping
-        await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
-          accountId: acctId,
-          localType: 'folder',
-          localId: localFolderId,
-          remoteId: remoteFolder.remoteId,
-        ));
-      }
-
-      // 2. Sync feeds
-      final remoteFeeds = await getFeeds();
-      _log.info('fullSync: syncing ${remoteFeeds.length} feeds');
-
-      for (final remoteFeed in remoteFeeds) {
-        // Check if feed already exists for this account
-        final existing = await _feedLocalDs.getByUrl(remoteFeed.feedUrl, accountId: acctId);
-
-        final localFolderId = remoteFeed.folderId != null
-            ? remoteFolderIdToLocalId[remoteFeed.folderId]
-            : null;
-
-        if (existing != null) {
-          // Update existing feed
-          await _feedLocalDs.upsert(FeedsCompanion(
-            id: Value(existing.id),
-            title: Value(remoteFeed.title),
-            feedUrl: Value(remoteFeed.feedUrl),
-            siteUrl: Value(remoteFeed.siteUrl),
-            iconUrl: Value(remoteFeed.iconUrl),
-            description: Value(remoteFeed.description),
-            folderId: Value(localFolderId),
-            updatedAt: Value(now),
-            createdAt: Value(existing.createdAt),
-          ), accountId: acctId);
-          updatedFeeds++;
-
-          // Update remote ID mapping
-          await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
-            accountId: acctId,
-            localType: 'feed',
-            localId: existing.id,
-            remoteId: remoteFeed.remoteId,
-          ));
-        } else {
-          // Insert new feed
-          final feedId = await _feedLocalDs.upsert(FeedsCompanion.insert(
-            title: remoteFeed.title,
-            feedUrl: remoteFeed.feedUrl,
-            siteUrl: Value(remoteFeed.siteUrl),
-            iconUrl: Value(remoteFeed.iconUrl),
-            description: Value(remoteFeed.description),
-            folderId: Value(localFolderId),
-            createdAt: now,
-            updatedAt: now,
-          ), accountId: acctId);
-          newFeeds++;
-
-          // Save remote ID mapping
-          await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
-            accountId: acctId,
-            localType: 'feed',
-            localId: feedId,
-            remoteId: remoteFeed.remoteId,
-          ));
-        }
-      }
+      final (newFeeds, updatedFeeds, removedFeeds) = await _syncSubscriptions(
+        acctId,
+        now,
+        removeMissing: false,
+      );
 
       // 3. Sync articles
       final remoteArticles = await getArticles(limit: 1000);
@@ -545,45 +542,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
-      // 4. Sync unread/starred state from remote
-      try {
-        _log.info('fullSync: syncing unread/starred state');
-        // Both lists are paged to exhaustion by the data source, so an id
-        // missing from them really means "read/unstarred remotely".
-        final unreadRemoteIds = (await getUnreadArticleIds()).toSet();
-        final starredRemoteIds = (await getStarredArticleIds()).toSet();
-
-        // Update local articles based on remote unread/starred state
-        final allLocalArticles = await _articleLocalDs.getAll(accountId: acctId);
-        for (final localArticle in allLocalArticles) {
-          final remoteId = await _syncLocalDs.getRemoteId(acctId, 'article', localArticle.id);
-          if (remoteId == null) continue;
-
-          final shouldBeRead = !unreadRemoteIds.contains(remoteId);
-          final shouldBeStarred = starredRemoteIds.contains(remoteId);
-
-          if (localArticle.isRead != shouldBeRead ||
-              localArticle.isStarred != shouldBeStarred) {
-            if (localArticle.isRead != shouldBeRead) {
-              if (shouldBeRead) {
-                await _articleLocalDs.markAsRead(localArticle.id);
-              } else {
-                await _articleLocalDs.markAsUnread(localArticle.id);
-              }
-            }
-            if (localArticle.isStarred != shouldBeStarred) {
-              if (shouldBeStarred) {
-                await _articleLocalDs.markAsStarred(localArticle.id);
-              } else {
-                await _articleLocalDs.markAsUnstarred(localArticle.id);
-              }
-            }
-            updatedArticles++;
-          }
-        }
-      } catch (e) {
-        errors['sync_state'] = e.toString();
-      }
+      updatedArticles += await _syncArticleStates(acctId, errors);
 
       // 5. Update feed unread counts
       final allFeeds = await _feedLocalDs.getAll(accountId: acctId);
@@ -621,9 +580,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     }
 
     final startTime = DateTime.now();
-    int newFeeds = 0;
-    int updatedFeeds = 0;
-    int removedFeeds = 0;
     int newArticles = 0;
     int updatedArticles = 0;
     final errors = <String, String>{};
@@ -632,50 +588,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     _log.info('incrementalSync: starting for account $acctId, since=$since');
 
     try {
-      // 1. Sync feeds (detect new/removed)
-      final remoteFeeds = await getFeeds();
-      final localFeeds = await _feedLocalDs.getAll(accountId: acctId);
-      final localFeedUrls = localFeeds.map((f) => f.feedUrl).toSet();
-      final remoteFeedUrls = remoteFeeds.map((f) => f.feedUrl).toSet();
       final now = DateTime.now();
-
-      // Add new feeds
-      for (final remoteFeed in remoteFeeds) {
-        if (!localFeedUrls.contains(remoteFeed.feedUrl)) {
-          // Resolve folder
-          int? localFolderId;
-          if (remoteFeed.folderId != null) {
-            localFolderId = await _syncLocalDs.getLocalId(acctId, 'folder', remoteFeed.folderId!);
-          }
-
-          final feedId = await _feedLocalDs.upsert(FeedsCompanion.insert(
-            title: remoteFeed.title,
-            feedUrl: remoteFeed.feedUrl,
-            siteUrl: Value(remoteFeed.siteUrl),
-            iconUrl: Value(remoteFeed.iconUrl),
-            description: Value(remoteFeed.description),
-            folderId: Value(localFolderId),
-            createdAt: now,
-            updatedAt: now,
-          ), accountId: acctId);
-          newFeeds++;
-
-          await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
-            accountId: acctId,
-            localType: 'feed',
-            localId: feedId,
-            remoteId: remoteFeed.remoteId,
-          ));
-        }
-      }
-
-      // Detect removed feeds
-      for (final localFeed in localFeeds) {
-        if (!remoteFeedUrls.contains(localFeed.feedUrl)) {
-          await _feedLocalDs.delete(localFeed.id);
-          removedFeeds++;
-        }
-      }
+      final (newFeeds, updatedFeeds, removedFeeds) = await _syncSubscriptions(
+        acctId,
+        now,
+        removeMissing: true,
+      );
 
       // 2. Fetch new articles since last sync
       final remoteArticles = await getArticles(since: since, limit: 1000);
@@ -734,7 +652,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
-      // 3. Update feed unread counts
+      updatedArticles += await _syncArticleStates(acctId, errors);
+
+      // Update feed unread counts
       final allFeeds = await _feedLocalDs.getAll(accountId: acctId);
       for (final feed in allFeeds) {
         final unreadCount = await _articleLocalDs.unreadCountForFeed(feed.id, accountId: acctId);
@@ -764,6 +684,53 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   }
 
   // ─── Conversion Helpers ─────────────────────────────────────────────
+
+  Future<int> _syncArticleStates(int accountId, Map<String, String> errors) async {
+    var updated = 0;
+    try {
+      final unread = (await getUnreadArticleIds()).map(_normalizeItemId).toSet();
+      final starred = (await getStarredArticleIds()).map(_normalizeItemId).toSet();
+      final db = AppDatabase.instance;
+      final articles = db.feedItems;
+      final mappings = db.remoteIdMappings;
+      final query = db.selectOnly(articles).join([
+        innerJoin(mappings, mappings.localId.equalsExp(articles.id)),
+      ])
+        ..addColumns([
+          articles.id,
+          articles.isRead,
+          articles.isStarred,
+          mappings.remoteId,
+        ])
+        ..where(articles.accountId.equals(accountId) &
+            mappings.accountId.equals(accountId) &
+            mappings.localType.equals('article'));
+      for (final row in await query.get()) {
+        final id = _normalizeItemId(row.read(mappings.remoteId)!);
+        final isRead = !unread.contains(id);
+        final isStarred = starred.contains(id);
+        if (row.read(articles.isRead) == isRead &&
+            row.read(articles.isStarred) == isStarred) {
+          continue;
+        }
+        final localId = row.read(articles.id)!;
+        await (db.update(articles)..where((t) => t.id.equals(localId))).write(
+          FeedItemsCompanion(isRead: Value(isRead), isStarred: Value(isStarred)),
+        );
+        updated++;
+      }
+    } catch (e) {
+      errors['sync_state'] = e.toString();
+    }
+    return updated;
+  }
+
+  String _normalizeItemId(String id) {
+    const prefix = 'tag:google.com,2005:reader/item/';
+    if (!id.startsWith(prefix)) return id;
+    return BigInt.tryParse(id.substring(prefix.length), radix: 16)?.toString() ??
+        id;
+  }
 
   SyncFeed _convertSubscriptionToSyncFeed(GReaderSubscription subscription) {
     String? folderId;
@@ -878,7 +845,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   // ─── ID Conversion Helpers ───────────────────────────────────────────
 
   String _convertFeedIdToStreamId(String feedId) {
-    return 'feed/$feedId';
+    return feedId.startsWith('feed/') ? feedId : 'feed/$feedId';
   }
 
   String _convertFolderIdToLabel(String folderId) {

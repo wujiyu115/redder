@@ -162,6 +162,32 @@ void main() {
       expect(accountOne.single.title, 'updated');
       expect(accountOne.single.id, id);
       expect(accountTwo.single.title, 'second account');
+      expect(await dataSource.getByUrl('https://example.com/shared'), isNull);
+      final localId = await dataSource.upsert(feed('local'));
+      expect((await dataSource.getByUrl('https://example.com/shared'))?.id,
+          localId);
+    });
+
+    test('metadata upserts keep companion accounts when URLs overlap', () async {
+      final now = DateTime(2025, 1, 1);
+      FeedsCompanion feed(int accountId, String title) => FeedsCompanion.insert(
+            title: title,
+            feedUrl: 'https://example.com/shared',
+            createdAt: now,
+            updatedAt: now,
+            accountId: Value(accountId),
+          );
+
+      await dataSource.upsertAll([feed(1, 'first'), feed(2, 'second')]);
+      await Future.wait([
+        dataSource.upsert(feed(1, 'updated')),
+        dataSource.upsert(feed(2, 'updated separately')),
+      ]);
+
+      expect((await dataSource.getAll(accountId: 1)).single.title, 'updated');
+      expect((await dataSource.getAll(accountId: 2)).single.title,
+          'updated separately');
+      expect(await dataSource.count(), 2);
     });
 
     test('deduplicates local-mode rows (no account) by URL', () async {

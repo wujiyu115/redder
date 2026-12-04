@@ -74,8 +74,21 @@ class SyncServiceRegistry {
     return false;
   }
 
+  /// Creates a separate session for credential verification or account switching.
+  SyncService? createService(SyncServiceType type) => _factories[type]?.call();
+
+  /// Publishes an authenticated session after the account switch succeeds.
+  void activateService(SyncService service) {
+    _instances[service.serviceType] = service;
+    _activeService = service;
+  }
+
   /// Clears the active service (reverts to local-only mode).
   void clearActiveService() {
+    final service = _activeService;
+    if (service != null && _factories.containsKey(service.serviceType)) {
+      _instances.remove(service.serviceType);
+    }
     _activeService = null;
   }
 

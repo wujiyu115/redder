@@ -31,6 +31,7 @@ class DioClient {
     _dio.interceptors.addAll([
       ApiInterceptor(),
       LogInterceptor(
+        requestHeader: false,
         requestBody: false,
         responseBody: false,
         logPrint: (obj) {

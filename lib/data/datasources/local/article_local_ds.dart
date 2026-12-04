@@ -30,14 +30,19 @@ class ArticleLocalDataSource {
       companion = companion.copyWith(accountId: Value(accountId));
     }
 
-    final existing = await _findByUrl(companion.url.value, accountId);
-    if (existing == null) {
-      return _db.into(_db.feedItems).insert(companion);
-    }
+    return _db.transaction(() async {
+      final existing = await getByUrl(
+        companion.url.value,
+        accountId: companion.accountId.value,
+      );
+      if (existing == null) {
+        return _db.into(_db.feedItems).insert(companion);
+      }
 
-    await (_db.update(_db.feedItems)..where((t) => t.id.equals(existing.id)))
-        .write(companion);
-    return existing.id;
+      await (_db.update(_db.feedItems)..where((t) => t.id.equals(existing.id)))
+          .write(companion);
+      return existing.id;
+    });
   }
 
   /// Inserts or updates multiple feed items. See [upsert] for the conflict
@@ -46,26 +51,30 @@ class ArticleLocalDataSource {
       {int? accountId}) async {
     if (items.isEmpty) return;
 
-    final byUrl = <String, FeedItemsCompanion>{};
+    final byAccount = <int?, Map<String, FeedItemsCompanion>>{};
     for (final item in items) {
-      var companion = item;
-      if (accountId != null) {
-        companion = companion.copyWith(accountId: Value(accountId));
-      }
+      final companion = accountId == null
+          ? item
+          : item.copyWith(accountId: Value(accountId));
+      final byUrl = byAccount.putIfAbsent(companion.accountId.value, () => {});
       byUrl[companion.url.value] = companion;
     }
 
-    final existingIds = await _idsByUrl(byUrl.keys.toList(), accountId);
-
-    await _db.batch((batch) {
-      for (final entry in byUrl.entries) {
-        final id = existingIds[entry.key];
-        if (id == null) {
-          batch.insert(_db.feedItems, entry.value);
-        } else {
-          batch.update(_db.feedItems, entry.value,
-              where: (t) => t.id.equals(id));
-        }
+    await _db.transaction(() async {
+      for (final account in byAccount.entries) {
+        final byUrl = account.value;
+        final existingIds = await _idsByUrl(byUrl.keys.toList(), account.key);
+        await _db.batch((batch) {
+          for (final entry in byUrl.entries) {
+            final id = existingIds[entry.key];
+            if (id == null) {
+              batch.insert(_db.feedItems, entry.value);
+            } else {
+              batch.update(_db.feedItems, entry.value,
+                  where: (t) => t.id.equals(id));
+            }
+          }
+        });
       }
     });
   }
@@ -91,17 +100,6 @@ class ArticleLocalDataSource {
     return result;
   }
 
-  /// The item with [url] for exactly [accountId] (`null` = local-only rows).
-  Future<FeedItem?> _findByUrl(String url, int? accountId) {
-    final query = _db.select(_db.feedItems)
-      ..where((t) => t.url.equals(url))
-      ..where((t) => accountId == null
-          ? t.accountId.isNull()
-          : t.accountId.equals(accountId))
-      ..limit(1);
-    return query.getSingleOrNull();
-  }
-
   /// Gets a feed item by its ID.
   Future<FeedItem?> getById(int id, {int? accountId}) async {
     final query = _db.select(_db.feedItems)..where((t) => t.id.equals(id));
@@ -111,12 +109,13 @@ class ArticleLocalDataSource {
     return query.getSingleOrNull();
   }
 
-  /// Gets a feed item by its URL.
-  Future<FeedItem?> getByUrl(String url, {int? accountId}) async {
-    final query = _db.select(_db.feedItems)..where((t) => t.url.equals(url));
-    if (accountId != null) {
-      query.where((t) => t.accountId.equals(accountId));
-    }
+  /// Gets the item for this URL in [accountId], or in local storage if null.
+  Future<FeedItem?> getByUrl(String url, {int? accountId}) {
+    final query = _db.select(_db.feedItems)
+      ..where((t) => t.url.equals(url))
+      ..where((t) => accountId == null
+          ? t.accountId.isNull()
+          : t.accountId.equals(accountId));
     return query.getSingleOrNull();
   }
 

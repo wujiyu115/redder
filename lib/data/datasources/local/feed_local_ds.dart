@@ -26,61 +26,61 @@ class FeedLocalDataSource {
       companion = companion.copyWith(accountId: Value(accountId));
     }
 
-    final existing = await _findByUrl(companion.feedUrl.value, accountId);
-    if (existing == null) {
-      return _db.into(_db.feeds).insert(companion);
-    }
+    return _db.transaction(() async {
+      final existing = await getByUrl(
+        companion.feedUrl.value,
+        accountId: companion.accountId.value,
+      );
+      if (existing == null) {
+        return _db.into(_db.feeds).insert(companion);
+      }
 
-    await (_db.update(_db.feeds)..where((t) => t.id.equals(existing.id)))
-        .write(companion);
-    return existing.id;
+      await (_db.update(_db.feeds)..where((t) => t.id.equals(existing.id)))
+          .write(companion);
+      return existing.id;
+    });
   }
 
   /// Inserts or updates multiple feeds. See [upsert] for the conflict rules.
   Future<void> upsertAll(List<FeedsCompanion> feeds, {int? accountId}) async {
     if (feeds.isEmpty) return;
     final now = DateTime.now();
-    final byUrl = <String, FeedsCompanion>{};
+    final byAccount = <int?, Map<String, FeedsCompanion>>{};
     for (final feed in feeds) {
-      var companion = feed.copyWith(updatedAt: Value(now));
-      if (accountId != null) {
-        companion = companion.copyWith(accountId: Value(accountId));
-      }
+      final companion = feed.copyWith(
+        updatedAt: Value(now),
+        accountId: accountId == null ? feed.accountId : Value(accountId),
+      );
+      final byUrl = byAccount.putIfAbsent(companion.accountId.value, () => {});
       byUrl[companion.feedUrl.value] = companion;
     }
 
-    final existingIds = <String, int>{};
-    final query = _db.selectOnly(_db.feeds)
-      ..addColumns([_db.feeds.id, _db.feeds.feedUrl])
-      ..where(_db.feeds.feedUrl.isIn(byUrl.keys.toList()));
-    query.where(accountId == null
-        ? _db.feeds.accountId.isNull()
-        : _db.feeds.accountId.equals(accountId));
-    for (final row in await query.get()) {
-      existingIds[row.read(_db.feeds.feedUrl)!] = row.read(_db.feeds.id)!;
-    }
-
-    await _db.batch((batch) {
-      for (final entry in byUrl.entries) {
-        final id = existingIds[entry.key];
-        if (id == null) {
-          batch.insert(_db.feeds, entry.value);
-        } else {
-          batch.update(_db.feeds, entry.value, where: (t) => t.id.equals(id));
+    await _db.transaction(() async {
+      for (final account in byAccount.entries) {
+        final byUrl = account.value;
+        final existingIds = <String, int>{};
+        final query = _db.selectOnly(_db.feeds)
+          ..addColumns([_db.feeds.id, _db.feeds.feedUrl])
+          ..where(_db.feeds.feedUrl.isIn(byUrl.keys));
+        query.where(account.key == null
+            ? _db.feeds.accountId.isNull()
+            : _db.feeds.accountId.equals(account.key!));
+        for (final row in await query.get()) {
+          existingIds[row.read(_db.feeds.feedUrl)!] = row.read(_db.feeds.id)!;
         }
+
+        await _db.batch((batch) {
+          for (final entry in byUrl.entries) {
+            final id = existingIds[entry.key];
+            if (id == null) {
+              batch.insert(_db.feeds, entry.value);
+            } else {
+              batch.update(_db.feeds, entry.value, where: (t) => t.id.equals(id));
+            }
+          }
+        });
       }
     });
-  }
-
-  /// Feeds with [feedUrl] for exactly [accountId] (`null` = local-only rows).
-  Future<Feed?> _findByUrl(String feedUrl, int? accountId) {
-    final query = _db.select(_db.feeds)
-      ..where((t) => t.feedUrl.equals(feedUrl))
-      ..where((t) => accountId == null
-          ? t.accountId.isNull()
-          : t.accountId.equals(accountId))
-      ..limit(1);
-    return query.getSingleOrNull();
   }
 
   /// Gets a feed by its ID.
@@ -104,14 +104,13 @@ class FeedLocalDataSource {
     return query.get();
   }
 
-  /// Gets a feed by its feed URL.
-  /// When [accountId] is provided, filters by account (different accounts can subscribe to the same URL).
-  Future<Feed?> getByUrl(String feedUrl, {int? accountId}) async {
+  /// Gets the feed for this URL in [accountId], or in local storage if null.
+  Future<Feed?> getByUrl(String feedUrl, {int? accountId}) {
     final query = _db.select(_db.feeds)
-      ..where((t) => t.feedUrl.equals(feedUrl));
-    if (accountId != null) {
-      query.where((t) => t.accountId.equals(accountId));
-    }
+      ..where((t) => t.feedUrl.equals(feedUrl))
+      ..where((t) => accountId == null
+          ? t.accountId.isNull()
+          : t.accountId.equals(accountId));
     return query.getSingleOrNull();
   }
 

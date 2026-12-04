@@ -163,11 +163,7 @@ class GoogleReaderApi {
         formData['a'] = 'user/-/label/$label';
       }
 
-      await _dio.post(
-        _apiUrl('/reader/api/0/subscription/edit'),
-        data: formData,
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/subscription/edit', formData);
     } on DioException catch (e) {
       _log.error('addSubscription: failed', error: e);
       throw DioException(
@@ -184,14 +180,10 @@ class GoogleReaderApi {
   Future<void> removeSubscription(String streamId) async {
     try {
       _log.info('removeSubscription: streamId=$streamId');
-      await _dio.post(
-        _apiUrl('/reader/api/0/subscription/edit'),
-        data: {
-          's': streamId,
-          'ac': 'unsubscribe',
-        },
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/subscription/edit', {
+        's': streamId,
+        'ac': 'unsubscribe',
+      });
     } on DioException catch (e) {
       _log.error('removeSubscription: failed', error: e);
       throw DioException(
@@ -208,15 +200,11 @@ class GoogleReaderApi {
   Future<void> renameSubscription(String streamId, String newTitle) async {
     try {
       _log.info('renameSubscription: streamId=$streamId, newTitle=$newTitle');
-      await _dio.post(
-        _apiUrl('/reader/api/0/subscription/edit'),
-        data: {
-          's': streamId,
-          'ac': 'edit',
-          't': newTitle,
-        },
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/subscription/edit', {
+        's': streamId,
+        'ac': 'edit',
+        't': newTitle,
+      });
     } on DioException catch (e) {
       _log.error('renameSubscription: failed', error: e);
       throw DioException(
@@ -261,14 +249,10 @@ class GoogleReaderApi {
   /// POST /reader/api/0/rename-tag
   Future<void> renameTag(String tagId, String newName) async {
     try {
-      await _dio.post(
-        _apiUrl('/reader/api/0/rename-tag'),
-        data: {
-          's': tagId,
-          'dest': 'user/-/label/$newName',
-        },
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/rename-tag', {
+        's': tagId,
+        'dest': 'user/-/label/$newName',
+      });
     } on DioException catch (e) {
       throw DioException(
         requestOptions: e.requestOptions,
@@ -282,13 +266,7 @@ class GoogleReaderApi {
   /// POST /reader/api/0/disable-tag
   Future<void> deleteTag(String tagId) async {
     try {
-      await _dio.post(
-        _apiUrl('/reader/api/0/disable-tag'),
-        data: {
-          's': tagId,
-        },
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/disable-tag', {'s': tagId});
     } on DioException catch (e) {
       throw DioException(
         requestOptions: e.requestOptions,
@@ -340,9 +318,25 @@ class GoogleReaderApi {
         options: _authOptions(),
       );
 
-      return GReaderStreamContents.fromJson(
-        response.data as Map<String, dynamic>,
-      );
+      final data = response.data;
+      if (data is List && data.isEmpty) {
+        final ids = await getStreamItemIds(
+          streamId,
+          count: count,
+          continuation: continuation,
+          sinceTimestamp: sinceTimestamp,
+          excludeTarget: excludeTarget,
+        );
+        if (ids.isEmpty) return GReaderStreamContents(id: streamId, items: []);
+        final contents = await _postForm('/reader/api/0/stream/items/contents', {
+          'output': 'json',
+          'i': ids,
+        });
+        return GReaderStreamContents.fromJson(
+          contents.data as Map<String, dynamic>,
+        );
+      }
+      return GReaderStreamContents.fromJson(data as Map<String, dynamic>);
     } on DioException catch (e) {
       _log.error('getStreamContents: failed', error: e);
       throw DioException(
@@ -359,6 +353,8 @@ class GoogleReaderApi {
     String streamId, {
     int? count,
     String? continuation,
+    int? sinceTimestamp,
+    String? excludeTarget,
   }) async {
     try {
       _log.info('getStreamItemIds: streamId=$streamId');
@@ -374,6 +370,12 @@ class GoogleReaderApi {
         queryParameters['c'] = continuation;
       }
 
+      if (sinceTimestamp != null) {
+        queryParameters['ot'] = sinceTimestamp.toString();
+      }
+      if (excludeTarget != null) {
+        queryParameters['xt'] = excludeTarget;
+      }
       final response = await _dio.get(
         _apiUrl('/reader/api/0/stream/items/ids'),
         queryParameters: {
@@ -539,7 +541,7 @@ class GoogleReaderApi {
     try {
       _log.info('editTag: itemIds=${itemIds.length}, addTag=$addTag, removeTag=$removeTag');
       final data = <String, dynamic>{
-        'i': itemIds.join(','),
+        'i': itemIds,
       };
 
       if (addTag != null) {
@@ -550,11 +552,7 @@ class GoogleReaderApi {
         data['r'] = removeTag;
       }
 
-      await _dio.post(
-        _apiUrl('/reader/api/0/edit-tag'),
-        data: data,
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/edit-tag', data);
     } on DioException catch (e) {
       _log.error('editTag: failed', error: e);
       throw DioException(
@@ -592,14 +590,10 @@ class GoogleReaderApi {
       _log.info('markAllAsRead: streamId=$streamId');
       final data = <String, dynamic>{
         's': streamId,
-        'ts': timestampUsec?.toString() ?? '0',
+        if (timestampUsec != null) 'ts': timestampUsec.toString(),
       };
 
-      await _dio.post(
-        _apiUrl('/reader/api/0/mark-all-as-read'),
-        data: data,
-        options: _authOptions(contentType: Headers.formUrlEncodedContentType),
-      );
+      await _postForm('/reader/api/0/mark-all-as-read', data);
     } on DioException catch (e) {
       _log.error('markAllAsRead: failed', error: e);
       throw DioException(
@@ -612,6 +606,14 @@ class GoogleReaderApi {
   }
 
   // ─── Private Helpers ────────────────────────────────────────────────
+
+  Future<Response<dynamic>> _postForm(String path, Map<String, dynamic> data) {
+    return _dio.post(
+      _apiUrl(path),
+      data: {...data, if (_authToken != null) 'T': _authToken},
+      options: _authOptions(contentType: Headers.formUrlEncodedContentType),
+    );
+  }
 
   /// Builds request options with auth header.
   Options _authOptions({String? contentType}) {

@@ -167,7 +167,7 @@ class SyncAccountsNotifier
 
       // Verify credentials against the remote service
       final registry = _ref.read(syncServiceRegistryProvider);
-      final syncService = registry.getService(serviceType);
+      final syncService = registry.createService(serviceType);
       if (syncService != null) {
         _log.info(
             'addAccount: authenticating with ${serviceType.displayName}…');
@@ -187,21 +187,16 @@ class SyncAccountsNotifier
         // to the local DB
         _bindAccount(syncService, accountId);
 
-        // Activate the sync service in the registry
-        registry.setActiveService(serviceType);
-
-        // Perform full sync (writes remote data to local DB with accountId)
         await _performFullSync(syncService, accountId);
       } else {
         _log.warning(
             'addAccount: no SyncService registered for ${serviceType.displayName}, skipping verification');
       }
 
-      await _repository.setActiveAccount(accountId);
+      await _ref.read(accountSwitchProvider.notifier).switchAccount(accountId);
+      registry.clearActiveService();
+      if (syncService != null) registry.activateService(syncService);
       _log.info('addAccount: account $accountId set as active');
-
-      // Update account switch provider state
-      _ref.read(accountSwitchProvider.notifier).switchAccount(accountId);
 
       await _loadAccounts();
     } catch (e, st) {
@@ -262,60 +257,38 @@ class SyncAccountsNotifier
     _log.info(
         'updateAccount: starting for account $accountId (user: $username)');
 
-    // Backup existing credentials for rollback on failure
     final previousCredentials = await _authService.getCredentials(accountId);
-    final previousAccount = await _repository.getAccountById(accountId);
-    _log.info(
-        'updateAccount: backed up previous credentials for account $accountId');
 
     try {
-      await _repository.updateAccount(
-        accountId,
-        serverUrl: serverUrl,
-        username: username,
-      );
-      _log.info(
-          'updateAccount: account details updated for account $accountId');
+      final registry = _ref.read(syncServiceRegistryProvider);
+      final syncService = registry.createService(credentials.serviceType);
+      if (syncService != null && !await syncService.authenticate(credentials)) {
+        throw Exception('Authentication failed. Please check your credentials.');
+      }
 
       await _authService.saveCredentials(accountId, credentials);
-      _log.info('updateAccount: new credentials saved for account $accountId');
-
-      // Verify new credentials against the remote service
-      final registry = _ref.read(syncServiceRegistryProvider);
-      final syncService = registry.getService(credentials.serviceType);
-      if (syncService != null) {
-        _log.info(
-            'updateAccount: authenticating with ${credentials.serviceType.displayName}…');
-        final authenticated = await syncService.authenticate(credentials);
-        if (!authenticated) {
-          _log.warning(
-              'updateAccount: authentication failed for account $accountId, rolling back');
-          // Rollback to previous credentials
-          if (previousCredentials != null) {
-            await _authService.saveCredentials(accountId, previousCredentials);
-          }
-          if (previousAccount != null) {
-            await _repository.updateAccount(
-              accountId,
-              serverUrl: previousAccount.serverUrl,
-              username: previousAccount.username,
-            );
-          }
-          _log.info('updateAccount: rollback completed for account $accountId');
-          throw Exception(
-              'Authentication failed. Please check your credentials.');
+      try {
+        await _repository.updateAccount(
+          accountId,
+          serverUrl: serverUrl,
+          username: username,
+        );
+      } catch (_) {
+        if (previousCredentials == null) {
+          await _authService.deleteCredentials(accountId);
+        } else {
+          await _authService.saveCredentials(accountId, previousCredentials);
         }
-        _log.info(
-            'updateAccount: authentication succeeded for account $accountId');
+        rethrow;
+      }
 
-        // Bind the service to the account and trigger full sync
+      if (syncService != null) {
         _bindAccount(syncService, accountId);
-
-        // Perform full sync (writes remote data to local DB with accountId)
+        final activeAccount = await _repository.getActiveAccount();
+        if (activeAccount?.id == accountId) {
+          registry.activateService(syncService);
+        }
         await _performFullSync(syncService, accountId);
-      } else {
-        _log.warning(
-            'updateAccount: no SyncService registered for ${credentials.serviceType.displayName}, skipping verification');
       }
 
       await _loadAccounts();
@@ -332,7 +305,12 @@ class SyncAccountsNotifier
   Future<void> removeAccount(int accountId) async {
     _log.info('removeAccount: removing account $accountId');
     try {
+      final wasActive = (await _repository.getActiveAccount())?.id == accountId;
       await _repository.removeAccount(accountId);
+      if (wasActive && await _repository.getActiveAccount() == null) {
+        _ref.read(syncServiceRegistryProvider).clearActiveService();
+        await _ref.read(accountSwitchProvider.notifier).clearActiveAccount();
+      }
       await _loadAccounts();
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -343,29 +321,25 @@ class SyncAccountsNotifier
   Future<void> setActiveAccount(int accountId) async {
     _log.info('setActiveAccount: setting account $accountId as active');
     try {
-      await _repository.setActiveAccount(accountId);
-
-      // Activate the corresponding sync service in the registry
       final account = await _repository.getAccountById(accountId);
-      if (account != null) {
-        final registry = _ref.read(syncServiceRegistryProvider);
-        final syncService = registry.getService(account.serviceType);
-        if (syncService != null) {
-          registry.setActiveService(account.serviceType);
+      if (account == null) return;
 
-          // Bind the service to the account
-          _bindAccount(syncService, accountId);
-
-          // Re-authenticate if credentials are available
+      final registry = _ref.read(syncServiceRegistryProvider);
+      final service = registry.createService(account.serviceType);
+      var authenticated = false;
+      if (service != null) {
+        _bindAccount(service, accountId);
+        try {
           final credentials = await _authService.getCredentials(accountId);
-          if (credentials != null && !syncService.isAuthenticated) {
-            await syncService.authenticate(credentials);
-          }
+          authenticated = credentials != null && await service.authenticate(credentials);
+        } catch (e) {
+          _log.warning('setActiveAccount: authentication deferred for account $accountId');
         }
       }
 
-      // Trigger account switch which invalidates all data providers
-      _ref.read(accountSwitchProvider.notifier).switchAccount(accountId);
+      await _ref.read(accountSwitchProvider.notifier).switchAccount(accountId);
+      registry.clearActiveService();
+      if (authenticated && service != null) registry.activateService(service);
 
       await _loadAccounts();
       _log.info(

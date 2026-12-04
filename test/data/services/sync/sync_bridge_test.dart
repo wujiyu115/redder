@@ -215,7 +215,7 @@ void main() {
 
       // Assert
       verify(mockArticleRepo.markMultipleAsRead(testArticleIds)).called(1);
-      verifyNever(mockSyncEngine.pushStateChange(any, any));
+      verifyNever(mockSyncEngine.pushStateChange(any, any, accountId: anyNamed('accountId')));
     });
 
     test('should mark articles as read locally and push to remote when active service exists', () async {
@@ -233,7 +233,7 @@ void main() {
         when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
             .thenAnswer((_) async => testRemoteIds[i]);
       }
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.markRead, testRemoteIds))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.markRead, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -241,7 +241,7 @@ void main() {
 
       // Assert
       verify(mockArticleRepo.markMultipleAsRead(testArticleIds)).called(1);
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markRead, testRemoteIds)).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markRead, testRemoteIds, accountId: testAccountId)).called(1);
     });
   });
 
@@ -261,7 +261,7 @@ void main() {
 
       // Assert
       verify(mockArticleRepo.markMultipleAsUnread(testArticleIds)).called(1);
-      verifyNever(mockSyncEngine.pushStateChange(any, any));
+      verifyNever(mockSyncEngine.pushStateChange(any, any, accountId: anyNamed('accountId')));
     });
 
     test('should mark articles as unread locally and push to remote when active service exists', () async {
@@ -279,7 +279,7 @@ void main() {
         when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
             .thenAnswer((_) async => testRemoteIds[i]);
       }
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.markUnread, testRemoteIds))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.markUnread, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -287,7 +287,7 @@ void main() {
 
       // Assert
       verify(mockArticleRepo.markMultipleAsUnread(testArticleIds)).called(1);
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markUnread, testRemoteIds)).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markUnread, testRemoteIds, accountId: testAccountId)).called(1);
     });
   });
 
@@ -309,7 +309,7 @@ void main() {
       for (final id in testArticleIds) {
         verify(mockArticleRepo.markAsStarred(id)).called(1);
       }
-      verifyNever(mockSyncEngine.pushStateChange(any, any));
+      verifyNever(mockSyncEngine.pushStateChange(any, any, accountId: anyNamed('accountId')));
     });
 
     test('should mark articles as starred locally and push to remote when active service exists', () async {
@@ -327,7 +327,7 @@ void main() {
         when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
             .thenAnswer((_) async => testRemoteIds[i]);
       }
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.star, testRemoteIds))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.star, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -337,7 +337,7 @@ void main() {
       for (final id in testArticleIds) {
         verify(mockArticleRepo.markAsStarred(id)).called(1);
       }
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.star, testRemoteIds)).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.star, testRemoteIds, accountId: testAccountId)).called(1);
     });
   });
 
@@ -359,7 +359,7 @@ void main() {
       for (final id in testArticleIds) {
         verify(mockArticleRepo.markAsUnstarred(id)).called(1);
       }
-      verifyNever(mockSyncEngine.pushStateChange(any, any));
+      verifyNever(mockSyncEngine.pushStateChange(any, any, accountId: anyNamed('accountId')));
     });
 
     test('should mark articles as unstarred locally and push to remote when active service exists', () async {
@@ -377,7 +377,7 @@ void main() {
         when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
             .thenAnswer((_) async => testRemoteIds[i]);
       }
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.unstar, testRemoteIds))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.unstar, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -387,7 +387,7 @@ void main() {
       for (final id in testArticleIds) {
         verify(mockArticleRepo.markAsUnstarred(id)).called(1);
       }
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.unstar, testRemoteIds)).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.unstar, testRemoteIds, accountId: testAccountId)).called(1);
     });
   });
 
@@ -408,7 +408,7 @@ void main() {
 
       // Assert
       verify(mockArticleRepo.markAllAsReadForFeed(testFeedId, accountId: null)).called(1);
-      verifyNever(mockSyncEngine.pushStateChange(any, any));
+      verifyNever(mockSyncEngine.pushStateChange(any, any, accountId: anyNamed('accountId')));
     });
 
     test('should mark feed as read locally and push to remote when active service exists', () async {
@@ -425,7 +425,7 @@ void main() {
           .thenAnswer((_) async => testRemoteId);
       when(mockArticleRepo.markAllAsReadForFeed(testFeedId, accountId: anyNamed('accountId')))
           .thenAnswer((_) async {});
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId]))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId], accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -435,7 +435,7 @@ void main() {
       // Assert
       verify(mockArticleRepo.markAllAsReadForFeed(testFeedId, accountId: testAccountId)).called(1);
       // Queue-backed path: an offline "mark feed read" is replayed, not dropped.
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId])).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId], accountId: testAccountId)).called(1);
     });
   });
 
@@ -489,7 +489,7 @@ void main() {
       when(mockFeedRepo.getAllFeeds(accountId: testAccountId)).thenAnswer((_) async => [testFeed]);
       when(mockSyncLocalDs.getRemoteId(testAccountId, 'feed', testFeedId))
           .thenAnswer((_) async => testRemoteId);
-      when(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId]))
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId], accountId: testAccountId))
           .thenAnswer((_) async {});
 
       // Act
@@ -500,7 +500,7 @@ void main() {
       // Assert
       verify(mockArticleRepo.markAllAsRead(accountId: testAccountId)).called(1);
       verify(mockFeedRepo.getAllFeeds(accountId: testAccountId)).called(1);
-      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId])).called(1);
+      verify(mockSyncEngine.pushStateChange(SyncQueueAction.markFeedRead, [testRemoteId], accountId: testAccountId)).called(1);
     });
   });
 

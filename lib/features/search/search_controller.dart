@@ -24,6 +24,7 @@ class SearchController extends StateNotifier<SearchState> {
   late final FeedRepository _feedRepo;
 
   Timer? _debounceTimer;
+  int _searchRevision = 0;
   static const _debounceDelay = Duration(milliseconds: 300);
 
   SearchController(this._ref) : super(const SearchState.initial()) {
@@ -40,6 +41,7 @@ class SearchController extends StateNotifier<SearchState> {
   /// Updates the search query with debouncing.
   void updateQuery(String query) {
     _debounceTimer?.cancel();
+    final revision = ++_searchRevision;
 
     if (query.trim().isEmpty) {
       state = const SearchState.initial();
@@ -56,22 +58,23 @@ class SearchController extends StateNotifier<SearchState> {
     );
 
     _debounceTimer = Timer(_debounceDelay, () {
-      _performSearch(query.trim());
+      _performSearch(query.trim(), revision);
     });
   }
 
   /// Performs the search immediately.
   Future<void> search(String query) async {
     _debounceTimer?.cancel();
+    final revision = ++_searchRevision;
     if (query.trim().isEmpty) {
       state = const SearchState.initial();
       return;
     }
-    await _performSearch(query.trim());
+    await _performSearch(query.trim(), revision);
   }
 
   /// Performs the actual search.
-  Future<void> _performSearch(String query) async {
+  Future<void> _performSearch(String query, int revision) async {
     state = SearchState(
       query: query,
       results: const [],
@@ -85,37 +88,31 @@ class SearchController extends StateNotifier<SearchState> {
       // Scope the search to the active account — accountSwitchProvider is
       // async-initialized so await the future instead of reading it sync.
       final accountId = await _ref.read(activeAccountIdProvider.future);
+      if (!mounted || revision != _searchRevision) return;
       final results = await _articleRepo.searchArticles(
         query,
         limit: 100,
         accountId: accountId,
       );
 
-      // Load feed metadata
-      final feedTitles = <int, String>{};
-      final feedIcons = <int, String?>{};
-      final feedIds = results.map((r) => r.feedId).toSet();
+      if (!mounted || revision != _searchRevision) return;
+      final feeds = await _feedRepo.getFeedsByIds(
+        results.map((item) => item.feedId).toSet(),
+        accountId: accountId,
+      );
 
-      for (final feedId in feedIds) {
-        final feed = await _feedRepo.getFeedById(feedId);
-        if (feed != null) {
-          feedTitles[feedId] = feed.title;
-          feedIcons[feedId] = feed.iconUrl;
-        }
-      }
-
-      if (mounted) {
+      if (mounted && revision == _searchRevision) {
         state = SearchState(
           query: query,
           results: results,
-          feedTitles: feedTitles,
-          feedIcons: feedIcons,
+          feedTitles: feeds.map((id, feed) => MapEntry(id, feed.title)),
+          feedIcons: feeds.map((id, feed) => MapEntry(id, feed.iconUrl)),
           isLoading: false,
           hasSearched: true,
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && revision == _searchRevision) {
         state = SearchState(
           query: query,
           results: const [],
@@ -132,6 +129,7 @@ class SearchController extends StateNotifier<SearchState> {
   /// Clears the search.
   void clear() {
     _debounceTimer?.cancel();
+    _searchRevision++;
     state = const SearchState.initial();
   }
 }

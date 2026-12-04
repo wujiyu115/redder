@@ -87,7 +87,7 @@ class FeedDiscoveryService {
       final baseUri = Uri.tryParse(normalizedUrl);
       if (baseUri != null) {
         for (final path in commonPaths) {
-          final feedUrl = '${baseUri.scheme}://${baseUri.host}$path';
+          final feedUrl = baseUri.resolve(path).toString();
           try {
             final result = await _remoteDs.fetchFeed(feedUrl);
             results.add(DiscoveredFeedInfo(

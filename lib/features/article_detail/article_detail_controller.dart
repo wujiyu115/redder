@@ -262,9 +262,13 @@ class ArticleDetailController
   /// next article comes from the same timeline the user is browsing,
   /// not the whole account.
   Future<int?> loadNextArticle() async {
-    // Resolve through the notifier: a plain read returns null until its async
-    // initialisation lands, which made the "next article" jump across accounts.
-    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+    final tagId = timelineId.startsWith('tag_')
+        ? int.tryParse(timelineId.substring(4))
+        : null;
+    final tag = tagId == null ? null : await _tagRepo.getTagById(tagId);
+    final accountId = tag?.isBuiltIn == true
+        ? null
+        : await _ref.read(accountSwitchProvider.notifier).resolve();
     return _articleRepo.getNextArticleId(
       articleId,
       timelineId: timelineId,

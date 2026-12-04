@@ -71,6 +71,8 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     BackgroundRefreshService.setSyncHandler(_onPeriodicTick);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ensureReconnectListener();
       unawaited(_syncIfStale(reason: 'startup'));
     });
   }
@@ -106,19 +108,23 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     return true;
   }
 
-  /// Syncs only when the last successful sync is older than [_minGap].
+  /// Replays pending writes before applying the automatic refresh settings.
   Future<void> _syncIfStale({required String reason}) async {
-    // Respect the "manual refresh only" setting: 0 disables automatic sync.
-    if (!await _autoRefreshEnabled()) {
-      _log.info('$reason: automatic refresh disabled, skipping');
-      return;
-    }
-
     final account = await _activeAccount();
+    if (!mounted) return;
     if (account == null) {
       _log.info('$reason: no active sync account, skipping');
       return;
     }
+
+    final pending = await _pendingCount(account.id, reason: reason);
+    if (!mounted) return;
+    if (pending != null && pending > 0) {
+      await _runSync(reason: '$reason pending changes');
+      return;
+    }
+
+    if (!await _autoRefreshEnabled() || !mounted) return;
 
     final lastSyncAt = account.lastSyncAt;
     if (lastSyncAt != null) {
@@ -155,18 +161,14 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
 
   Future<SyncAccountInfo?> _activeAccount() async {
     try {
-      final account = await ref.read(syncRepositoryProvider).getActiveAccount();
-      // Only accounts with a remote backend can produce queued actions, so
-      // subscribe lazily — and only once.
-      if (account != null) _ensureReconnectListener();
-      return account;
+      return await ref.read(syncRepositoryProvider).getActiveAccount();
     } catch (e) {
       _log.error('activeAccount: lookup failed', error: e);
       return null;
     }
   }
 
-  /// Subscribes to connectivity changes the first time an account is seen.
+  /// Watches connectivity even when automatic pulls are disabled.
   void _ensureReconnectListener() {
     if (_connectivitySub != null || !mounted) return;
     try {

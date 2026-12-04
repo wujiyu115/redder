@@ -306,7 +306,8 @@ class SyncBridge {
       final remoteIds =
           await _resolveRemoteIds(activeAccountId, 'article', articleIds);
       if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(SyncQueueAction.markRead, remoteIds);
+        await _syncEngine.pushStateChange(SyncQueueAction.markRead, remoteIds,
+            accountId: activeAccountId);
       }
     }
   }
@@ -326,8 +327,8 @@ class SyncBridge {
       final remoteIds =
           await _resolveRemoteIds(activeAccountId, 'article', articleIds);
       if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(
-            SyncQueueAction.markUnread, remoteIds);
+        await _syncEngine.pushStateChange(SyncQueueAction.markUnread, remoteIds,
+            accountId: activeAccountId);
       }
     }
   }
@@ -349,7 +350,8 @@ class SyncBridge {
       final remoteIds =
           await _resolveRemoteIds(activeAccountId, 'article', articleIds);
       if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(SyncQueueAction.star, remoteIds);
+        await _syncEngine.pushStateChange(SyncQueueAction.star, remoteIds,
+            accountId: activeAccountId);
       }
     }
   }
@@ -371,7 +373,8 @@ class SyncBridge {
       final remoteIds =
           await _resolveRemoteIds(activeAccountId, 'article', articleIds);
       if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(SyncQueueAction.unstar, remoteIds);
+        await _syncEngine.pushStateChange(SyncQueueAction.unstar, remoteIds,
+            accountId: activeAccountId);
       }
     }
   }
@@ -389,8 +392,8 @@ class SyncBridge {
       final remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
       if (remoteId != null) {
         _pushRemoteAsync(
-          () => _syncEngine
-              .pushStateChange(SyncQueueAction.markFeedRead, [remoteId]),
+          () => _syncEngine.pushStateChange(
+            SyncQueueAction.markFeedRead, [remoteId], accountId: activeAccountId),
         );
       }
     }
@@ -415,8 +418,8 @@ class SyncBridge {
           if (remoteId != null) remoteIds.add(remoteId);
         }
         if (remoteIds.isEmpty) return;
-        await _syncEngine.pushStateChange(
-            SyncQueueAction.markFeedRead, remoteIds);
+        await _syncEngine.pushStateChange(SyncQueueAction.markFeedRead, remoteIds,
+            accountId: activeAccountId);
       });
     }
   }

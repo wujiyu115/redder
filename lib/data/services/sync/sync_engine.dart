@@ -153,6 +153,7 @@ class SyncEngine {
         'sync: starting for account $accountId (${activeService.serviceName})');
 
     _updateStatus(SyncStatus.syncing);
+    final syncStartedAt = DateTime.now();
 
     try {
       // 处理离线队列
@@ -181,7 +182,7 @@ class SyncEngine {
       // re-cover the same window on the next attempt instead of silently
       // skipping it.
       if (!result.hasErrors) {
-        await _localDataSource.updateLastSyncAt(accountId, DateTime.now());
+        await _localDataSource.updateLastSyncAt(accountId, syncStartedAt);
       } else {
         _log.warning(
           'sync: completed with errors for account $accountId, keeping lastSyncAt',
@@ -204,54 +205,11 @@ class SyncEngine {
     }
   }
 
-  /// 同步单个 Feed
-  /// [feedId] Feed ID
-  Future<SyncResult> syncFeed(int feedId) async {
-    if (!await ensureActiveService()) {
-      _log.warning('syncFeed: no active service, skipping feed $feedId');
-      return SyncResult.empty();
-    }
-
-    final activeService = _registry.activeService;
-    if (activeService == null) {
-      _log.warning('syncFeed: no active service, skipping feed $feedId');
-      return SyncResult.empty();
-    }
-
-    // 获取活跃账户
-    final account = await _localDataSource.getActiveAccount();
-    if (account == null) {
-      _log.warning('syncFeed: no active account, skipping feed $feedId');
-      return SyncResult.empty();
-    }
-
-    _log.info(
-        'syncFeed: starting incremental sync for feed $feedId (account ${account.id})');
-    _updateStatus(SyncStatus.syncing);
-
-    try {
-      // SyncService 没有按 feed 同步的 API，调用增量同步
-      final result = await activeService.incrementalSync();
-
-      // 更新账户的同步时间（有错误时不推进，下次重新覆盖同一窗口）
-      if (!result.hasErrors) {
-        await _localDataSource.updateLastSyncAt(account.id, DateTime.now());
-      }
-
-      _log.info('syncFeed: completed for feed $feedId — $result');
-      _updateStatus(SyncStatus.idle);
-
-      // Notify UI to refresh after successful sync
-      if (result.hasChanges) {
-        onSyncCompleted?.call();
-      }
-
-      return result;
-    } catch (e) {
-      _log.error('syncFeed: failed for feed $feedId', error: e);
-      _updateStatus(SyncStatus.error);
-      rethrow;
-    }
+  /// Remote services refresh the account as a whole, even when the user
+  /// triggers a refresh from a single feed.
+  Future<SyncResult> syncFeed(int feedId) {
+    _log.info('syncFeed: refreshing account for feed $feedId');
+    return sync();
   }
 
   /// 推送状态变更到远程服务
@@ -262,26 +220,31 @@ class SyncEngine {
   /// 或远程调用失败时，一律写入本地队列，等下次同步时补推。
   Future<void> pushStateChange(
     SyncQueueAction action,
-    List<String> itemIds,
-  ) async {
+    List<String> itemIds, {
+    int? accountId,
+  }) async {
     if (itemIds.isEmpty) return;
 
-    // 活跃账户是持久化的，服务实例只活在内存 —— 先取账户，取不到说明是
-    // 纯本地模式，没有远端可推。
-    final account = await _localDataSource.getActiveAccount();
-    if (account == null) {
+    final activeAccount = await _localDataSource.getActiveAccount();
+    final ownerId = accountId ?? activeAccount?.id;
+    if (ownerId == null) {
       _log.info(
           'pushStateChange: no active account (local mode), ignoring $action');
       return;
     }
-    final accountId = account.id;
 
     Future<void> enqueue() async {
       _log.info(
         'pushStateChange: enqueuing $action for ${itemIds.length} items '
-        '(account $accountId)',
+        '(account $ownerId)',
       );
-      await _syncQueue.enqueue(accountId, action, itemIds);
+      await _syncQueue.enqueue(ownerId, action, itemIds);
+    }
+
+    // Account switches can happen while the bridge resolves remote IDs.
+    if (activeAccount?.id != ownerId) {
+      await enqueue();
+      return;
     }
 
     // 先判网络：离线时不要尝试重建服务（否则白等一次 HTTP 超时）
@@ -300,7 +263,10 @@ class SyncEngine {
     }
 
     final activeService = _registry.activeService;
-    if (activeService == null) {
+    final currentAccount = await _localDataSource.getActiveAccount();
+    if (activeService == null ||
+        currentAccount?.id != ownerId ||
+        !identical(activeService, _registry.activeService)) {
       await enqueue();
       return;
     }
@@ -312,7 +278,7 @@ class SyncEngine {
       _log.info('pushStateChange: $action completed');
     } catch (e) {
       _log.warning(
-          'pushStateChange: $action failed, enqueuing for retry (account $accountId)');
+          'pushStateChange: $action failed, enqueuing for retry (account $ownerId)');
       await enqueue();
     }
   }

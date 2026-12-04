@@ -3995,8 +3995,9 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
   @override
   _i12.Future<void> pushStateChange(
     _i13.SyncQueueAction? action,
-    List<String>? itemIds,
-  ) =>
+    List<String>? itemIds, {
+    int? accountId,
+  }) =>
       (super.noSuchMethod(
         Invocation.method(
           #pushStateChange,
@@ -4004,6 +4005,7 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
             action,
             itemIds,
           ],
+          {#accountId: accountId},
         ),
         returnValue: _i12.Future<void>.value(),
         returnValueForMissingStub: _i12.Future<void>.value(),

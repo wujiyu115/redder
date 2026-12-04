@@ -147,6 +147,26 @@ void main() {
       verify(mockRemoteDs.fetchFeed('https://example.com/feed')).called(1);
     });
 
+    test('discover: common paths keep the site port', () async {
+      const url = 'https://example.com:8443/news?lang=en';
+      const feedUrl = 'https://example.com:8443/feed';
+      final parsedFeed = ParsedFeed()
+        ..title = 'Example Feed'
+        ..description = 'Feed Description'
+        ..feedUrl = feedUrl
+        ..type = FeedType.blog;
+
+      when(mockRemoteDs.fetchFeed(any)).thenThrow(Exception('Not a feed'));
+      when(mockClient.getString(url)).thenThrow(Exception('Failed to fetch HTML'));
+      when(mockRemoteDs.fetchFeed(feedUrl)).thenAnswer((_) async =>
+          FeedParseResult(feed: parsedFeed, items: [ParsedFeedItem()..title = 'Item 1']));
+
+      final result = await service.discover(url);
+
+      expect(result.single.feedUrl, feedUrl);
+      verify(mockRemoteDs.fetchFeed(feedUrl)).called(1);
+    });
+
     test('discover: 完全找不到 Feed 返回空列表', () async {
       // Arrange
       const url = 'https://example.com';

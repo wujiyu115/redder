@@ -9,8 +9,9 @@ import 'package:reeder/data/datasources/remote/google_reader_api.dart';
 class _RecordingAdapter implements HttpClientAdapter {
   _RecordingAdapter(this.onRequest);
 
-  final Map<String, dynamic> Function(RequestOptions options) onRequest;
+  final Object Function(RequestOptions options) onRequest;
   final List<RequestOptions> requests = [];
+  final List<String> requestBodies = [];
 
   @override
   Future<ResponseBody> fetch(
@@ -19,6 +20,9 @@ class _RecordingAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    requestBodies.add(requestStream == null
+        ? ''
+        : await utf8.decoder.bind(requestStream).join());
     return ResponseBody.fromString(
       jsonEncode(onRequest(options)),
       200,
@@ -37,7 +41,7 @@ void main() {
   late GoogleReaderApi api;
 
   GoogleReaderApi buildApi(
-    Map<String, dynamic> Function(RequestOptions options) onRequest,
+    Object Function(RequestOptions options) onRequest,
   ) {
     adapter = _RecordingAdapter(onRequest);
     final dio = Dio(BaseOptions(baseUrl: 'https://reader.example.com'))
@@ -64,6 +68,32 @@ void main() {
       expect(request.queryParameters['ot'], '1704067200');
     });
 
+    test('falls back to IDs and an authenticated contents form', () async {
+      api = buildApi((request) {
+        if (request.path.contains('/stream/contents/')) return [];
+        if (request.path.endsWith('/ids')) {
+          return {
+            'itemRefs': [
+              {'id': '12'},
+              {'id': '34'}
+            ]
+          };
+        }
+        return {'id': 'reading-list', 'items': []};
+      });
+
+      await api.getStreamContents('user/-/state/com.google/reading-list',
+          count: 25, sinceTimestamp: 1704067200);
+
+      expect(adapter.requests[1].queryParameters['ot'], '1704067200');
+      expect(adapter.requests[1].queryParameters['n'], '25');
+      expect(adapter.requests[2].path, endsWith('/stream/items/contents'));
+      expect(adapter.requests[2].method, 'POST');
+      final form = Uri(query: adapter.requestBodies[2]).queryParametersAll;
+      expect(form['T'], ['token']);
+      expect(form['i'], ['12', '34']);
+    });
+
     test('omits `ot` when no lower bound is given', () async {
       api = buildApi((_) => {'id': 'stream', 'items': <dynamic>[]});
 
@@ -72,6 +102,17 @@ void main() {
       expect(
           adapter.requests.single.queryParameters.containsKey('ot'), isFalse);
     });
+  });
+
+  test('star writes include the token and one form parameter per item',
+      () async {
+    api = buildApi((_) => 'OK');
+    await api.starItems(['12', '34']);
+
+    final form = Uri(query: adapter.requestBodies.single).queryParametersAll;
+    expect(form['T'], ['token']);
+    expect(form['i'], ['12', '34']);
+    expect(form['a'], ['user/-/state/com.google/starred']);
   });
 
   group('getUnreadItemIds', () {

@@ -79,7 +79,10 @@ class SyncLocalDataSource {
   Future<SyncQueueItem?> dequeueAction(int accountId) async {
     final query = _db.select(_db.syncQueueItems)
       ..where((t) => t.accountId.equals(accountId))
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.createdAt),
+        (t) => OrderingTerm.asc(t.id),
+      ])
       ..limit(1);
     return query.getSingleOrNull();
   }
@@ -88,7 +91,10 @@ class SyncLocalDataSource {
   Future<List<SyncQueueItem>> getAllQueueItems(int accountId) {
     final query = _db.select(_db.syncQueueItems)
       ..where((t) => t.accountId.equals(accountId))
-      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]);
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.createdAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
     return query.get();
   }
 
