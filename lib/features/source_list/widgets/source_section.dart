@@ -1,179 +1,111 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/reeder_button.dart';
+import '../../../shared/widgets/reeder_more_button.dart';
 
-/// A collapsible section in the source list.
-///
-/// Displays a section header with an expand/collapse indicator
-/// and a list of child items (feeds within a folder).
-class SourceSection extends StatefulWidget {
-  /// Section title (folder name).
-  final String title;
-
-  /// Optional icon name.
-  final String? iconName;
-
-  /// Whether the section is expanded.
-  final bool isExpanded;
-
-  /// Unread count for the section.
-  final int unreadCount;
-
-  /// Child widgets (feed items).
-  final List<Widget> children;
-
-  /// Whether to draw the folder icon before the title.
-  final bool showIcon;
-
-  /// Callback when the section header is tapped.
-  final VoidCallback? onTap;
-
-  /// Callback when the section header is long-pressed, carrying the global
-  /// press position so the context menu opens under the finger.
-  final ValueChanged<Offset>? onLongPressAt;
-
+/// A folder with separate targets for opening its timeline and showing feeds.
+class SourceSection extends StatelessWidget {
   const SourceSection({
     super.key,
     required this.title,
+    required this.isExpanded,
+    required this.unreadCount,
+    required this.onTap,
+    required this.onToggleExpanded,
     this.iconName,
-    this.isExpanded = true,
-    this.unreadCount = 0,
-    this.children = const [],
     this.showIcon = true,
-    this.onTap,
     this.onLongPressAt,
+    this.children = const [],
   });
 
-  @override
-  State<SourceSection> createState() => _SourceSectionState();
-}
-
-class _SourceSectionState extends State<SourceSection>
-    with SingleTickerProviderStateMixin {
-  late bool _isExpanded;
-  late AnimationController _controller;
-  late Animation<double> _expandAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _isExpanded = widget.isExpanded;
-    _controller = AnimationController(
-      duration: AppDurations.standard,
-      vsync: this,
-      value: _isExpanded ? 1.0 : 0.0,
-    );
-    _expandAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _toggleExpanded() {
-    setState(() {
-      _isExpanded = !_isExpanded;
-      if (_isExpanded) {
-        _controller.forward();
-      } else {
-        _controller.reverse();
-      }
-    });
-  }
+  final String title;
+  final String? iconName;
+  final bool isExpanded;
+  final int unreadCount;
+  final bool showIcon;
+  final VoidCallback onTap;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<Offset>? onLongPressAt;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
-
+    final l10n = AppLocalizations.of(context)!;
+    final onLongPress = onLongPressAt;
     return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section header
-        GestureDetector(
-          onTap: _toggleExpanded,
-          onLongPressStart: widget.onLongPressAt == null
-              ? null
-              : (details) => widget.onLongPressAt!(details.globalPosition),
-          behavior: HitTestBehavior.opaque,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.listItemPaddingH,
-              vertical: AppDimensions.spacingS,
-            ),
-            child: Row(
-              children: [
-                // Expand/collapse indicator
-                AnimatedRotation(
-                  turns: _isExpanded ? 0.25 : 0.0,
+        Padding(
+          padding: const EdgeInsets.only(
+            left: AppDimensions.spacingS,
+            right: AppDimensions.spacingS,
+          ),
+          child: Row(
+            children: [
+              ReederButton.icon(
+                label: isExpanded ? l10n.collapseFolder : l10n.expandFolder,
+                icon: AnimatedRotation(
+                  turns: isExpanded ? 0.25 : 0,
                   duration: AppDurations.standard,
-                  child: Text(
-                    '▶',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: theme.secondaryTextColor,
+                  child: Icon(CupertinoIcons.chevron_right,
+                      size: 14, color: theme.secondaryTextColor),
+                ),
+                onPressed: onToggleExpanded,
+              ),
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onTap,
+                    onLongPressStart: onLongPress == null
+                        ? null
+                        : (details) => onLongPress(details.globalPosition),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(
+                        children: [
+                          if (showIcon && iconName != null) ...[
+                            Icon(CupertinoIcons.folder,
+                                size: 18, color: theme.iconColor),
+                            const SizedBox(width: AppDimensions.spacingS),
+                          ],
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: theme.typography.body.copyWith(
+                                color: unreadCount > 0
+                                    ? theme.primaryTextColor
+                                    : theme.secondaryTextColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (unreadCount > 0)
+                            Text('$unreadCount',
+                                style: theme.typography.caption
+                                    .copyWith(color: theme.accentColor)),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: AppDimensions.spacingS),
-
-                // Folder icon
-                if (widget.showIcon && widget.iconName != null) ...[
-                  const Text(
-                    '📁',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingS),
-                ],
-
-                // Title
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: theme.typography.body.copyWith(
-                      color: widget.unreadCount > 0
-                          ? theme.primaryTextColor
-                          : theme.secondaryTextColor,
-                      fontWeight: widget.unreadCount > 0
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-
-                // Unread count
-                if (widget.unreadCount > 0)
-                  Text(
-                    '${widget.unreadCount}',
-                    style: theme.typography.caption.copyWith(
-                      color: theme.accentColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
+              ),
+              if (onLongPress != null) ReederMoreButton(onPressed: onLongPress),
+            ],
           ),
         ),
-
-        // Children (animated). Unmounted when fully collapsed so a
-        // collapsed folder with many feeds doesn't keep all of them built.
-        SizeTransition(
-          sizeFactor: _expandAnimation,
-          child: (_isExpanded || _controller.value > 0)
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: widget.children,
-                )
-              : const SizedBox.shrink(),
+        AnimatedSize(
+          duration: AppDurations.standard,
+          alignment: Alignment.topCenter,
+          child:
+              isExpanded ? Column(children: children) : const SizedBox.shrink(),
         ),
       ],
     );

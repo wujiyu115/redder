@@ -78,7 +78,10 @@ void main() {
     // keys; without them every row below a removed item is rebuilt.
     for (final id in itemIds) {
       expect(
-        find.byKey(ValueKey<int>(id)),
+        find.descendant(
+          of: find.byType(ListView),
+          matching: find.byKey(ValueKey<int>(id)),
+        ),
         findsOneWidget,
         reason: 'row $id must be keyed by its item id',
       );

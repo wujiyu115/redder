@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -20,6 +20,7 @@ import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/sync_icon_button.dart';
 import '../../shared/widgets/reeder_section_header.dart';
 import '../../shared/widgets/reeder_popup_menu.dart';
+import '../../shared/widgets/reeder_more_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_switch.dart';
@@ -62,7 +63,8 @@ class SourceListPage extends ConsumerWidget {
         leading: const SizedBox.shrink(),
         actions: [
           ReederButton.icon(
-            icon: const Text('🔍', style: TextStyle(fontSize: 18)),
+            label: l10n.search,
+            icon: const Icon(CupertinoIcons.search),
             onPressed: () => context.push('/search'),
           ),
           // Sync button (spins while syncing/refreshing)
@@ -75,11 +77,8 @@ class SourceListPage extends ConsumerWidget {
                 ref.read(sourceListControllerProvider.notifier).triggerSync(),
           ),
           ReederButton.icon(
-            icon: const Text('+', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w300)),
-            onPressed: () => _showAddFeedDialog(context),
-          ),
-          ReederButton.icon(
-            icon: const Text('⚙', style: TextStyle(fontSize: 20)),
+            label: l10n.settings,
+            icon: const Icon(CupertinoIcons.gear),
             onPressed: () => context.push('/settings'),
           ),
         ],
@@ -105,38 +104,61 @@ class SourceListPage extends ConsumerWidget {
     // eagerly assembling the whole widget tree up front. Folder children stay
     // eager (SourceSection owns its children list), but every top-level row,
     // including off-screen folders, is now constructed on demand.
+    final hasFeeds = state.feeds.isNotEmpty;
+    final controller = ref.read(sourceListControllerProvider.notifier);
+    bool isReadingShortcut(Tag tag) => tag.isBuiltIn &&
+        (tag.name == TagNames.laterName || tag.name == TagNames.favoritesName);
+    _SourceRow tagRow(Tag tag) => _SourceRow.tag(
+          tag: tag,
+          title: _localizedTagName(tag, l10n),
+          icon: Icon(_tagIcon(tag.iconName), size: 18, color: theme.iconColor),
+          onTap: () => context.push('/timeline/tag_${tag.id}'),
+          onLongPressAt: tag.isBuiltIn
+              ? null
+              : (position) => _showTagContextMenu(context, ref, tag, theme, position),
+        );
     final rows = <_SourceRow>[
-      // ─── HOME Section ─────────────────────────────────
-      _SourceRow.header(title: l10n.home),
+      _SourceRow.header(title: l10n.reading),
       _SourceRow.home(
-        icon: const Text('📰', style: TextStyle(fontSize: 18)),
-        title: l10n.all,
+        icon: Icon(CupertinoIcons.circle_filled, color: theme.accentColor, size: 12),
+        title: l10n.unread,
         count: state.totalUnreadCount,
-        onTap: () => context.push('/timeline/all'),
+        onTap: () => context.push('/timeline/unread'),
       ),
-      _SourceRow.home(
-        icon: const Text('📝', style: TextStyle(fontSize: 18)),
-        title: l10n.articles,
-        count: state.articlesUnreadCount,
-        onTap: () => context.push('/timeline/articles'),
+      for (final tag in state.tags.where(isReadingShortcut)) tagRow(tag),
+      _SourceRow.header(
+        title: l10n.feeds,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hasFeeds)
+              ReederButton.icon(
+                label: l10n.addFeed,
+                icon: const Icon(CupertinoIcons.add),
+                onPressed: () => _showAddFeedDialog(context),
+              ),
+            ReederMoreButton(onPressed: (position) => _showSectionMenu(
+              context, position, {
+                if (hasFeeds)
+                  (state.hideRead ? l10n.showAllFeeds : l10n.onlyUnreadFeeds): controller.toggleHideRead,
+                l10n.newFolder: () => _showCreateFolderDialog(context, ref, theme),
+              },
+            )),
+          ],
+        ),
       ),
-      _SourceRow.home(
-        icon: const Text('🎙', style: TextStyle(fontSize: 18)),
-        title: l10n.podcasts,
-        count: state.podcastsUnreadCount,
-        onTap: () => context.push('/timeline/podcasts'),
-      ),
-      _SourceRow.home(
-        icon: const Text('🎬', style: TextStyle(fontSize: 18)),
-        title: l10n.videos,
-        count: state.videosUnreadCount,
-        onTap: () => context.push('/timeline/videos'),
-      ),
-
-      // ─── FEEDS Section ────────────────────────────────
-      const _SourceRow.feedsHeader(),
-
-      // Folders with long-press context menu
+      if (!hasFeeds)
+        _SourceRow.feedMessage(
+          title: l10n.noFeedsYet,
+          trailing: ReederButton.filled(label: l10n.addFeed,
+            onPressed: () => _showAddFeedDialog(context)),
+        )
+      else if (state.hideRead && state.totalUnreadCount == 0)
+        _SourceRow.feedMessage(
+          title: l10n.noUnreadFeeds,
+          trailing: ReederButton.text(label: l10n.showAllFeeds,
+            onPressed: controller.toggleHideRead),
+        ),
       for (final folder in state.folders)
         if (!state.hideRead || folder.unreadCount > 0)
           _SourceRow.folder(
@@ -144,53 +166,52 @@ class SourceListPage extends ConsumerWidget {
             feeds: state.feedsByFolder[folder.id] ?? const [],
             hideRead: state.hideRead,
           ),
-
-      // Root feeds (not in any folder) with long-press context menu
       for (final feed in state.rootFeeds)
         if (!state.hideRead || feed.unreadCount > 0)
           _SourceRow.rootFeed(feed: feed),
-
-      // New Folder button
-      _SourceRow.newFolderButton(
-        onTap: () => _showCreateFolderDialog(context, ref, theme),
+      _SourceRow.header(title: l10n.contentTypes),
+      _SourceRow.home(
+        icon: const Icon(CupertinoIcons.doc_text, size: 18),
+        title: l10n.articles,
+        count: state.articlesUnreadCount,
+        onTap: () => context.push('/timeline/articles'),
       ),
-
-      // ─── TAGS Section ─────────────────────────────────
-      _SourceRow.header(title: l10n.tags),
-      for (final tag in state.tags)
-        _SourceRow.tag(
-          tag: tag,
-          title: _localizedTagName(tag, l10n),
-          tagIcon: _tagIcon(tag.iconName),
-          isBuiltIn: tag.isBuiltIn,
-          onTap: () => context.push('/timeline/tag_${tag.id}'),
-          onLongPressAt: tag.isBuiltIn
-              ? null
-              : (position) =>
-                  _showTagContextMenu(context, ref, tag, theme, position),
+      _SourceRow.home(
+        icon: const Icon(CupertinoIcons.headphones, size: 18),
+        title: l10n.podcasts,
+        count: state.podcastsUnreadCount,
+        onTap: () => context.push('/timeline/podcasts'),
+      ),
+      _SourceRow.home(
+        icon: const Icon(CupertinoIcons.play_rectangle, size: 18),
+        title: l10n.videos,
+        count: state.videosUnreadCount,
+        onTap: () => context.push('/timeline/videos'),
+      ),
+      _SourceRow.header(
+        title: l10n.tags,
+        trailing: ReederMoreButton(onPressed: (position) => _showSectionMenu(
+          context, position, {
+            l10n.newTag: () => _showCreateTagDialog(context, ref, theme),
+          },
+        )),
+      ),
+      for (final tag in state.tags.where((tag) => !isReadingShortcut(tag))) tagRow(tag),
+      _SourceRow.header(
+        title: l10n.filters,
+        trailing: ReederMoreButton(onPressed: (position) => _showSectionMenu(
+          context, position, {
+            l10n.newFilter: () => context.push('/filter/new'),
+          },
+        )),
+      ),
+      for (final filter in state.filters)
+        _SourceRow.filter(
+          filter: filter,
+          onTap: () => context.push('/timeline/filter_${filter.id}'),
+          onLongPressAt: (position) =>
+              _showFilterContextMenu(context, ref, filter, theme, position),
         ),
-
-      // New Tag button
-      _SourceRow.newTagButton(
-        onTap: () => _showCreateTagDialog(context, ref, theme),
-      ),
-
-      // ─── FILTERS Section ──────────────────────────────
-      if (state.filters.isNotEmpty) ...[
-        _SourceRow.header(title: l10n.filters),
-        for (final filter in state.filters)
-          _SourceRow.filter(
-            filter: filter,
-            onTap: () => context.push('/timeline/filter_${filter.id}'),
-            onLongPressAt: (position) =>
-                _showFilterContextMenu(context, ref, filter, theme, position),
-          ),
-      ],
-
-      // New Filter button
-      _SourceRow.newFilterButton(onTap: () => context.push('/filter/new')),
-
-      // Bottom padding
       const _SourceRow.bottomPadding(),
     ];
 
@@ -212,38 +233,20 @@ class SourceListPage extends ConsumerWidget {
   ) {
     switch (row.type) {
       case _SourceRowType.header:
-        if (row.isFeedsHeader) {
-          // Feeds header carries the unread-only toggle + add-feed button.
-          return ReederSectionHeader(
-            title: l10n.feeds,
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ReederButton.icon(
-                  icon: Text(
-                    state.hideRead ? '◉' : '◎',
-                    style: TextStyle(
-                      fontSize: 18,
-                      color: state.hideRead
-                          ? theme.accentColor
-                          : theme.secondaryTextColor,
-                    ),
-                  ),
-                  onPressed: () => ref
-                      .read(sourceListControllerProvider.notifier)
-                      .toggleHideRead(),
-                ),
-                ReederButton.icon(
-                  icon: const Text('+',
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.w300)),
-                  onPressed: () => _showAddFeedDialog(context),
-                ),
-              ],
-            ),
-          );
-        }
-        return ReederSectionHeader(title: row.title!);
+        return ReederSectionHeader(title: row.title!, trailing: row.trailing);
+
+      case _SourceRowType.feedMessage:
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppDimensions.pagePaddingH),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(row.title!, style: theme.typography.body.copyWith(color: theme.secondaryTextColor)),
+              const SizedBox(height: AppDimensions.spacingS),
+              row.trailing!,
+            ],
+          ),
+        );
 
       case _SourceRowType.home:
         return SourceItem(
@@ -255,12 +258,14 @@ class SourceListPage extends ConsumerWidget {
 
       case _SourceRowType.folder:
         return SourceSection(
+          key: ValueKey(row.folder!.id),
           title: row.folder!.name,
           iconName: row.folder!.iconName,
           showIcon: ref.watch(showFolderIconsProvider),
           isExpanded: row.folder!.isExpanded,
           unreadCount: row.folder!.unreadCount,
           onTap: () => context.push('/timeline/folder_${row.folder!.id}'),
+          onToggleExpanded: () => ref.read(sourceListControllerProvider.notifier).toggleFolderExpanded(row.folder!.id),
           onLongPressAt: (position) => _showFolderContextMenu(
             context, ref, row.folder!, theme, position,
           ),
@@ -272,6 +277,7 @@ class SourceListPage extends ConsumerWidget {
                   iconUrl: feed.iconUrl,
                   count: feed.unreadCount,
                   dimWhenRead: true,
+                  indented: true,
                   onTap: () => context.push('/timeline/feed_${feed.id}'),
                   onLongPressAt: (position) => _showFeedContextMenu(
                     context, ref, feed, state.folders, theme, position,
@@ -293,49 +299,22 @@ class SourceListPage extends ConsumerWidget {
           ),
         );
 
-      case _SourceRowType.newFolderButton:
-        return _buildNewButton(
-          theme: theme,
-          l10n: l10n,
-          emoji: '📁',
-          label: l10n.newFolder,
-          onTap: row.onTap,
-        );
-
       case _SourceRowType.tag:
         return SourceItem(
-          icon: Text(row.tagIcon!, style: const TextStyle(fontSize: 18)),
+          icon: row.icon,
           title: row.title!,
           count: row.tag!.itemCount,
           onTap: row.onTap,
           onLongPressAt: row.onLongPressAt,
         );
 
-      case _SourceRowType.newTagButton:
-        return _buildNewButton(
-          theme: theme,
-          l10n: l10n,
-          emoji: '🏷',
-          label: l10n.newTag,
-          onTap: row.onTap,
-        );
-
       case _SourceRowType.filter:
         final filter = row.filter!;
         return SourceItem(
-          icon: const Text('⚡', style: TextStyle(fontSize: 18)),
+          icon: Icon(CupertinoIcons.bolt, size: 18, color: theme.iconColor),
           title: filter.name,
           onTap: row.onTap,
           onLongPressAt: row.onLongPressAt,
-        );
-
-      case _SourceRowType.newFilterButton:
-        return _buildNewButton(
-          theme: theme,
-          l10n: l10n,
-          emoji: '⚡',
-          label: l10n.newFilter,
-          onTap: row.onTap,
         );
 
       case _SourceRowType.bottomPadding:
@@ -345,40 +324,16 @@ class SourceListPage extends ConsumerWidget {
 
   /// Builds the "New X" accent-colored tappable row used for new
   /// folder / tag / filter buttons.
-  Widget _buildNewButton({
-    required ReederThemeData theme,
-    required AppLocalizations l10n,
-    required String emoji,
-    required String label,
-    VoidCallback? onTap,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.listItemPaddingH,
-        vertical: AppDimensions.spacingS,
-      ),
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: Row(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 16)),
-            const SizedBox(width: AppDimensions.spacingS),
-            Text(
-              label,
-              style: theme.typography.body.copyWith(
-                color: theme.accentColor,
-              ),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _showSectionMenu(BuildContext context, Offset position,
+      Map<String, VoidCallback> actions) async {
+    final selected = await ReederPopupMenu.show(
+      context: context,
+      position: position,
+      items: [for (final label in actions.keys) ReederPopupMenuItem(id: label, label: label)],
     );
+    if (context.mounted && selected != null) actions[selected]?.call();
   }
 
-  /// Returns the localized display name for a tag.
-  /// Built-in tags (Later, Bookmarks, Favorites) are mapped to l10n strings;
-  /// custom tags use their stored name as-is.
   String _localizedTagName(Tag tag, AppLocalizations l10n) {
     if (!tag.isBuiltIn) return tag.name;
     switch (tag.name) {
@@ -393,18 +348,12 @@ class SourceListPage extends ConsumerWidget {
     }
   }
 
-  String _tagIcon(String? iconName) {
-    switch (iconName) {
-      case 'clock':
-        return '🕐';
-      case 'bookmark':
-        return '🔖';
-      case 'heart':
-        return '❤';
-      default:
-        return '🏷';
-    }
-  }
+  IconData _tagIcon(String? iconName) => switch (iconName) {
+    'clock' => CupertinoIcons.clock,
+    'bookmark' => CupertinoIcons.bookmark,
+    'heart' => CupertinoIcons.heart,
+    _ => CupertinoIcons.tag,
+  };
 
   void _showAddFeedDialog(BuildContext context) {
     showAddFeedDialog(context);
@@ -1027,10 +976,8 @@ class _SourceRow {
   final bool hideRead;
   final Feed? feed;
   final Tag? tag;
-  final String? tagIcon;
-  final bool isBuiltIn;
   final Filter? filter;
-  final bool isFeedsHeader;
+  final Widget? trailing;
 
   const _SourceRow._({
     required this.type,
@@ -1044,16 +991,14 @@ class _SourceRow {
     this.hideRead = false,
     this.feed,
     this.tag,
-    this.tagIcon,
-    this.isBuiltIn = false,
     this.filter,
-    this.isFeedsHeader = false,
+    this.trailing,
   });
 
-  const _SourceRow.header({required String? title})
-      : this._(type: _SourceRowType.header, title: title);
-  const _SourceRow.feedsHeader()
-      : this._(type: _SourceRowType.header, isFeedsHeader: true);
+  const _SourceRow.header({required String title, Widget? trailing})
+      : this._(type: _SourceRowType.header, title: title, trailing: trailing);
+  const _SourceRow.feedMessage({required String title, required Widget trailing})
+      : this._(type: _SourceRowType.feedMessage, title: title, trailing: trailing);
   const _SourceRow.home({
     required Widget icon,
     required String title,
@@ -1078,26 +1023,20 @@ class _SourceRow {
         );
   const _SourceRow.rootFeed({required Feed feed})
       : this._(type: _SourceRowType.rootFeed, feed: feed);
-  const _SourceRow.newFolderButton({VoidCallback? onTap})
-      : this._(type: _SourceRowType.newFolderButton, onTap: onTap);
   const _SourceRow.tag({
     required Tag tag,
     required String title,
-    required String tagIcon,
-    required bool isBuiltIn,
+    required Widget icon,
     VoidCallback? onTap,
     ValueChanged<Offset>? onLongPressAt,
   }) : this._(
           type: _SourceRowType.tag,
           tag: tag,
           title: title,
-          tagIcon: tagIcon,
-          isBuiltIn: isBuiltIn,
+          icon: icon,
           onTap: onTap,
           onLongPressAt: onLongPressAt,
         );
-  const _SourceRow.newTagButton({VoidCallback? onTap})
-      : this._(type: _SourceRowType.newTagButton, onTap: onTap);
   const _SourceRow.filter({
     required Filter filter,
     VoidCallback? onTap,
@@ -1108,22 +1047,18 @@ class _SourceRow {
           onTap: onTap,
           onLongPressAt: onLongPressAt,
         );
-  const _SourceRow.newFilterButton({VoidCallback? onTap})
-      : this._(type: _SourceRowType.newFilterButton, onTap: onTap);
   const _SourceRow.bottomPadding()
       : this._(type: _SourceRowType.bottomPadding);
 }
 
 enum _SourceRowType {
+  feedMessage,
   header,
   home,
   folder,
   rootFeed,
-  newFolderButton,
   tag,
-  newTagButton,
   filter,
-  newFilterButton,
   bottomPadding,
 }
 

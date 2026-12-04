@@ -263,22 +263,15 @@ class ArticleListController
     _log.info(
         'refresh: timelineId=$timelineId, activeAccountId=$_activeAccountId');
 
-    var syncedRemotely = false;
     if (_activeAccountId != null) {
-      syncedRemotely = await _syncBridge.canSync();
-      if (syncedRemotely) {
-        try {
-          await _syncBridge.triggerIncrementalSync();
-        } catch (e) {
-          _log.error('refresh: remote sync failed, keeping local data',
-              error: e);
-        }
+      if (!await _syncBridge.canSync()) {
+        throw StateError('Unable to connect to the sync account');
       }
-    }
-
-    // Local-only mode (no remote backend): fetch the feeds ourselves.
-    if (!syncedRemotely) {
-      await _refreshService.refreshAll();
+      final result = await _syncBridge.triggerIncrementalSync();
+      if (result.hasErrors) throw StateError(result.errors.values.join(', '));
+    } else {
+      final result = await _refreshService.refreshAll();
+      if (result.hasErrors) throw StateError('Some feeds failed to refresh');
     }
 
     if (!mounted) return;
@@ -288,11 +281,13 @@ class ArticleListController
   }
 
   /// Marks all articles in the current timeline as read (with remote sync).
-  Future<void> markAllAsRead() async {
+  Future<bool> markAllAsRead() async {
     _log.info('markAllAsRead: timelineId=$timelineId');
     final accountId = _activeAccountId;
+    final queue = _ref.read(syncQueueProvider);
+    final pendingBefore = accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
-      if (timelineId == 'all') {
+      if (timelineId == 'all' || timelineId == 'unread') {
         await _syncBridge.markAllAsReadWithSync(accountId: accountId);
       } else if (timelineId.startsWith('feed_')) {
         final feedId = int.tryParse(timelineId.substring(5));
@@ -305,10 +300,10 @@ class ArticleListController
         if (folderId != null) {
           final feeds =
               await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
-          for (final feed in feeds) {
-            await _syncBridge.markFeedAsReadWithSync(feed.id,
-                accountId: accountId);
-          }
+          await Future.wait([
+            for (final feed in feeds)
+              _syncBridge.markFeedAsReadWithSync(feed.id, accountId: accountId),
+          ]);
         }
       } else if (timelineId == 'articles' ||
           timelineId == 'podcasts' ||
@@ -362,11 +357,12 @@ class ArticleListController
         }
       }
       // Reload the list to reflect changes
-      await _loadInitial();
-      await _ref.read(sourceListControllerProvider.notifier).reload();
+      if (mounted) await _loadInitial();
+      if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
+      return accountId != null && await queue.getQueueSize(accountId) > pendingBefore;
     } catch (e, st) {
-      // Surface mark-all-read errors instead of swallowing them silently.
-      state = AsyncValue.error(e, st);
+      _log.error('markAllAsRead failed', error: e, stackTrace: st);
+      rethrow;
     }
   }
 
@@ -385,13 +381,13 @@ class ArticleListController
 
     // Hide read articles when enabled, except for tag/filter timelines where
     // read items are still meaningful (bookmarks, favorites, saved filters).
-    final unreadOnly =
-        _ref.read(settingsProvider).valueOrNull?.hideReadArticles ?? true;
+    final unreadOnly = timelineId == 'unread' ||
+        _ref.read(hideReadArticlesProvider);
 
     // Honor the user's sort-order preference (newest-first vs oldest-first).
     final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
 
-    if (timelineId == 'all') {
+    if (timelineId == 'all' || timelineId == 'unread') {
       return _articleRepo.getArticles(
         limit: limit,
         offset: offset,

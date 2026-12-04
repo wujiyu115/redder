@@ -929,4 +929,62 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationsDesc => '有新文章时发送通知';
+
+  @override
+  String get unread => '未读';
+
+  @override
+  String get moreActions => '更多操作';
+
+  @override
+  String get onlyUnreadFeeds => '仅显示有未读的订阅';
+
+  @override
+  String get showAllFeeds => '显示全部订阅';
+
+  @override
+  String get noUnreadFeeds => '订阅都已读完';
+
+  @override
+  String get noUnreadArticles => '暂无未读文章';
+
+  @override
+  String get expandFolder => '展开文件夹';
+
+  @override
+  String get collapseFolder => '折叠文件夹';
+
+  @override
+  String get nextArticle => '下一篇';
+
+  @override
+  String get endOfTimeline => '已到达时间线末尾';
+
+  @override
+  String get openOriginal => '打开原文';
+
+  @override
+  String get markedAsRead => '已标为已读';
+
+  @override
+  String markAsReadInTimeline(String title) {
+    return '将「$title」中的文章全部标为已读？';
+  }
+
+  @override
+  String get nextArticleFailed => '无法打开下一篇文章';
+
+  @override
+  String get markReadFailed => '无法将文章标为已读';
+
+  @override
+  String readingMinutes(int minutes) {
+    return '阅读约 $minutes 分钟';
+  }
+
+  @override
+  String get playMedia => '播放媒体';
+
+  @override
+  String get readSyncPending => '已标为已读，待同步';
 }

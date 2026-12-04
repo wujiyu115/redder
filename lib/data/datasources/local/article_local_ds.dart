@@ -532,7 +532,9 @@ class ArticleLocalDataSource {
     }
 
     // Timeline scoping.
-    if (timelineId == 'all' || timelineId.isEmpty) {
+    if (timelineId == 'unread') {
+      query.where((t) => t.isRead.equals(false));
+    } else if (timelineId == 'all' || timelineId.isEmpty) {
       // No additional scope.
     } else if (timelineId.startsWith('feed_')) {
       final feedId = int.tryParse(timelineId.substring(5));

@@ -429,5 +429,37 @@
   "opmlImportFailed": "Import failed",
   "opmlExportFailed": "Export failed",
   "notifications": "Notifications",
-  "notificationsDesc": "Show notifications for new articles"
+  "notificationsDesc": "Show notifications for new articles",
+  "unread": "Unread",
+  "moreActions": "More actions",
+  "onlyUnreadFeeds": "Unread feeds only",
+  "showAllFeeds": "Show all feeds",
+  "noUnreadFeeds": "All subscriptions are caught up",
+  "noUnreadArticles": "No unread articles",
+  "expandFolder": "Expand folder",
+  "collapseFolder": "Collapse folder",
+  "nextArticle": "Next article",
+  "endOfTimeline": "You’ve reached the end of this timeline",
+  "openOriginal": "Open original",
+  "markedAsRead": "Marked as read",
+  "markAsReadInTimeline": "Mark all articles in “{title}” as read?",
+  "nextArticleFailed": "Could not open the next article",
+  "@markAsReadInTimeline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "markReadFailed": "Could not mark articles as read",
+  "readingMinutes": "{minutes} min read",
+  "@readingMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "playMedia": "Play media",
+  "readSyncPending": "Marked as read. Sync pending."
 }

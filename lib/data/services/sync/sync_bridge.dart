@@ -391,10 +391,8 @@ class SyncBridge {
     if (activeAccountId != null) {
       final remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
       if (remoteId != null) {
-        _pushRemoteAsync(
-          () => _syncEngine.pushStateChange(
-            SyncQueueAction.markFeedRead, [remoteId], accountId: activeAccountId),
-        );
+        await _syncEngine.pushStateChange(SyncQueueAction.markFeedRead,
+            [remoteId], accountId: activeAccountId);
       }
     }
   }
@@ -410,17 +408,13 @@ class SyncBridge {
     // One queued action carrying every remote feed id, so the whole batch is
     // replayed on reconnect instead of being lost when offline.
     if (activeAccountId != null) {
-      _pushRemoteAsync(() async {
-        final feeds = await _feedRepo.getAllFeeds(accountId: activeAccountId);
-        final remoteIds = <String>[];
-        for (final feed in feeds) {
-          final remoteId = await _getRemoteId(activeAccountId, 'feed', feed.id);
-          if (remoteId != null) remoteIds.add(remoteId);
-        }
-        if (remoteIds.isEmpty) return;
+      final feeds = await _feedRepo.getAllFeeds(accountId: activeAccountId);
+      final remoteIds = await _resolveRemoteIds(
+          activeAccountId, 'feed', feeds.map((feed) => feed.id).toList());
+      if (remoteIds.isNotEmpty) {
         await _syncEngine.pushStateChange(SyncQueueAction.markFeedRead, remoteIds,
             accountId: activeAccountId);
-      });
+      }
     }
   }
 

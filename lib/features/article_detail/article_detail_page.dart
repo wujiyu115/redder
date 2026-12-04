@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +13,9 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/error_state.dart';
 import '../../shared/widgets/shimmer_loading.dart';
+import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/settings_provider.dart';
+import '../article_list/article_list_controller.dart';
 import '../image_viewer/image_viewer_page.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
@@ -26,7 +28,7 @@ import 'widgets/article_action_bar.dart';
 /// Features:
 /// - Article header with hero image, title, source, date
 /// - HTML content rendering
-/// - Bottom action bar (Later / Bookmark / Favorite / Share / Browser)
+/// - Reading actions and navigation to the next article
 /// - Nav bar hides on scroll
 /// - Left swipe to load next article
 /// - Right swipe (edge gesture) to go back
@@ -58,6 +60,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   double _dragStartX = 0.0;
   bool _isDraggingFromEdge = false;
   bool _isFullscreen = false;
+  bool _openingNext = false;
 
   /// Guards the force-reader toggle so it only fires once.
   bool _forceReaderApplied = false;
@@ -111,105 +114,103 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final detailState =
         ref.watch(articleDetailControllerProvider((widget.articleId, widget.timelineId)));
 
-    return GestureDetector(
-      onHorizontalDragStart: _onHorizontalDragStart,
-      onHorizontalDragCancel: _onHorizontalDragCancel,
-      onHorizontalDragEnd: _onHorizontalDragEnd,
-      // In fullscreen, a tap on empty content area restores the chrome.
-      onTap: _isFullscreen ? _toggleFullscreen : null,
-      child: ReederScaffold(
-        useSafeAreaTop: !_isFullscreen,
-        navBar: _isFullscreen
-            ? null
-            : ListenableBuilder(
-          listenable: _navBarController,
-          builder: (context, _) => ReederNavBar(
-            title: '',
-            showBackButton: true,
-            onBack: () => context.pop(),
-            opacity: _navBarController.opacity,
-            actions: [
-              // Play button for audio/video articles
-              if (() {
-                final a = detailState.valueOrNull?.article;
-                return a != null && resolveMediaKind(a) != MediaKind.article;
-              }())
-                ReederButton.icon(
-                  icon: Text(
-                    '▶',
-                    style: TextStyle(fontSize: 16, color: theme.accentColor),
+    return PopScope<Object?>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && mounted) {
+          ref.invalidate(articleListControllerProvider(widget.timelineId));
+        }
+      },
+      child: GestureDetector(
+        onHorizontalDragStart: _onHorizontalDragStart,
+        onHorizontalDragCancel: _onHorizontalDragCancel,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        // In fullscreen, a tap on empty content area restores the chrome.
+        onTap: _isFullscreen ? _toggleFullscreen : null,
+        child: ReederScaffold(
+          useSafeAreaTop: !_isFullscreen,
+          navBar: _isFullscreen
+              ? null
+              : ListenableBuilder(
+            listenable: _navBarController,
+            builder: (context, _) => ReederNavBar(
+              title: '',
+              showBackButton: true,
+              onBack: () => context.pop(),
+              opacity: _navBarController.opacity,
+              actions: [
+                // Play button for audio/video articles
+                if (() {
+                  final a = detailState.valueOrNull?.article;
+                  return a != null && resolveMediaKind(a) != MediaKind.article;
+                }())
+                  ReederButton.icon(
+                    label: AppLocalizations.of(context)!.playMedia,
+                    icon: const Icon(CupertinoIcons.play),
+                    onPressed: () {
+                      final state = detailState.valueOrNull;
+                      if (state != null) {
+                        launchMedia(
+                          context,
+                          ref,
+                          state.article,
+                          timelineId: widget.timelineId,
+                          feedTitle: state.feedTitle,
+                        );
+                      }
+                    },
                   ),
+                // Enter fullscreen reading
+                ReederButton.icon(
+                  label: AppLocalizations.of(context)!.fullscreenReading,
+                  icon: Icon(CupertinoIcons.arrow_up_left_arrow_down_right, color: theme.iconColor),
+                  onPressed: _toggleFullscreen,
+                ),
+                // Reader view toggle (active state reflected on the button)
+                ReederButton.icon(
+                  label: AppLocalizations.of(context)!.readerView,
+                  icon: Icon(CupertinoIcons.doc_text,
+                    color: (detailState.valueOrNull?.isReaderView ?? false)
+                        ? theme.accentColor : theme.iconColor),
                   onPressed: () {
-                    final state = detailState.valueOrNull;
-                    if (state != null) {
-                      launchMedia(
-                        context,
-                        ref,
-                        state.article,
-                        timelineId: widget.timelineId,
-                        feedTitle: state.feedTitle,
-                      );
-                    }
+                    ref
+                        .read(articleDetailControllerProvider((widget.articleId, widget.timelineId))
+                            .notifier)
+                        .toggleReaderView();
                   },
                 ),
-              // Enter fullscreen reading
-              ReederButton.icon(
-                icon: Text(
-                  '⛶',
-                  style: TextStyle(fontSize: 18, color: theme.iconColor),
-                ),
-                onPressed: _toggleFullscreen,
-              ),
-              // Reader view toggle (active state reflected on the button)
-              ReederButton.icon(
-                icon: Text(
-                  '⊙',
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: (detailState.valueOrNull?.isReaderView ?? false)
-                        ? theme.accentColor
-                        : theme.iconColor,
-                  ),
-                ),
-                onPressed: () {
-                  ref
-                      .read(articleDetailControllerProvider((widget.articleId, widget.timelineId))
-                          .notifier)
-                      .toggleReaderView();
-                },
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        body: detailState.when(
-          data: (state) {
-            // Force reader view on entry when requested (e.g. opened from
-            // ViewerType.reader via media_launcher). Applied exactly once,
-            // deferred to a post-frame callback so we don't mutate state
-            // mid-build.
-            if (widget.forceReader &&
-                !_forceReaderApplied &&
-                !state.isReaderView) {
-              _forceReaderApplied = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted) return;
-                ref
-                    .read(articleDetailControllerProvider(
-                        (widget.articleId, widget.timelineId)).notifier)
-                    .toggleReaderView();
-              });
-            } else if (widget.forceReader && !_forceReaderApplied) {
-              _forceReaderApplied = true;
-            }
-            return _buildContent(context, state, theme);
-          },
-          loading: () => const ShimmerLoading(itemCount: 1),
-          error: (e, _) => ErrorState(
-            message: AppLocalizations.of(context)!.failedToLoadArticle,
-            details: '$e',
-            onRetry: () => ref
-                .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
-                .reload(),
+          body: detailState.when(
+            data: (state) {
+              // Force reader view on entry when requested (e.g. opened from
+              // ViewerType.reader via media_launcher). Applied exactly once,
+              // deferred to a post-frame callback so we don't mutate state
+              // mid-build.
+              if (widget.forceReader &&
+                  !_forceReaderApplied &&
+                  !state.isReaderView) {
+                _forceReaderApplied = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  ref
+                      .read(articleDetailControllerProvider(
+                          (widget.articleId, widget.timelineId)).notifier)
+                      .toggleReaderView();
+                });
+              } else if (widget.forceReader && !_forceReaderApplied) {
+                _forceReaderApplied = true;
+              }
+              return _buildContent(context, state, theme);
+            },
+            loading: () => const ShimmerLoading(itemCount: 1),
+            error: (e, _) => ErrorState(
+              message: AppLocalizations.of(context)!.failedToLoadArticle,
+              details: '$e',
+              onRetry: () => ref
+                  .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
+                  .reload(),
+            ),
           ),
         ),
       ),
@@ -224,6 +225,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     // Dark Light hybrid: use light theme for the content area
     final isDarkLight = theme.mode == ReederThemeMode.darkLight;
     final contentTheme = isDarkLight ? lightTheme : theme;
+    final l10n = AppLocalizations.of(context)!;
+    final original = Uri.tryParse(state.article.url);
+    final hasOriginal = original != null && original.hasAuthority &&
+        (original.scheme == 'http' || original.scheme == 'https');
 
     return Column(
       children: [
@@ -248,10 +253,17 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   slivers: [
                     // Article header
                     SliverToBoxAdapter(
-                      child: ArticleHeader(
-                        article: state.article,
-                        feedTitle: state.feedTitle,
-                        feedIconUrl: state.feedIconUrl,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: maxContentWidth + AppDimensions.pagePaddingH * 2),
+                          child: ArticleHeader(
+                            article: state.article,
+                            feedTitle: state.feedTitle,
+                            feedIconUrl: state.feedIconUrl,
+                            onOpenOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
+                          ),
+                        ),
                       ),
                     ),
 
@@ -279,9 +291,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
-                    // Bottom spacing
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: AppDimensions.spacingXXL * 2),
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(hPadding, AppDimensions.spacing, hPadding, AppDimensions.spacingXL),
+                      sliver: SliverToBoxAdapter(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ReederButton(
+                            key: const ValueKey('next-article-footer'),
+                            variant: ReederButtonVariant.outlined,
+                            label: l10n.nextArticle,
+                            disabled: _openingNext,
+                            onPressed: _openNextArticle,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 );
@@ -293,7 +316,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         // Bottom action bar (hidden in fullscreen reading)
         if (!_isFullscreen)
         ArticleActionBar(
-          articleId: widget.articleId,
           isStarred: state.article.isStarred,
           isRead: state.article.isRead,
           tagStates: state.tagStates,
@@ -317,9 +339,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               .read(
                   articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
               .share(),
-          onOpenInBrowser: () {
-            context.push('/browser', extra: state.article.url);
-          },
+          onNextArticle: _openingNext ? null : _openNextArticle,
         ),
       ],
     );
@@ -393,25 +413,30 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   void _onHorizontalDragCancel() => _isDraggingFromEdge = false;
 
   void _onHorizontalDragEnd(DragEndDetails details) {
-    if (!_isDraggingFromEdge) return;
-
-    final velocity = details.primaryVelocity ?? 0;
-
-    if (_dragStartX > MediaQuery.of(context).size.width - 40 &&
-        velocity < -300) {
-      // Left swipe from right edge → next article
-      ref
-          .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
-          .loadNextArticle()
-          .then((nextId) {
-        if (nextId != null && mounted) {
-          context.pushReplacement(
-            '/timeline/${widget.timelineId}/article/$nextId',
-          );
-        }
-      });
-    }
-
+    final fromEdge = _isDraggingFromEdge;
     _isDraggingFromEdge = false;
+    if (fromEdge && (details.primaryVelocity ?? 0) < -300) _openNextArticle();
+  }
+
+  Future<void> _openNextArticle() async {
+    if (_openingNext) return;
+    setState(() => _openingNext = true);
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final nextId = await ref
+          .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
+          .loadNextArticle();
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (nextId != null) {
+        context.pushReplacement('/timeline/${widget.timelineId}/article/$nextId',
+          extra: {'forceReader': widget.forceReader});
+      } else {
+        ReederToast.show(context, l10n.endOfTimeline);
+      }
+    } catch (_) {
+      if (mounted) ReederToast.show(context, l10n.nextArticleFailed, isError: true);
+    } finally {
+      if (mounted) setState(() => _openingNext = false);
+    }
   }
 }

@@ -1813,6 +1813,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show notifications for new articles'**
   String get notificationsDesc;
+
+  /// No description provided for @unread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get unread;
+
+  /// No description provided for @moreActions.
+  ///
+  /// In en, this message translates to:
+  /// **'More actions'**
+  String get moreActions;
+
+  /// No description provided for @onlyUnreadFeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread feeds only'**
+  String get onlyUnreadFeeds;
+
+  /// No description provided for @showAllFeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all feeds'**
+  String get showAllFeeds;
+
+  /// No description provided for @noUnreadFeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'All subscriptions are caught up'**
+  String get noUnreadFeeds;
+
+  /// No description provided for @noUnreadArticles.
+  ///
+  /// In en, this message translates to:
+  /// **'No unread articles'**
+  String get noUnreadArticles;
+
+  /// No description provided for @expandFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand folder'**
+  String get expandFolder;
+
+  /// No description provided for @collapseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse folder'**
+  String get collapseFolder;
+
+  /// No description provided for @nextArticle.
+  ///
+  /// In en, this message translates to:
+  /// **'Next article'**
+  String get nextArticle;
+
+  /// No description provided for @endOfTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'You’ve reached the end of this timeline'**
+  String get endOfTimeline;
+
+  /// No description provided for @openOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open original'**
+  String get openOriginal;
+
+  /// No description provided for @markedAsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as read'**
+  String get markedAsRead;
+
+  /// No description provided for @markAsReadInTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all articles in “{title}” as read?'**
+  String markAsReadInTimeline(String title);
+
+  /// No description provided for @nextArticleFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the next article'**
+  String get nextArticleFailed;
+
+  /// No description provided for @markReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not mark articles as read'**
+  String get markReadFailed;
+
+  /// No description provided for @readingMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min read'**
+  String readingMinutes(int minutes);
+
+  /// No description provided for @playMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Play media'**
+  String get playMedia;
+
+  /// No description provided for @readSyncPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as read. Sync pending.'**
+  String get readSyncPending;
 }
 
 class _AppLocalizationsDelegate

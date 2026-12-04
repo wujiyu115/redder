@@ -311,5 +311,37 @@
   "opmlImportFailed": "导入失败",
   "opmlExportFailed": "导出失败",
   "notifications": "通知",
-  "notificationsDesc": "有新文章时发送通知"
+  "notificationsDesc": "有新文章时发送通知",
+  "unread": "未读",
+  "moreActions": "更多操作",
+  "onlyUnreadFeeds": "仅显示有未读的订阅",
+  "showAllFeeds": "显示全部订阅",
+  "noUnreadFeeds": "订阅都已读完",
+  "noUnreadArticles": "暂无未读文章",
+  "expandFolder": "展开文件夹",
+  "collapseFolder": "折叠文件夹",
+  "nextArticle": "下一篇",
+  "endOfTimeline": "已到达时间线末尾",
+  "openOriginal": "打开原文",
+  "markedAsRead": "已标为已读",
+  "markAsReadInTimeline": "将「{title}」中的文章全部标为已读？",
+  "nextArticleFailed": "无法打开下一篇文章",
+  "@markAsReadInTimeline": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "markReadFailed": "无法将文章标为已读",
+  "readingMinutes": "阅读约 {minutes} 分钟",
+  "@readingMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "playMedia": "播放媒体",
+  "readSyncPending": "已标为已读，待同步"
 }

@@ -7,6 +7,7 @@ import '../../../core/constants/app_durations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/services/image_cache_manager.dart';
 import '../../../shared/providers/settings_provider.dart';
+import '../../../shared/widgets/reeder_more_button.dart';
 
 /// A single item in the source list.
 ///
@@ -78,10 +79,8 @@ class _SourceItemState extends ConsumerState<SourceItem> {
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
 
-    return Semantics(
-      label: widget.count > 0
-          ? '${widget.title}, ${widget.count} unread'
-          : widget.title,
+    final row = Semantics(
+      label: widget.count > 0 ? '${widget.title}, ${widget.count}' : widget.title,
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -153,6 +152,12 @@ class _SourceItemState extends ConsumerState<SourceItem> {
       ),
       ),
     );
+    final showMenu = widget.onLongPressAt;
+    if (showMenu == null) return row;
+    return Row(children: [
+      Expanded(child: row),
+      ReederMoreButton(onPressed: showMenu),
+    ]);
   }
 
   Widget _buildIcon(ReederThemeData theme) {

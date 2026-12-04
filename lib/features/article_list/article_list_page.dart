@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -20,6 +20,8 @@ import '../../shared/widgets/reeder_popup_menu.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../../data/services/scroll_position_service.dart';
+import '../../data/models/tag.dart';
+import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../media/media_launcher.dart';
 import '../source_list/source_list_controller.dart';
@@ -70,9 +72,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   /// Cached reference to avoid using ref after dispose.
   late final ScrollPositionService _scrollService;
 
-  /// Cached notifier: `_onScroll` runs on every scroll tick, and each
-  /// `ref.read` rebuilds the provider handle.
-  late final ArticleListController _listController;
+  ArticleListController get _listController =>
+      ref.read(articleListControllerProvider(widget.timelineId).notifier);
 
   /// Rows that scrolled past the viewport, for "mark as read on scroll".
   final ScrollPastReporter _scrollPast = ScrollPastReporter();
@@ -91,8 +92,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   void initState() {
     super.initState();
     _scrollService = ref.read(scrollPositionServiceProvider);
-    _listController =
-        ref.read(articleListControllerProvider(widget.timelineId).notifier);
     _scrollController.addListener(_onScroll);
     _restoreScrollPosition();
   }
@@ -190,12 +189,32 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     if (_isRefreshing) return;
     setState(() => _isRefreshing = true);
 
-    await ref
-        .read(articleListControllerProvider(widget.timelineId).notifier)
-        .refresh();
+    try {
+      await ref.read(articleListControllerProvider(widget.timelineId).notifier).refresh();
+    } finally {
+      if (mounted) setState(() => _isRefreshing = false);
+    }
+  }
 
-    if (mounted) {
-      setState(() => _isRefreshing = false);
+  Future<void> _pullToRefresh() async {
+    try {
+      await _onRefresh();
+    } catch (_) {
+      if (mounted) ReederToast.show(context, AppLocalizations.of(context)!.refreshFailed, isError: true);
+    }
+  }
+
+  Future<void> _setUnreadOnly(bool unreadOnly) async {
+    final globalUnread = ref.read(hideReadArticlesProvider);
+    if (widget.timelineId == 'unread') {
+      if (unreadOnly) return;
+      if (globalUnread) await ref.read(settingsProvider.notifier).toggleHideReadArticles();
+      if (mounted) {
+        ref.invalidate(articleListControllerProvider('all'));
+        context.pushReplacement('/timeline/all');
+      }
+    } else if (globalUnread != unreadOnly) {
+      await ref.read(articleListControllerProvider(widget.timelineId).notifier).toggleHideRead();
     }
   }
 
@@ -208,47 +227,71 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final syncStatus = ref.watch(syncStatusProvider);
     final markReadOnScroll = ref.watch(markReadOnScrollProvider);
 
+    final sourceState = ref.watch(sourceListControllerProvider).valueOrNull;
+    final title = _resolveTitle(widget.timelineId, l10n, sourceState);
+    final showReadFilter = !widget.timelineId.startsWith('tag_') &&
+        !widget.timelineId.startsWith('filter_');
+    final unreadOnly = widget.timelineId == 'unread' || ref.watch(hideReadArticlesProvider);
+
     return ReederScaffold(
       navBar: ReederNavBar(
-        title: _resolveTitle(widget.timelineId, l10n),
+        title: title,
         showBackButton: true,
         onBack: () => context.pop(),
         actions: [
-          // Sync button (spins while syncing/refreshing)
           SyncIconButton(
-            externalActive: syncStatus.valueOrNull == SyncStatus.syncing,
+            externalActive: _isRefreshing || syncStatus.valueOrNull == SyncStatus.syncing,
+            label: l10n.refresh,
             successMessage: l10n.refreshComplete,
             errorMessage: l10n.refreshFailed,
-            onSync: () async {
-              await ref
-                  .read(sourceListControllerProvider.notifier)
-                  .triggerSync();
-              if (mounted) {
-                ref
-                    .read(articleListControllerProvider(widget.timelineId)
-                        .notifier)
-                    .reload();
-              }
-            },
+            onSync: _onRefresh,
           ),
           TimelineControlButton(
             timelineId: widget.timelineId,
-            onRefresh: _onRefresh,
+            title: title,
             onScrollToTop: _scrollToTop,
           ),
         ],
       ),
-      body: listState.when(
-        data: (state) => PullToRefresh(
-          onRefresh: _onRefresh,
-          child: _buildList(context, state, theme, isCompact, markReadOnScroll),
-        ),
-        loading: () => ShimmerLoading(compact: isCompact),
-        error: (e, _) => ErrorState(
-          message: AppLocalizations.of(context)!.failedToLoadArticles,
-          details: '$e',
-          onRetry: _onRefresh,
-        ),
+      body: Column(
+        children: [
+          if (showReadFilter)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.pagePaddingH, vertical: AppDimensions.spacingS),
+              child: CupertinoSlidingSegmentedControl<bool>(
+                groupValue: unreadOnly,
+                backgroundColor: theme.cardBackgroundColor,
+                thumbColor: theme.separatorColor,
+                children: {
+                  for (final entry in {true: l10n.unread, false: l10n.all}.entries)
+                    entry.key: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingM),
+                      child: Text(entry.value, style: theme.typography.body.copyWith(
+                        color: entry.key == unreadOnly ? theme.primaryTextColor : theme.secondaryTextColor,
+                      )),
+                    ),
+                },
+                onValueChanged: (value) {
+                  if (value != null) _setUnreadOnly(value);
+                },
+              ),
+            ),
+          Expanded(
+            child: listState.when(
+              data: (state) => PullToRefresh(
+                onRefresh: _pullToRefresh,
+                child: _buildList(context, state, theme, isCompact, markReadOnScroll,
+                    unreadOnly: showReadFilter && unreadOnly),
+              ),
+              loading: () => ShimmerLoading(compact: isCompact),
+              error: (e, _) => ErrorState(
+                message: l10n.failedToLoadArticles,
+                details: '$e',
+                onRetry: _pullToRefresh,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -258,13 +301,23 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     ArticleListState state,
     ReederThemeData theme,
     bool isCompact,
-    bool markReadOnScroll,
-  ) {
+    bool markReadOnScroll, {
+    required bool unreadOnly,
+  }) {
     final l10n = AppLocalizations.of(context)!;
 
     if (state.items.isEmpty) {
-      return EmptyState.articles(
-        onAction: () => context.push('/search'),
+      return CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: unreadOnly
+                ? EmptyState(icon: '✓', title: l10n.noUnreadArticles,
+                    actionLabel: l10n.showReadArticles, onAction: () => _setUnreadOnly(false))
+                : EmptyState.articles(onAction: () => context.push('/search')),
+          ),
+        ],
       );
     }
 
@@ -293,6 +346,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     }
 
     return ListView.custom(
+      physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       controller: _scrollController,
       padding: EdgeInsets.zero,
       childrenDelegate: SliverChildBuilderDelegate(
@@ -418,19 +472,9 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
               item,
               timelineId: widget.timelineId,
               feedTitle: state.feedTitles[item.feedId],
-              openArticle: () async {
-                await context.push(
-                  '/timeline/${widget.timelineId}/article/${item.id}',
-                );
-                // Article was marked read while open; reload so hide-read
-                // removes it from the list immediately.
-                if (mounted) {
-                  ref
-                      .read(articleListControllerProvider(widget.timelineId)
-                          .notifier)
-                      .reload();
-                }
-              },
+              openArticle: () => context.push(
+                '/timeline/${widget.timelineId}/article/${item.id}',
+              ),
             );
 
         // Set.add returns true only the first time this id is seen, so each
@@ -584,15 +628,31 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     }
   }
 
-  String _resolveTitle(String timelineId, AppLocalizations l10n) {
-    if (timelineId == 'all') return l10n.timelineAll;
+  String _resolveTitle(String timelineId, AppLocalizations l10n, SourceListState? sources) {
+    if (timelineId == 'all' || timelineId == 'unread') return l10n.timeline;
     if (timelineId == 'articles') return l10n.timelineArticles;
     if (timelineId == 'podcasts') return l10n.podcasts;
     if (timelineId == 'videos') return l10n.videos;
-    if (timelineId.startsWith('feed_')) return l10n.timelineFeed;
-    if (timelineId.startsWith('folder_')) return l10n.timelineFolder;
-    if (timelineId.startsWith('tag_')) return l10n.timelineTag;
-    if (timelineId.startsWith('filter_')) return l10n.timelineFilter;
-    return l10n.timeline;
+    final separator = timelineId.indexOf('_');
+    if (separator < 0) return l10n.timeline;
+    final id = int.tryParse(timelineId.substring(separator + 1));
+    return switch (timelineId.substring(0, separator)) {
+      'feed' => sources?.feeds.where((feed) => feed.id == id).firstOrNull?.title ?? l10n.timelineFeed,
+      'folder' => sources?.folders.where((folder) => folder.id == id).firstOrNull?.name ?? l10n.timelineFolder,
+      'tag' => _tagTitle(sources?.tags.where((tag) => tag.id == id).firstOrNull, l10n),
+      'filter' => sources?.filters.where((filter) => filter.id == id).firstOrNull?.name ?? l10n.timelineFilter,
+      _ => l10n.timeline,
+    };
+  }
+
+  String _tagTitle(Tag? tag, AppLocalizations l10n) {
+    if (tag == null) return l10n.timelineTag;
+    if (!tag.isBuiltIn) return tag.name;
+    return switch (tag.name) {
+      TagNames.laterName => l10n.later,
+      TagNames.favoritesName => l10n.favorite,
+      TagNames.bookmarksName => l10n.bookmark,
+      _ => tag.name,
+    };
   }
 }

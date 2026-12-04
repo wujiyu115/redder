@@ -31,6 +31,7 @@ class SyncIconButton extends StatefulWidget {
 
   /// Toast shown when a tap-driven sync throws. No toast if null.
   final String? errorMessage;
+  final String? label;
 
   const SyncIconButton({
     super.key,
@@ -41,6 +42,7 @@ class SyncIconButton extends StatefulWidget {
     this.externalActive = false,
     this.successMessage,
     this.errorMessage,
+    this.label,
   });
 
   @override
@@ -116,7 +118,7 @@ class _SyncIconButtonState extends State<SyncIconButton>
     final l10n = AppLocalizations.of(context)!;
     return Semantics(
       button: true,
-      label: l10n.sync,
+      label: widget.label ?? l10n.sync,
       child: GestureDetector(
       onTap: _onTap,
       behavior: HitTestBehavior.opaque,

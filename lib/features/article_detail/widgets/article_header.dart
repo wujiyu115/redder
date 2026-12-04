@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:reeder/l10n/app_localizations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../core/constants/app_dimensions.dart';
@@ -6,6 +7,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/extensions/datetime_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/feed_icon.dart';
+import '../../../shared/widgets/reeder_button.dart';
 
 /// Article header widget displayed at the top of the detail page.
 ///
@@ -22,12 +24,14 @@ class ArticleHeader extends StatelessWidget {
 
   /// The feed icon URL.
   final String? feedIconUrl;
+  final VoidCallback? onOpenOriginal;
 
   const ArticleHeader({
     super.key,
     required this.article,
     this.feedTitle,
     this.feedIconUrl,
+    this.onOpenOriginal,
   });
 
   @override
@@ -65,7 +69,7 @@ class ArticleHeader extends StatelessWidget {
               const SizedBox(height: AppDimensions.spacingM),
 
               // Feed info row
-              _buildFeedInfoRow(theme),
+              _buildFeedInfoRow(context, theme),
 
               const SizedBox(height: AppDimensions.spacingXL),
 
@@ -106,105 +110,30 @@ class ArticleHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildFeedInfoRow(ReederThemeData theme) {
-    return Row(
+  Widget _buildFeedInfoRow(BuildContext context, ReederThemeData theme) {
+    final l10n = AppLocalizations.of(context)!;
+    final style = theme.typography.caption.copyWith(color: theme.secondaryTextColor);
+    final source = feedTitle;
+    final author = article.author;
+    final minutes = article.readingTimeMinutes;
+    return Wrap(
+      spacing: AppDimensions.spacingM,
+      runSpacing: AppDimensions.spacingXS,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        // Feed icon
-        if (feedTitle != null)
-          FeedIcon(
-            iconUrl: feedIconUrl,
-            title: feedTitle!,
-            size: 18,
-            borderRadius: 4,
-          ),
-        if (feedTitle != null)
-          const SizedBox(width: AppDimensions.spacingS),
-
-        // Feed name
-        if (feedTitle != null)
-          Flexible(
-            child: Text(
-              feedTitle!,
-              style: theme.typography.caption.copyWith(
-                color: theme.secondaryTextColor,
-                fontWeight: FontWeight.w500,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-
-        // Separator
-        if (feedTitle != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingXS,
-            ),
-            child: Text(
-              '·',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.tertiaryTextColor,
-              ),
-            ),
-          ),
-
-        // Date
-        Text(
-          article.publishedAt.timeAgo,
-          style: theme.typography.caption.copyWith(
-            color: theme.tertiaryTextColor,
-          ),
-        ),
-
-        // Reading time
-        if (article.readingTimeMinutes != null &&
-            article.readingTimeMinutes! > 0) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingXS,
-            ),
-            child: Text(
-              '·',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.tertiaryTextColor,
-              ),
-            ),
-          ),
-          Text(
-            '${article.readingTimeMinutes} min read',
-            style: theme.typography.caption.copyWith(
-              color: theme.tertiaryTextColor,
-            ),
-          ),
-        ],
-
-        // Author
-        if (article.author != null && article.author!.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingXS,
-            ),
-            child: Text(
-              '·',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.tertiaryTextColor,
-              ),
-            ),
-          ),
-          Flexible(
-            child: Text(
-              article.author!,
-              style: theme.typography.caption.copyWith(
-                color: theme.tertiaryTextColor,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+        if (source != null)
+          Text.rich(TextSpan(children: [
+            WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(
+              padding: const EdgeInsets.only(right: AppDimensions.spacingXS),
+              child: FeedIcon(iconUrl: feedIconUrl, title: source, size: 18, borderRadius: 4),
+            )),
+            TextSpan(text: source),
+          ]), style: style),
+        Text(article.publishedAt.timeAgo, style: style),
+        if (author != null && author.isNotEmpty) Text(author, style: style),
+        if (minutes != null && minutes > 0) Text(l10n.readingMinutes(minutes), style: style),
+        if (onOpenOriginal != null)
+          ReederButton.text(label: l10n.openOriginal, onPressed: onOpenOriginal),
       ],
     );
   }

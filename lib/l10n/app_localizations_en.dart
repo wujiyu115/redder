@@ -944,4 +944,62 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsDesc => 'Show notifications for new articles';
+
+  @override
+  String get unread => 'Unread';
+
+  @override
+  String get moreActions => 'More actions';
+
+  @override
+  String get onlyUnreadFeeds => 'Unread feeds only';
+
+  @override
+  String get showAllFeeds => 'Show all feeds';
+
+  @override
+  String get noUnreadFeeds => 'All subscriptions are caught up';
+
+  @override
+  String get noUnreadArticles => 'No unread articles';
+
+  @override
+  String get expandFolder => 'Expand folder';
+
+  @override
+  String get collapseFolder => 'Collapse folder';
+
+  @override
+  String get nextArticle => 'Next article';
+
+  @override
+  String get endOfTimeline => 'You’ve reached the end of this timeline';
+
+  @override
+  String get openOriginal => 'Open original';
+
+  @override
+  String get markedAsRead => 'Marked as read';
+
+  @override
+  String markAsReadInTimeline(String title) {
+    return 'Mark all articles in “$title” as read?';
+  }
+
+  @override
+  String get nextArticleFailed => 'Could not open the next article';
+
+  @override
+  String get markReadFailed => 'Could not mark articles as read';
+
+  @override
+  String readingMinutes(int minutes) {
+    return '$minutes min read';
+  }
+
+  @override
+  String get playMedia => 'Play media';
+
+  @override
+  String get readSyncPending => 'Marked as read. Sync pending.';
 }

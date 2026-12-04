@@ -76,11 +76,11 @@ class ReederButton extends StatefulWidget {
   const ReederButton.icon({
     super.key,
     required Widget this.icon,
+    this.label,
     this.onPressed,
     this.disabled = false,
     this.color,
-  })  : label = null,
-        variant = ReederButtonVariant.icon,
+  })  : variant = ReederButtonVariant.icon,
         backgroundColor = null,
         padding = null;
 
@@ -124,7 +124,7 @@ class _ReederButtonState extends State<ReederButton> {
         ? theme.tertiaryTextColor
         : (widget.color ?? theme.accentColor);
 
-    return GestureDetector(
+    final button = GestureDetector(
       onTapDown: _handleTapDown,
       onTapUp: _handleTapUp,
       onTapCancel: _handleTapCancel,
@@ -135,6 +135,16 @@ class _ReederButtonState extends State<ReederButton> {
         duration: AppDurations.micro,
         child: _buildContent(theme, effectiveColor),
       ),
+    );
+    if (widget.variant != ReederButtonVariant.icon || widget.label == null) {
+      return button;
+    }
+    return Semantics(
+      label: widget.label,
+      button: true,
+      enabled: !widget.disabled && widget.onPressed != null,
+      onTap: widget.disabled ? null : widget.onPressed,
+      child: ExcludeSemantics(child: button),
     );
   }
 
@@ -193,10 +203,13 @@ class _ReederButtonState extends State<ReederButton> {
                 ),
                 const SizedBox(width: AppDimensions.spacingS),
               ],
-              Text(
-                widget.label ?? '',
-                style: theme.typography.button.copyWith(
-                  color: widget.color ?? theme.backgroundColor,
+              Flexible(
+                child: Text(
+                  widget.label ?? '',
+                  textAlign: TextAlign.center,
+                  style: theme.typography.button.copyWith(
+                    color: widget.color ?? theme.backgroundColor,
+                  ),
                 ),
               ),
             ],
@@ -225,9 +238,12 @@ class _ReederButtonState extends State<ReederButton> {
                 ),
                 const SizedBox(width: AppDimensions.spacingS),
               ],
-              Text(
-                widget.label ?? '',
-                style: theme.typography.button.copyWith(color: color),
+              Flexible(
+                child: Text(
+                  widget.label ?? '',
+                  textAlign: TextAlign.center,
+                  style: theme.typography.button.copyWith(color: color),
+                ),
               ),
             ],
           ),
