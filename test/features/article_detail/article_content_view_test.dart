@@ -8,10 +8,12 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart'
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
 
 void main() {
-  Widget host(Widget child) {
+  Widget host(Widget child, {bool cacheImages = true}) {
     return ProviderScope(
+      overrides: [cacheImagesProvider.overrideWithValue(cacheImages)],
       child: WidgetsApp(
         color: const Color(0xFF000000),
         pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) =>
@@ -102,27 +104,41 @@ void main() {
     expect(find.text('hello world', findRichText: true), findsOneWidget);
   });
 
-  testWidgets('remote <img> is rendered by the caching image widget',
-      (tester) async {
-    await tester.pumpWidget(
-      host(
-        const CustomScrollView(
-          slivers: [
-            ArticleContentView(
-              content:
-                  '<p>hello</p><img src="https://example.com/a.png">',
-            ),
-          ],
+  for (final cacheImages in [true, false]) {
+    testWidgets('remote image swaps its placeholder once (cache: $cacheImages)',
+        (tester) async {
+      await tester.pumpWidget(
+        host(
+          const CustomScrollView(
+            slivers: [
+              ArticleContentView(
+                content: '<img src="https://example.com/a.png" alt="Diagram">',
+              ),
+            ],
+          ),
+          cacheImages: cacheImages,
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pump();
 
-    // The custom factory must take over remote images instead of the default
-    // uncapped one. `CachedNetworkImage` is what enforces memCacheWidth.
-    expect(find.byType(CachedNetworkImage), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      final finder = find.byType(Image);
+      final image = tester.widget<Image>(finder);
+      final provider = image.image as ResizeImage;
+      expect(provider.width, isPositive);
+      expect(provider.imageProvider,
+          cacheImages ? isA<CachedNetworkImageProvider>() : isA<NetworkImage>());
+      expect(image.loadingBuilder, isNull);
+      expect(find.bySemanticsLabel('Diagram'), findsOneWidget);
+      const decoded = SizedBox();
+      final context = tester.element(finder);
+      expect(
+        image.frameBuilder!(context, decoded, null, false),
+        isA<AspectRatio>(),
+      );
+      expect(image.frameBuilder!(context, decoded, 0, false), same(decoded));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('bionic reading stays synchronous for short content',
       (tester) async {

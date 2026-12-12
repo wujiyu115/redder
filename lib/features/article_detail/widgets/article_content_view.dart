@@ -391,7 +391,15 @@ class _ArticleImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ReederTheme.of(context);
     final cacheImages = ref.watch(cacheImagesProvider);
-    final cacheManager = ref.watch(reederImageCacheManagerProvider);
+    final ImageProvider<Object> imageProvider;
+    if (cacheImages) {
+      imageProvider = CachedNetworkImageProvider(
+        url,
+        cacheManager: ref.watch(reederImageCacheManagerProvider),
+      );
+    } else {
+      imageProvider = NetworkImage(url);
+    }
     final maxContentWidth = ref.watch(maxContentWidthProvider);
 
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -401,41 +409,28 @@ class _ArticleImage extends ConsumerWidget {
     final decodeWidth =
         (logicalWidth * dpr).round().clamp(160, _maxDecodeWidth);
 
-    // The HTML declared both dimensions: the factory already wraps us in an
-    // AspectRatio, so the box just has to fill it. Otherwise reserve 16:9 to
-    // keep the text from jumping when the image resolves.
+    // The HTML factory reserves the declared size when it is available.
     final hasDeclaredSize =
         width != null && height != null && width! > 0 && height! > 0;
-
-    Widget placeholder(BuildContext context, String _) => hasDeclaredSize
-        ? ColoredBox(color: theme.secondaryBackgroundColor)
+    final background = ColoredBox(color: theme.secondaryBackgroundColor);
+    final placeholder = hasDeclaredSize
+        ? background
         : AspectRatio(
             aspectRatio: AppDimensions.imageAspectRatio,
-            child: ColoredBox(color: theme.secondaryBackgroundColor),
+            child: background,
           );
 
-    if (!cacheImages) {
-      return Image.network(
-        url,
-        width: double.infinity,
-        fit: BoxFit.fitWidth,
-        cacheWidth: decodeWidth,
-        semanticLabel: alt,
-        loadingBuilder: (context, child, progress) =>
-            progress == null ? child : placeholder(context, url),
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-      );
-    }
-
-    final image = CachedNetworkImage(
-      imageUrl: url,
-      cacheManager: cacheManager,
-      memCacheWidth: decodeWidth,
+    // Replace the placeholder on the first decoded frame. Crossfading keeps
+    // the placeholder in layout and schedules extra paints during a scroll.
+    final image = Image(
+      image: ResizeImage(imageProvider, width: decodeWidth),
       width: double.infinity,
       fit: BoxFit.fitWidth,
-      fadeInDuration: const Duration(milliseconds: 160),
-      placeholder: placeholder,
-      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+      filterQuality: cacheImages ? FilterQuality.low : FilterQuality.medium,
+      excludeFromSemantics: true,
+      frameBuilder: (context, child, frame, _) =>
+          frame == null ? placeholder : child,
+      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
     );
 
     final label = alt;
