@@ -115,10 +115,9 @@ void main() {
       // No ticker was created, so nothing is scheduled and the row is already
       // fully visible on its first frame.
       expect(tester.binding.transientCallbackCount, 0);
-      final fade = tester.widget<FadeTransition>(
-        find.byType(FadeTransition).first,
-      );
-      expect(fade.opacity.value, 1.0);
+      expect(find.byType(FadeTransition), findsNothing);
+      expect(find.byType(SlideTransition), findsNothing);
+      expect(find.text('Headline 1'), findsOneWidget);
     });
 
     testWidgets('plays the entrance animation when animate is true',

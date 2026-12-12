@@ -99,11 +99,8 @@ class SourceListPage extends ConsumerWidget {
   ) {
     final l10n = AppLocalizations.of(context)!;
 
-    // Build a flat, data-driven row list so the ListView.builder constructs
-    // row widgets lazily — off-screen rows are not built/mounted — instead of
-    // eagerly assembling the whole widget tree up front. Folder children stay
-    // eager (SourceSection owns its children list), but every top-level row,
-    // including off-screen folders, is now constructed on demand.
+    // The builder mounts only the rows around the viewport, including feeds
+    // within expanded folders.
     final hasFeeds = state.feeds.isNotEmpty;
     final controller = ref.read(sourceListControllerProvider.notifier);
     bool isReadingShortcut(Tag tag) => tag.isBuiltIn &&
@@ -160,15 +157,16 @@ class SourceListPage extends ConsumerWidget {
             onPressed: controller.toggleHideRead),
         ),
       for (final folder in state.folders)
-        if (!state.hideRead || folder.unreadCount > 0)
-          _SourceRow.folder(
-            folder: folder,
-            feeds: state.feedsByFolder[folder.id] ?? const [],
-            hideRead: state.hideRead,
-          ),
+        if (!state.hideRead || folder.unreadCount > 0) ...[
+          _SourceRow.folder(folder: folder),
+          if (folder.isExpanded)
+            for (final feed in state.feedsByFolder[folder.id] ?? const <Feed>[])
+              if (!state.hideRead || feed.unreadCount > 0)
+                _SourceRow.feed(feed: feed, indented: true),
+        ],
       for (final feed in state.rootFeeds)
         if (!state.hideRead || feed.unreadCount > 0)
-          _SourceRow.rootFeed(feed: feed),
+          _SourceRow.feed(feed: feed),
       _SourceRow.header(title: l10n.contentTypes),
       _SourceRow.home(
         icon: const Icon(CupertinoIcons.doc_text, size: 18),
@@ -269,30 +267,17 @@ class SourceListPage extends ConsumerWidget {
           onLongPressAt: (position) => _showFolderContextMenu(
             context, ref, row.folder!, theme, position,
           ),
-          children: [
-            for (final feed in row.feeds)
-              if (!row.hideRead || feed.unreadCount > 0)
-                SourceItem(
-                  title: feed.title,
-                  iconUrl: feed.iconUrl,
-                  count: feed.unreadCount,
-                  dimWhenRead: true,
-                  indented: true,
-                  onTap: () => context.push('/timeline/feed_${feed.id}'),
-                  onLongPressAt: (position) => _showFeedContextMenu(
-                    context, ref, feed, state.folders, theme, position,
-                  ),
-                ),
-          ],
         );
 
-      case _SourceRowType.rootFeed:
+      case _SourceRowType.feed:
         final feed = row.feed!;
         return SourceItem(
+          key: ValueKey(('feed', feed.id)),
           title: feed.title,
           iconUrl: feed.iconUrl,
           count: feed.unreadCount,
           dimWhenRead: true,
+          indented: row.indented,
           onTap: () => context.push('/timeline/feed_${feed.id}'),
           onLongPressAt: (position) => _showFeedContextMenu(
             context, ref, feed, state.folders, theme, position,
@@ -972,8 +957,7 @@ class _SourceRow {
   final VoidCallback? onTap;
   final ValueChanged<Offset>? onLongPressAt;
   final Folder? folder;
-  final List<Feed> feeds;
-  final bool hideRead;
+  final bool indented;
   final Feed? feed;
   final Tag? tag;
   final Filter? filter;
@@ -987,8 +971,7 @@ class _SourceRow {
     this.onTap,
     this.onLongPressAt,
     this.folder,
-    this.feeds = const [],
-    this.hideRead = false,
+    this.indented = false,
     this.feed,
     this.tag,
     this.filter,
@@ -1011,18 +994,10 @@ class _SourceRow {
           count: count,
           onTap: onTap,
         );
-  const _SourceRow.folder({
-    required Folder folder,
-    required List<Feed> feeds,
-    required bool hideRead,
-  }) : this._(
-          type: _SourceRowType.folder,
-          folder: folder,
-          feeds: feeds,
-          hideRead: hideRead,
-        );
-  const _SourceRow.rootFeed({required Feed feed})
-      : this._(type: _SourceRowType.rootFeed, feed: feed);
+  const _SourceRow.folder({required Folder folder})
+      : this._(type: _SourceRowType.folder, folder: folder);
+  const _SourceRow.feed({required Feed feed, bool indented = false})
+      : this._(type: _SourceRowType.feed, feed: feed, indented: indented);
   const _SourceRow.tag({
     required Tag tag,
     required String title,
@@ -1056,7 +1031,7 @@ enum _SourceRowType {
   header,
   home,
   folder,
-  rootFeed,
+  feed,
   tag,
   filter,
   bottomPadding,

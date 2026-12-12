@@ -59,6 +59,10 @@ class ArticleContentView extends StatefulWidget {
 }
 
 class _ArticleContentViewState extends State<ArticleContentView> {
+  static final _inlineMedia =
+      RegExp(r'<(?:audio|video|iframe)\b', caseSensitive: false);
+  late bool _hasInlineMedia;
+
   /// Content longer than this has its Bionic Reading transform run on a
   /// background isolate. Below it the synchronous path is faster than the
   /// isolate round-trip and avoids a second layout pass.
@@ -93,6 +97,8 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   /// is enough for the synchronous branches (a build always follows).
   void _prepareDisplayContent() {
     final raw = widget.content;
+    _hasInlineMedia = _inlineMedia.hasMatch(raw);
+    final token = ++_transformToken;
 
     if (!widget.bionicReading || raw.isEmpty) {
       _displayContent = raw;
@@ -107,7 +113,6 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     // Large document: do not spend a frame on the regex. The body is briefly
     // blank instead of shown unbolded, so there is no reflow flash when the
     // fixations land.
-    final token = ++_transformToken;
     _displayContent = null;
     compute(_applyBionicReading, raw).then(
       (result) {
@@ -156,9 +161,14 @@ class _ArticleContentViewState extends State<ArticleContentView> {
       return _asSliver ? const SliverToBoxAdapter(child: blank) : blank;
     }
 
+    // shortcut: keep inline players mounted during scrolling; use per-player
+    // keep-alive if articles with embedded media need lazy layout.
+    final lazyLayout = _asSliver && !_hasInlineMedia;
     final html = HtmlWidget(
       displayContent,
-      renderMode: widget.renderMode,
+      renderMode:
+          _asSliver && !lazyLayout ? RenderMode.column : widget.renderMode,
+      rebuildTriggers: [theme],
       factoryBuilder: _ArticleWidgetFactory.new,
       textStyle: TextStyle(
         fontSize: widget.fontSize,
@@ -188,12 +198,20 @@ class _ArticleContentViewState extends State<ArticleContentView> {
       },
     );
 
-    if (_asSliver) return html;
+    if (lazyLayout) {
+      return SliverCrossAxisGroup(slivers: [
+        SliverConstrainedCrossAxis(maxExtent: widget.maxWidth, sliver: html),
+      ]);
+    }
 
-    return ConstrainedBox(
+    final content = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: widget.maxWidth),
       child: html,
     );
+    return _asSliver
+        ? SliverToBoxAdapter(
+            child: Align(alignment: Alignment.topCenter, child: content))
+        : content;
   }
 
   /// Builds custom CSS-like styles for HTML elements.

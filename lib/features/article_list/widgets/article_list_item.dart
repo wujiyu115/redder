@@ -80,11 +80,6 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
   Animation<double>? _fadeAnimation;
   Animation<Offset>? _slideAnimation;
 
-  static const Animation<double> _visible =
-      AlwaysStoppedAnimation<double>(1.0);
-  static const Animation<Offset> _noSlide =
-      AlwaysStoppedAnimation<Offset>(Offset.zero);
-
   @override
   void initState() {
     super.initState();
@@ -153,17 +148,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     // as `<p>` / `<a href="…">查看全文</a>` / `&nbsp;` never leaks into the row.
     final summary = _summary;
 
-    return Semantics(
-      label:
-          '${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, ${widget.item.publishedAt.timeAgoCompact}',
-      button: true,
-      enabled: true,
-      onTap: widget.onTap,
-      child: FadeTransition(
-      opacity: _fadeAnimation ?? _visible,
-      child: SlideTransition(
-        position: _slideAnimation ?? _noSlide,
-        child: GestureDetector(
+    final row = GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
@@ -174,11 +159,11 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
       behavior: HitTestBehavior.opaque,
       child: ExcludeSemantics(
         child: AnimatedContainer(
-        duration: AppDurations.micro,
-        color: _isPressed
-            ? theme.separatorColor.withValues(alpha: 0.3)
-            : theme.backgroundColor,
-        child: Column(
+          duration: AppDurations.micro,
+          color: _isPressed
+              ? theme.separatorColor.withValues(alpha: 0.3)
+              : theme.backgroundColor,
+          child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -231,40 +216,37 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                       Opacity(
                         opacity: readAlpha,
                         child: ClipRRect(
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.radiusM,
-                        ),
-                        child: cacheImages
-                            ? CachedNetworkImage(
-                                imageUrl: widget.item.imageUrl!,
-                                cacheManager: cacheManager,
-                                // No fade-in: a fade per thumbnail starts an
-                                // animation for every image scrolled in.
-                                fadeInDuration: Duration.zero,
-                                width: AppDimensions.thumbnailWidth,
-                                height: AppDimensions.thumbnailHeight,
-                                fit: BoxFit.cover,
-                                memCacheWidth:
-                                    (AppDimensions.thumbnailWidth * dpr)
-                                        .round(),
-                                errorWidget: (_, __, ___) =>
-                                    const SizedBox.shrink(),
-                              )
-                            : Image.network(
-                                widget.item.imageUrl!,
-                                width: AppDimensions.thumbnailWidth,
-                                height: AppDimensions.thumbnailHeight,
-                                fit: BoxFit.cover,
-                                cacheWidth:
-                                    (AppDimensions.thumbnailWidth * dpr)
-                                        .round(),
-                                errorBuilder: (_, __, ___) =>
-                                    const SizedBox.shrink(),
-                                loadingBuilder: (context, child, progress) =>
-                                    progress == null
-                                        ? child
-                                        : const SizedBox.shrink(),
-                              ),
+                          borderRadius: BorderRadius.circular(
+                            AppDimensions.radiusM,
+                          ),
+                          child: cacheImages
+                              ? CachedNetworkImage(
+                                  imageUrl: widget.item.imageUrl!,
+                                  cacheManager: cacheManager,
+                                  // No fade-in: a fade per thumbnail starts an
+                                  // animation for every image scrolled in.
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  width: AppDimensions.thumbnailWidth,
+                                  height: AppDimensions.thumbnailHeight,
+                                  fit: BoxFit.cover,
+                                  memCacheWidth:
+                                      (AppDimensions.thumbnailWidth * dpr)
+                                          .round(),
+                                  errorWidget: (_, __, ___) =>
+                                      const SizedBox.shrink(),
+                                )
+                              : Image.network(
+                                  widget.item.imageUrl!,
+                                  width: AppDimensions.thumbnailWidth,
+                                  height: AppDimensions.thumbnailHeight,
+                                  fit: BoxFit.cover,
+                                  cacheWidth:
+                                      (AppDimensions.thumbnailWidth * dpr)
+                                          .round(),
+                                  errorBuilder: (_, __, ___) =>
+                                      const SizedBox.shrink(),
+                                ),
                         ),
                       ),
                     ],
@@ -286,9 +268,20 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
           ),
         ),
       ),
-      ),
-      ),
-      ),
+    );
+    final fade = _fadeAnimation;
+    return Semantics(
+      label:
+          '${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, ${widget.item.publishedAt.timeAgoCompact}',
+      button: true,
+      enabled: true,
+      onTap: widget.onTap,
+      child: fade == null
+          ? row
+          : FadeTransition(
+              opacity: fade,
+              child: SlideTransition(position: _slideAnimation!, child: row),
+            ),
     );
   }
 
@@ -309,6 +302,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                     imageUrl: widget.feedIconUrl!,
                     cacheManager: cacheManager,
                     fadeInDuration: Duration.zero,
+                    fadeOutDuration: Duration.zero,
                     width: 14,
                     height: 14,
                     fit: BoxFit.cover,
@@ -326,10 +320,6 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                     cacheWidth: (14 * dpr).round(),
                     errorBuilder: (_, __, ___) =>
                         const SizedBox(width: 14, height: 14),
-                    loadingBuilder: (context, child, progress) =>
-                        progress == null
-                            ? child
-                            : const SizedBox(width: 14, height: 14),
                   ),
           ),
           const SizedBox(width: AppDimensions.spacingXS),

@@ -174,6 +174,8 @@ class _SourceItemState extends ConsumerState<SourceItem> {
         child: cacheImages
             ? CachedNetworkImage(
                 imageUrl: widget.iconUrl!,
+                fadeInDuration: Duration.zero,
+                fadeOutDuration: Duration.zero,
                 cacheManager: ref.read(reederImageCacheManagerProvider),
                 width: AppDimensions.feedIconSize,
                 height: AppDimensions.feedIconSize,
@@ -192,8 +194,8 @@ class _SourceItemState extends ConsumerState<SourceItem> {
                         MediaQuery.devicePixelRatioOf(context))
                     .round(),
                 errorBuilder: (_, __, ___) => _defaultIcon(theme),
-                loadingBuilder: (context, child, progress) =>
-                    progress == null ? child : _defaultIcon(theme),
+                frameBuilder: (context, child, frame, _) =>
+                    frame == null ? _defaultIcon(theme) : child,
               ),
       );
     }

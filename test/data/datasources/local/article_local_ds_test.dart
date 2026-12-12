@@ -192,6 +192,76 @@ void main() {
     });
   });
 
+  test('timeline projection preserves tag scope and leaves bodies in SQLite',
+      () async {
+    final now = DateTime(2026);
+    await testDb.batch((batch) {
+      batch.insertAll(testDb.feedItems, [
+        for (var id = 1; id <= 35; id++)
+          FeedItemsCompanion.insert(
+            id: Value(id),
+            feedId: 1,
+            title: 'Article $id',
+            url: 'https://example.com/$id',
+            publishedAt: id <= 31 ? now : now.add(const Duration(days: 1)),
+            fetchedAt: now,
+            createdAt: now,
+            content: const Value('<p>Article body</p>'),
+            imageUrls: const Value('["https://example.com/gallery.png"]'),
+            accountId: Value(id == 33 ? 2 : 1),
+          ),
+      ]);
+      batch.insertAll(testDb.taggedItems, [
+        for (var id = 1; id <= 35; id++)
+          TaggedItemsCompanion.insert(
+            itemId: id,
+            tagId: id == 35 ? 2 : 1,
+            accountId: Value(id == 34 ? null : 1),
+            taggedAt: now,
+          ),
+      ]);
+    });
+
+    final newest = await dataSource.getTimelinePage(
+      tagId: 1,
+      offset: 0,
+      limit: 30,
+      oldestFirst: false,
+      unreadOnly: false,
+      accountId: 1,
+    );
+    expect(
+      newest.map((item) => item.id),
+      [32, 34, ...List.generate(28, (i) => i + 1)],
+    );
+
+    expect(newest.first.content, isNull);
+    expect(newest.first.imageUrls, isNull);
+    final fullArticle = await dataSource.getById(newest.first.id);
+    expect(fullArticle?.content, '<p>Article body</p>');
+    expect(fullArticle?.imageUrls, '["https://example.com/gallery.png"]');
+
+    final next = await dataSource.getTimelinePage(
+      tagId: 1,
+      offset: 30,
+      limit: 30,
+      oldestFirst: false,
+      unreadOnly: false,
+      accountId: 1,
+    );
+    expect(next.map((item) => item.id), [29, 30, 31]);
+
+    final oldest = await dataSource.getTimelinePage(
+      tagId: 1,
+      offset: 0,
+      limit: 1,
+      oldestFirst: true,
+      unreadOnly: false,
+      accountId: 1,
+    );
+    expect(oldest.single.id, 1);
+  });
+
   group('getById', () {
     test('should retrieve item by ID', () async {
       final item = FeedItemsCompanion.insert(

@@ -396,6 +396,52 @@ class ArticleLocalDataSource {
     return query.get();
   }
 
+  /// Reads timeline metadata without transferring article bodies or galleries.
+  Future<List<FeedItem>> getTimelinePage({
+    required int offset,
+    required int limit,
+    required bool oldestFirst,
+    required bool unreadOnly,
+    int? accountId,
+    List<int>? feedIds,
+    ContentType? contentType,
+    int? tagId,
+  }) async {
+    final items = _db.feedItems;
+    final query = _db.selectOnly(items)
+      ..addColumns(items.$columns.where(
+        (column) => column != items.content && column != items.imageUrls,
+      ))
+      ..orderBy([
+        oldestFirst
+            ? OrderingTerm.asc(items.publishedAt)
+            : OrderingTerm.desc(items.publishedAt),
+        oldestFirst || tagId != null
+            ? OrderingTerm.asc(items.id)
+            : OrderingTerm.desc(items.id),
+      ])
+      ..limit(limit, offset: offset);
+    if (unreadOnly) query.where(items.isRead.equals(false));
+    if (accountId != null) query.where(items.accountId.equals(accountId));
+    if (feedIds != null) query.where(items.feedId.isIn(feedIds));
+    if (contentType != null) query.where(items.contentType.equalsValue(contentType));
+    if (tagId != null) {
+      if (await isFavoritesTagId(tagId)) {
+        query.where(items.isStarred.equals(true));
+      } else {
+        final taggedItems = _db.taggedItems;
+        final taggedIds = _db.selectOnly(taggedItems)
+          ..addColumns([taggedItems.itemId])
+          ..where(taggedItems.tagId.equals(tagId));
+        query.where(items.id.isInQuery(taggedIds));
+      }
+    }
+    return query.map((row) => items.map(
+          row.rawData.data,
+          tablePrefix: items.aliasedName,
+        )).get();
+  }
+
   /// Marks an item as read.
   Future<void> markAsRead(int id) async {
     await (_db.update(_db.feedItems)..where((t) => t.id.equals(id))).write(

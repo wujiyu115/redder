@@ -43,7 +43,8 @@ class ArticleListController
   late final SyncBridge _syncBridge;
 
   static const int _pageSize = 30;
-  int _currentOffset = 0;
+  int _loadGeneration = 0;
+  bool _isLoadingInitial = false;
   bool _isLoadingMore = false;
 
   // ─── Filter timeline scan cache ────────────────────────────
@@ -187,20 +188,21 @@ class ArticleListController
   /// Loads the initial page of articles.
   Future<void> _loadInitial() async {
     _log.info('_loadInitial: timelineId=$timelineId');
+    final generation = ++_loadGeneration;
+    _isLoadingInitial = true;
+    _resetFilterCache();
     try {
-      // accountSwitchProvider is async-initialized (starts null); gate the
-      // initial load on the resolved account id so _loadItems sees a real
-      // account instead of null.
-      await _ref.read(activeAccountIdProvider.future);
-      _accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
-      _currentOffset = 0;
-      _resetFilterCache();
-      final items = await _loadItems(offset: 0, limit: _pageSize);
-      final feedMeta = await _loadFeedMetadata(items);
-
-      // A sync-completed refresh can invalidate this notifier mid-load; writing
-      // state after dispose throws in debug builds.
-      if (!mounted) return;
+      final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+      if (!mounted || generation != _loadGeneration) return;
+      final items = await _loadItems(
+        offset: 0,
+        limit: _pageSize,
+        accountId: accountId,
+        generation: generation,
+      );
+      final feedMeta = await _loadFeedMetadata(items, accountId);
+      if (!mounted || generation != _loadGeneration) return;
+      _accountId = accountId;
       state = AsyncValue.data(ArticleListState(
         items: items,
         feedTitles: feedMeta.titles,
@@ -208,41 +210,45 @@ class ArticleListController
         hasMore: items.length >= _pageSize,
       ));
     } catch (e, st) {
-      if (mounted) state = AsyncValue.error(e, st);
+      if (mounted && generation == _loadGeneration) {
+        state = AsyncValue.error(e, st);
+      }
+    } finally {
+      if (generation == _loadGeneration) _isLoadingInitial = false;
     }
   }
 
   /// Loads more articles (infinite scroll).
   Future<void> loadMore() async {
-    // Guard first: this is called from the scroll listener on every frame while
-    // the user is near the bottom, so anything above the guards runs per tick.
-    if (_isLoadingMore) return;
+    if (_isLoadingInitial || _isLoadingMore) return;
     final currentState = state.valueOrNull;
     if (currentState == null || !currentState.hasMore) return;
 
-    _log.info('loadMore: offset=$_currentOffset');
-
     _isLoadingMore = true;
-    _currentOffset += _pageSize;
+    final generation = _loadGeneration;
+    final offset = currentState.items.length;
+    final accountId = _accountId;
+    _log.info('loadMore: offset=$offset');
 
     try {
       final newItems = await _loadItems(
-        offset: _currentOffset,
+        offset: offset,
         limit: _pageSize,
+        accountId: accountId,
+        generation: generation,
       );
-      final feedMeta = await _loadFeedMetadata(newItems);
-
-      // Another refresh may have invalidated this notifier while we loaded.
-      if (!mounted) return;
+      final feedMeta = await _loadFeedMetadata(newItems, accountId);
+      if (!mounted || generation != _loadGeneration) return;
+      // Rows may have been marked read while the page was being fetched.
+      final latest = state.requireValue;
       state = AsyncValue.data(ArticleListState(
-        items: [...currentState.items, ...newItems],
-        feedTitles: {...currentState.feedTitles, ...feedMeta.titles},
-        feedIcons: {...currentState.feedIcons, ...feedMeta.icons},
+        items: [...latest.items, ...newItems],
+        feedTitles: {...latest.feedTitles, ...feedMeta.titles},
+        feedIcons: {...latest.feedIcons, ...feedMeta.icons},
         hasMore: newItems.length >= _pageSize,
       ));
-    } catch (e) {
-      // Don't replace state on load-more error, just stop loading
-      _currentOffset -= _pageSize;
+    } catch (_) {
+      // The next scroll can retry the same page.
     } finally {
       _isLoadingMore = false;
     }
@@ -376,120 +382,53 @@ class ArticleListController
   Future<List<FeedItem>> _loadItems({
     required int offset,
     required int limit,
+    required int? accountId,
+    required int generation,
   }) async {
-    final accountId = _activeAccountId;
-
-    // Hide read articles when enabled, except for tag/filter timelines where
-    // read items are still meaningful (bookmarks, favorites, saved filters).
-    final unreadOnly = timelineId == 'unread' ||
-        _ref.read(hideReadArticlesProvider);
-
-    // Honor the user's sort-order preference (newest-first vs oldest-first).
     final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
-
-    if (timelineId == 'all' || timelineId == 'unread') {
-      return _articleRepo.getArticles(
-        limit: limit,
+    if (timelineId.startsWith('filter_')) {
+      return _loadFilterItems(
         offset: offset,
-        unreadOnly: unreadOnly,
-        oldestFirst: oldestFirst,
+        limit: limit,
         accountId: accountId,
+        oldestFirst: oldestFirst,
+        generation: generation,
       );
     }
 
-    if (timelineId == 'articles') {
-      return _articleRepo.getArticlesByContentType(
-        ContentType.article,
-        limit: limit,
-        offset: offset,
-        unreadOnly: unreadOnly,
-        oldestFirst: oldestFirst,
-        accountId: accountId,
-      );
-    }
-
-    if (timelineId == 'podcasts') {
-      return _articleRepo.getArticlesByContentType(
-        ContentType.audio,
-        limit: limit,
-        offset: offset,
-        unreadOnly: unreadOnly,
-        oldestFirst: oldestFirst,
-        accountId: accountId,
-      );
-    }
-
-    if (timelineId == 'videos') {
-      return _articleRepo.getArticlesByContentType(
-        ContentType.video,
-        limit: limit,
-        offset: offset,
-        unreadOnly: unreadOnly,
-        oldestFirst: oldestFirst,
-        accountId: accountId,
-      );
-    }
-
+    final hideRead = _ref.read(hideReadArticlesProvider);
+    final contentType = switch (timelineId) {
+      'articles' => ContentType.article,
+      'podcasts' => ContentType.audio,
+      'videos' => ContentType.video,
+      _ => null,
+    };
+    List<int>? feedIds;
     if (timelineId.startsWith('feed_')) {
       final feedId = int.tryParse(timelineId.substring(5));
-      if (feedId != null) {
-        return _articleRepo.getArticlesByFeed(
-          feedId,
-          limit: limit,
-          offset: offset,
-          unreadOnly: unreadOnly,
-          oldestFirst: oldestFirst,
-          accountId: accountId,
-        );
-      }
-    }
-
-    if (timelineId.startsWith('folder_')) {
+      if (feedId != null) feedIds = [feedId];
+    } else if (timelineId.startsWith('folder_')) {
       final folderId = int.tryParse(timelineId.substring(7));
       if (folderId != null) {
-        final feeds =
-            await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
-        final feedIds = feeds.map((f) => f.id).toList();
-        return _articleRepo.getArticlesByFeeds(
-          feedIds,
-          limit: limit,
-          offset: offset,
-          unreadOnly: unreadOnly,
-          oldestFirst: oldestFirst,
-          accountId: accountId,
-        );
+        final feeds = await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
+        feedIds = feeds.map((feed) => feed.id).toList();
       }
     }
 
-    if (timelineId.startsWith('tag_')) {
-      final tagId = int.tryParse(timelineId.substring(4));
-      if (tagId != null) {
-        // Built-in tags (Later / Bookmarks / Favorites) are app-global: their
-        // rows are stored unscoped and their badge counts every account. The
-        // list must use the same scope, otherwise the badge shows a number
-        // while the timeline comes back empty. Custom tags stay account-scoped.
-        //
-        // Paginated by SQLite: previously every page re-read *all* tagged rows
-        // (with their article HTML) and sliced in Dart.
-        return _articleRepo.getArticlesByTag(
-          tagId,
-          limit: limit,
-          offset: offset,
-          oldestFirst: oldestFirst,
-          accountId: await _tagScope(tagId, accountId),
-        );
-      }
-    }
-
-    if (timelineId.startsWith('filter_')) {
-      return _loadFilterItems(offset: offset, limit: limit);
-    }
-
-    return _articleRepo.getArticles(
-        limit: limit,
-        offset: offset,
-        oldestFirst: oldestFirst,
-        accountId: accountId);
+    final tagId = timelineId.startsWith('tag_')
+        ? int.tryParse(timelineId.substring(4))
+        : null;
+    return _articleRepo.getTimelinePage(
+      limit: limit,
+      offset: offset,
+      oldestFirst: oldestFirst,
+      unreadOnly: timelineId == 'unread' ||
+          (hideRead && (timelineId == 'all' || feedIds != null || contentType != null)),
+      accountId: tagId == null ? accountId : await _tagScope(tagId, accountId),
+      feedIds: feedIds,
+      contentType: contentType,
+      tagId: tagId,
+    );
   }
 
   /// Pages through a `filter_*` timeline, scanning raw rows at most once.
@@ -500,6 +439,9 @@ class ArticleListController
   Future<List<FeedItem>> _loadFilterItems({
     required int offset,
     required int limit,
+    required int? accountId,
+    required bool oldestFirst,
+    required int generation,
   }) async {
     final filterId = int.tryParse(timelineId.substring(7));
     if (filterId == null) return [];
@@ -509,20 +451,19 @@ class ArticleListController
       _filterCacheId = filterId;
     }
 
-    final accountId = _activeAccountId;
-    final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
-
     final db = AppDatabase.instance;
     final filter = await (db.select(db.filters)
           ..where((t) => t.id.equals(filterId)))
         .getSingleOrNull();
-    if (filter == null) return [];
+    if (!mounted || generation != _loadGeneration || filter == null) return [];
 
-    _filterFeedTypes ??= {
-      for (final feed in await _feedRepo.getAllFeeds(accountId: accountId))
-        feed.id: feed.type,
-    };
-    final feedTypes = _filterFeedTypes!;
+    var feedTypes = _filterFeedTypes;
+    if (feedTypes == null) {
+      final feeds = await _feedRepo.getAllFeeds(accountId: accountId);
+      if (!mounted || generation != _loadGeneration) return [];
+      feedTypes = {for (final feed in feeds) feed.id: feed.type};
+      _filterFeedTypes = feedTypes;
+    }
 
     final matcher = FilterMatcher(filter);
     final matches = _filterMatches ??= <FeedItem>[];
@@ -534,6 +475,7 @@ class ArticleListController
         oldestFirst: oldestFirst,
         accountId: accountId,
       );
+      if (!mounted || generation != _loadGeneration) return [];
       _filterScanned += rows.length;
       if (rows.length < _filterScanStep) _filterExhausted = true;
       for (final row in rows) {
@@ -550,11 +492,10 @@ class ArticleListController
   }
 
   /// Loads feed titles and icons for the given items.
-  Future<_FeedMetadata> _loadFeedMetadata(List<FeedItem> items) async {
+  Future<_FeedMetadata> _loadFeedMetadata(List<FeedItem> items, int? accountId) async {
     final titles = <int, String>{};
     final icons = <int, String?>{};
     final feedIds = items.map((i) => i.feedId).toSet();
-    final accountId = _activeAccountId;
     // Per-account session cache so pagination doesn't re-fetch feeds already
     // seen. Keyed by accountId because feeds are account-scoped — a
     // cross-account cache would serve stale metadata after a switch.

@@ -164,6 +164,7 @@ class ReederNavBarController extends ChangeNotifier {
     final delta = scrollOffset - _lastScrollOffset;
     _lastScrollOffset = scrollOffset;
 
+    final previousOpacity = _opacity;
     if (delta > 0 && scrollOffset > AppDimensions.navBarHeight) {
       // Scrolling down - hide
       _opacity = (_opacity - 0.1).clamp(0.0, 1.0);
@@ -171,7 +172,7 @@ class ReederNavBarController extends ChangeNotifier {
       // Scrolling up - show
       _opacity = (_opacity + 0.1).clamp(0.0, 1.0);
     }
-    notifyListeners();
+    if (_opacity != previousOpacity) notifyListeners();
   }
 
   /// Force show the nav bar.

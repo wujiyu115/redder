@@ -59,16 +59,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   bool _isRefreshing = false;
   bool _hasRestoredPosition = false;
 
-  /// Item ids that have already played their entrance animation, so
-  /// scroll-recycling doesn't replay it.
-  final Set<int> _animatedItemIds = {};
-
-  /// Maximum index that plays the entrance animation (roughly one screen of
-  /// items). Everything below the fold appears instantly — animating an item
-  /// that enters the viewport *during* a scroll just adds frames to draw
-  /// while the list is already moving.
-  static const int _animatedItemLimit = 12;
-
   /// Cached reference to avoid using ref after dispose.
   late final ScrollPositionService _scrollService;
 
@@ -79,7 +69,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   final ScrollPastReporter _scrollPast = ScrollPastReporter();
 
   /// Previous scroll offset, to tell down-scrolls from up-scrolls.
-  double _lastScrollOffset = 0;
+  double? _lastScrollOffset;
 
   /// Set while the list is programmatically positioned (e.g. restoring a saved
   /// scroll position) so rows above the viewport aren't marked read.
@@ -98,11 +88,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
   @override
   void dispose() {
-    // Save position immediately on dispose (using cached reference)
-    if (_scrollController.hasClients) {
+    final offset = _lastScrollOffset;
+    if (offset != null) {
       _scrollService.savePositionImmediate(
         timelineId: widget.timelineId,
-        scrollOffset: _scrollController.offset,
+        scrollOffset: offset,
       );
     }
     _scrollController.removeListener(_onScroll);
@@ -134,12 +124,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   void _onScroll() {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
-    final scrollingDown = position.pixels > _lastScrollOffset;
+    final scrollingDown = position.pixels > (_lastScrollOffset ?? 0);
     _lastScrollOffset = position.pixels;
 
-    // Infinite scroll: load more when near bottom.
-    // `loadMore` guards itself, so this is cheap once a page is in flight.
-    if (position.pixels >= position.maxScrollExtent - 200) {
+    if (position.hasContentDimensions &&
+        position.extentAfter < position.viewportDimension) {
       _listController.loadMore();
     }
 
@@ -148,12 +137,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     if (scrollingDown && !_suppressScrollRead) {
       _scheduleScrollReadCheck();
     }
+  }
 
-    // Save scroll position with debouncing (500ms).
-    _scrollService.savePositionDebounced(
-      timelineId: widget.timelineId,
-      scrollOffset: position.pixels,
-    );
+  bool _onScrollEnd(ScrollEndNotification notification) {
+    if (notification.depth == 0 && _lastScrollOffset != null) {
+      _scrollService.savePositionDebounced(
+        timelineId: widget.timelineId,
+        scrollOffset: notification.metrics.pixels,
+      );
+    }
+    return false;
   }
 
   /// Runs the scrolled-past check off the scroll notification.
@@ -278,10 +271,13 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             ),
           Expanded(
             child: listState.when(
-              data: (state) => PullToRefresh(
-                onRefresh: _pullToRefresh,
-                child: _buildList(context, state, theme, isCompact, markReadOnScroll,
-                    unreadOnly: showReadFilter && unreadOnly),
+              data: (state) => NotificationListener<ScrollEndNotification>(
+                onNotification: _onScrollEnd,
+                child: PullToRefresh(
+                  onRefresh: _pullToRefresh,
+                  child: _buildList(context, state, theme, isCompact, markReadOnScroll,
+                      unreadOnly: showReadFilter && unreadOnly),
+                ),
               ),
               loading: () => ShimmerLoading(compact: isCompact),
               error: (e, _) => ErrorState(
@@ -371,7 +367,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                   theme,
                   isCompact,
                   markReadOnScroll,
-                  index,
                 );
             }
           }
@@ -383,7 +378,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             theme,
             isCompact,
             markReadOnScroll,
-            index,
           );
         },
         childCount: bodyRowCount + (state.hasMore ? 1 : 0),
@@ -464,7 +458,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     ReederThemeData theme,
     bool isCompact,
     bool markReadOnScroll,
-    int index,
   ) {
     void openItem() => launchMedia(
               context,
@@ -476,12 +469,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                 '/timeline/${widget.timelineId}/article/${item.id}',
               ),
             );
-
-        // Set.add returns true only the first time this id is seen, so each
-        // item animates once and stays put through scroll-recycling. Items
-        // that first appear below the fold skip the animation entirely.
-        final animate = index < _animatedItemLimit &&
-            _animatedItemIds.add(item.id);
 
         // Long-press opens the action menu under the finger. The row keeps
         // tap-to-open; horizontal swipes are left to the back gesture and to
@@ -502,8 +489,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                 feedIconUrl: state.feedIcons[item.feedId],
                 onTap: openItem,
                 onLongPressAt: onLongPressAt,
-                index: index,
-                animate: animate,
+                animate: false,
               );
 
         // Report the row's position so "mark as read on scroll" knows when it

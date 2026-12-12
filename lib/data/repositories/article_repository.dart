@@ -141,6 +141,29 @@ class ArticleRepository {
     return _localDs.getByIds(ids, offset: offset, limit: limit, accountId: accountId);
   }
 
+  /// Reads a timeline page. The full article is loaded by ID in the reader.
+  Future<List<FeedItem>> getTimelinePage({
+    required int offset,
+    required int limit,
+    required bool oldestFirst,
+    required bool unreadOnly,
+    int? accountId,
+    List<int>? feedIds,
+    ContentType? contentType,
+    int? tagId,
+  }) {
+    return _localDs.getTimelinePage(
+      offset: offset,
+      limit: limit,
+      oldestFirst: oldestFirst,
+      unreadOnly: unreadOnly,
+      accountId: accountId,
+      feedIds: feedIds,
+      contentType: contentType,
+      tagId: tagId,
+    );
+  }
+
   /// Resolves the next (older) article id in the same timeline scope,
   /// published before [currentId]. See [ArticleLocalDataSource.getNextArticleId]
   /// for supported [timelineId] prefixes.

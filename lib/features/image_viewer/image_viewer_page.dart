@@ -42,6 +42,7 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   late PageController _pageController;
   late int _currentIndex;
   bool _showUI = true;
+  bool _isZoomed = false;
   late AnimationController _uiAnimController;
   late Animation<double> _uiOpacity;
 
@@ -85,7 +86,25 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   }
 
   void _onPageChanged(int index) {
-    setState(() => _currentIndex = index);
+    setState(() {
+      _currentIndex = index;
+      _isZoomed = false;
+    });
+  }
+
+  void _onZoomChanged(int index, bool isZoomed) {
+    if (index == _currentIndex && _isZoomed != isZoomed) {
+      setState(() => _isZoomed = isZoomed);
+    }
+  }
+
+  void _showPage(int index) {
+    if (index < 0 || index >= widget.imageUrls.length) return;
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -124,16 +143,20 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
                 scale: _dragScale,
                 child: PageView.builder(
                   controller: _pageController,
+                  physics:
+                      _isZoomed ? const NeverScrollableScrollPhysics() : null,
                   onPageChanged: _onPageChanged,
                   itemCount: widget.imageUrls.length,
                   itemBuilder: (context, index) {
                     return _ZoomableImage(
                       imageUrl: widget.imageUrls[index],
-                      heroTag: index == widget.initialIndex
-                          ? widget.heroTag
-                          : null,
+                      heroTag:
+                          index == widget.initialIndex ? widget.heroTag : null,
                       cacheImages: ref.watch(cacheImagesProvider),
                       cacheManager: ref.read(reederImageCacheManagerProvider),
+                      onSwipe: (direction) => _showPage(index + direction),
+                      onZoomChanged: (isZoomed) =>
+                          _onZoomChanged(index, isZoomed),
                     );
                   },
                 ),
@@ -241,33 +264,81 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
 }
 
 /// A single zoomable image with InteractiveViewer.
-class _ZoomableImage extends StatelessWidget {
+class _ZoomableImage extends StatefulWidget {
   final String imageUrl;
   final String? heroTag;
   final bool cacheImages;
   final CacheManager? cacheManager;
+  final ValueChanged<int> onSwipe;
+  final ValueChanged<bool> onZoomChanged;
 
   const _ZoomableImage({
     required this.imageUrl,
     this.heroTag,
     required this.cacheImages,
     required this.cacheManager,
+    required this.onSwipe,
+    required this.onZoomChanged,
   });
+
+  @override
+  State<_ZoomableImage> createState() => _ZoomableImageState();
+}
+
+class _ZoomableImageState extends State<_ZoomableImage> {
+  final _transformation = TransformationController();
+  bool _canSwipe = false;
+  Offset _swipeDelta = Offset.zero;
+
+  bool get _isZoomed => _transformation.value.getMaxScaleOnAxis() > 1.01;
+
+  @override
+  void initState() {
+    super.initState();
+    _transformation.addListener(_reportZoom);
+  }
+
+  void _reportZoom() => widget.onZoomChanged(_isZoomed);
+
+  @override
+  void dispose() {
+    _transformation.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     Widget imageWidget = Center(
       child: InteractiveViewer(
+        transformationController: _transformation,
         minScale: 0.5,
         maxScale: 4.0,
+        onInteractionStart: (details) {
+          _canSwipe = details.pointerCount == 1 && !_isZoomed;
+          _swipeDelta = Offset.zero;
+        },
+        onInteractionUpdate: (details) {
+          if (details.pointerCount != 1 || details.scale != 1) {
+            _canSwipe = false;
+          }
+          if (_canSwipe) _swipeDelta += details.focalPointDelta;
+        },
+        onInteractionEnd: (_) {
+          // InteractiveViewer may win the horizontal gesture even at fit size.
+          if (_canSwipe &&
+              _swipeDelta.dx.abs() >= 48 &&
+              _swipeDelta.dx.abs() > _swipeDelta.dy.abs()) {
+            widget.onSwipe(_swipeDelta.dx < 0 ? 1 : -1);
+          }
+        },
         child: _buildImage(),
       ),
     );
 
     // Wrap with Hero if tag is provided
-    if (heroTag != null) {
+    if (widget.heroTag != null) {
       imageWidget = Hero(
-        tag: heroTag!,
+        tag: widget.heroTag!,
         flightShuttleBuilder: (_, animation, __, ___, ____) {
           return AnimatedBuilder(
             animation: animation,
@@ -282,10 +353,10 @@ class _ZoomableImage extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    if (cacheImages) {
+    if (widget.cacheImages) {
       return CachedNetworkImage(
-        imageUrl: imageUrl,
-        cacheManager: cacheManager,
+        imageUrl: widget.imageUrl,
+        cacheManager: widget.cacheManager,
         fit: BoxFit.contain,
         placeholder: (_, __) => const Center(
           child: Text(
@@ -312,7 +383,7 @@ class _ZoomableImage extends StatelessWidget {
       );
     }
     return Image.network(
-      imageUrl,
+      widget.imageUrl,
       fit: BoxFit.contain,
       loadingBuilder: (context, child, progress) => progress == null
           ? child

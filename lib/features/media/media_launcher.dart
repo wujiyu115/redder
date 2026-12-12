@@ -6,6 +6,7 @@ import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/feed_item.dart';
+import '../../data/repositories/article_repository.dart';
 import '../podcast_player/podcast_controller.dart';
 import '../source_list/source_list_controller.dart';
 
@@ -60,6 +61,15 @@ Future<void> launchMedia(
 }) async {
   switch (resolveMediaKind(item)) {
     case MediaKind.audio:
+      var notes = item.content;
+      if (notes == null) {
+        try {
+          notes = (await ArticleRepository().getArticleById(item.id))?.content;
+        } catch (_) {
+          // The episode can still play if its full show notes are unavailable.
+        }
+      }
+      if (!context.mounted) return;
       ref.read(podcastControllerProvider.notifier).playEpisode(
             audioUrl: item.audioUrl!,
             episodeTitle: item.title,
@@ -68,7 +78,7 @@ Future<void> launchMedia(
             // Chapter markers live in the show notes; the player's chapter
             // list was never fed by anyone before.
             chapters: chaptersFromShowNotes(
-              item.content?.isNotEmpty == true ? item.content : item.summary,
+              notes?.isNotEmpty == true ? notes : item.summary,
             ),
           );
       context.pushNamed('podcastPlayer');
@@ -103,7 +113,8 @@ Future<void> _openArticleByFeedViewer(
   // so the user always lands somewhere usable.
   ViewerType viewer = ViewerType.article;
   try {
-    final feed = await ref.read(feedRepositoryProvider).getFeedById(item.feedId);
+    final feed =
+        await ref.read(feedRepositoryProvider).getFeedById(item.feedId);
     if (feed != null) viewer = feed.defaultViewer;
   } catch (_) {
     // Fall through with the default article viewer.
