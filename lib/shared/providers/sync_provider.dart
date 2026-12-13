@@ -101,7 +101,15 @@ final syncBridgeProvider = Provider<SyncBridge>((ref) {
 /// Provider for sync status stream.
 final syncStatusProvider = StreamProvider<SyncStatus>((ref) {
   final engine = ref.watch(syncEngineProvider);
-  return engine.syncStatusStream;
+  return Stream.multi((controller) {
+    final subscription = engine.syncStatusStream.listen(
+      controller.addSync,
+      onError: controller.addErrorSync,
+      onDone: controller.closeSync,
+    );
+    controller.onCancel = subscription.cancel;
+    controller.addSync(engine.currentStatus);
+  });
 });
 
 /// Binds [service] to [accountId] when it writes account-scoped local rows.

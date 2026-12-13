@@ -63,7 +63,7 @@ class ArticleLocalDataSource {
     await _db.transaction(() async {
       for (final account in byAccount.entries) {
         final byUrl = account.value;
-        final existingIds = await _idsByUrl(byUrl.keys.toList(), account.key);
+        final existingIds = await getIdsByUrl(byUrl.keys.toList(), account.key);
         await _db.batch((batch) {
           for (final entry in byUrl.entries) {
             final id = existingIds[entry.key];
@@ -80,7 +80,7 @@ class ArticleLocalDataSource {
   }
 
   /// Item ids for [urls] under exactly [accountId] (`null` = local-only rows).
-  Future<Map<String, int>> _idsByUrl(List<String> urls, int? accountId) async {
+  Future<Map<String, int>> getIdsByUrl(List<String> urls, int? accountId) async {
     final result = <String, int>{};
     // Stay well below the SQLite variable limit for one statement.
     const chunkSize = 400;

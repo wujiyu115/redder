@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
@@ -611,6 +613,32 @@ void main() {
       expect(await engine.ensureActiveService(), isTrue);
       verify(mockSyncService.authenticate(credentials)).called(1);
       verify(mockRegistry.setActiveService(SyncServiceType.reader)).called(1);
+    });
+
+    test('reports a refresh during cold-start authentication', () async {
+      final login = Completer<bool>();
+      final loginStarted = Completer<void>();
+      when(mockRegistry.activeService).thenReturn(null);
+      when(mockLocalDataSource.getActiveAccount())
+          .thenAnswer((_) async => readerAccount());
+      when(mockRegistry.getService(SyncServiceType.reader))
+          .thenReturn(mockSyncService);
+      when(mockSyncService.isAuthenticated).thenReturn(false);
+      when(mockAuthService.getCredentials(7))
+          .thenAnswer((_) async => credentials);
+      when(mockSyncService.authenticate(credentials)).thenAnswer((_) {
+        loginStarted.complete();
+        return login.future;
+      });
+
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      final sync = engine.sync();
+      await loginStarted.future;
+      expect(engine.currentStatus, SyncStatus.syncing);
+      login.complete(false);
+      await sync;
+      expect(engine.currentStatus, SyncStatus.idle);
     });
 
     test('skips re-authentication when the service is already signed in',

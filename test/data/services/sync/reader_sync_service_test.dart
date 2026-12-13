@@ -1,0 +1,165 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/datasources/local/article_local_ds.dart';
+import 'package:reeder/data/datasources/local/feed_local_ds.dart';
+import 'package:reeder/data/datasources/local/sync_local_ds.dart';
+import 'package:reeder/data/services/sync/reader_sync_service.dart';
+import 'package:reeder/data/services/sync/sync_models.dart';
+
+class _Reader extends ReaderSyncService {
+  List<SyncFeed> feeds = [];
+  List<SyncArticle> articles = [];
+  List<String> unread = [];
+  List<String> starred = [];
+  bool foldersUnavailable = false;
+  bool articlesUnavailable = false;
+
+  @override
+  Future<List<SyncFeed>> getFeeds() async => feeds;
+
+  @override
+  Future<List<SyncFolder>> getFolders() async {
+    if (foldersUnavailable) throw StateError('Folder list unavailable');
+    return const [
+      SyncFolder(remoteId: 'a', name: 'Folder A'),
+      SyncFolder(remoteId: 'b', name: 'Folder B'),
+    ];
+  }
+
+  @override
+  Future<List<SyncArticle>> getArticles({DateTime? since, int? limit}) async {
+    if (articlesUnavailable) throw StateError('Articles unavailable');
+    return articles;
+  }
+
+  @override
+  Future<List<String>> getUnreadArticleIds() async => unread;
+
+  @override
+  Future<List<String>> getStarredArticleIds() async => starred;
+}
+
+void main() {
+  setUp(AppDatabase.initializeForTesting);
+  tearDown(AppDatabase.shutdown);
+
+  test('Reader refresh reconciles feeds and articles under the active account',
+      () async {
+    const primary = 1;
+    const other = 2;
+    const feedUrl = 'https://example.com/feed';
+    const articleUrl = 'https://example.com/story';
+    const removedUrl = 'https://example.com/removed';
+    final now = DateTime.utc(2026, 1, 1);
+    final reader = _Reader()..bindAccount(primary);
+    final feedDs = FeedLocalDataSource();
+    final articleDs = ArticleLocalDataSource();
+    final syncDs = SyncLocalDataSource();
+    for (final accountId in [primary, other]) {
+      final insertedId = await syncDs.upsertAccount(SyncAccountsCompanion.insert(
+        serviceType: SyncServiceType.reader.index,
+        createdAt: now,
+      ));
+      expect(insertedId, accountId);
+    }
+
+    final otherFeedId = await feedDs.upsert(
+      FeedsCompanion.insert(
+          title: 'Other account',
+          feedUrl: feedUrl,
+          createdAt: now,
+          updatedAt: now),
+      accountId: other,
+    );
+    await articleDs.upsert(
+      FeedItemsCompanion.insert(
+        feedId: otherFeedId,
+        title: 'Other account story',
+        url: articleUrl,
+        publishedAt: now,
+        fetchedAt: now,
+        createdAt: now,
+      ),
+      accountId: other,
+    );
+
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/1',
+          title: 'Original',
+          feedUrl: feedUrl,
+          folderId: 'a'),
+      SyncFeed(remoteId: 'feed/2', title: 'Will remove', feedUrl: removedUrl),
+    ];
+    reader.articles = [
+      SyncArticle(
+          remoteId: '1',
+          feedRemoteId: '1',
+          title: 'First',
+          url: articleUrl,
+          content: '<p>Original body</p>',
+          publishedAt: now),
+      SyncArticle(
+          remoteId: '2',
+          feedRemoteId: '2',
+          title: 'Duplicate link',
+          url: articleUrl,
+          publishedAt: now),
+    ];
+    reader.unread = ['1', '2'];
+    final first = await reader.fullSync();
+    expect(first.errors, isEmpty);
+    expect(first.newFeeds, 2);
+    expect(first.newArticles, 1);
+    final feed = (await feedDs.getByUrl(feedUrl, accountId: primary))!;
+    final item = (await articleDs.getByUrl(articleUrl, accountId: primary))!;
+    expect(feed.unreadCount, 1);
+    expect(item.feedId, feed.id);
+    expect(await syncDs.getRemoteId(primary, 'article', item.id), '1');
+
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/1', title: 'Moved', feedUrl: feedUrl, folderId: 'b'),
+      SyncFeed(
+          remoteId: 'feed/3',
+          title: 'Added',
+          feedUrl: 'https://example.com/new'),
+    ];
+    reader.unread = [];
+    reader.starred = ['1'];
+    final incremental = await reader.incrementalSync(since: now);
+    expect(incremental.errors, isEmpty);
+    expect(incremental.newFeeds, 1);
+    expect(incremental.updatedFeeds, 1);
+    expect(incremental.removedFeeds, 1);
+    final moved = (await feedDs.getByUrl(feedUrl, accountId: primary))!;
+    final updated = (await articleDs.getById(item.id, accountId: primary))!;
+    expect(moved.id, feed.id);
+    expect(moved.title, 'Moved');
+    expect(moved.folderId, await syncDs.getLocalId(primary, 'folder', 'b'));
+    expect(moved.unreadCount, 0);
+    expect(updated.isRead, isTrue);
+    expect(updated.isStarred, isTrue);
+    expect(updated.content, '<p>Original body</p>');
+    expect(await feedDs.getByUrl(removedUrl, accountId: primary), isNull);
+    expect((await feedDs.getByUrl(feedUrl, accountId: other))!.title,
+        'Other account');
+    expect((await articleDs.getByUrl(articleUrl, accountId: other))!.isStarred,
+        isFalse);
+
+    reader.feeds = [];
+    reader.foldersUnavailable = true;
+    final failed = await reader.incrementalSync(since: now);
+    expect(failed.hasErrors, isTrue);
+    expect(await feedDs.count(accountId: primary), 2);
+
+    reader.foldersUnavailable = false;
+    reader.articlesUnavailable = true;
+    final partial = await reader.incrementalSync(since: now);
+    expect(partial.hasErrors, isTrue);
+    expect(partial.hasChanges, isTrue);
+    expect(partial.removedFeeds, 2);
+    expect(await feedDs.count(accountId: primary), 0);
+    expect(await feedDs.count(accountId: other), 1);
+  });
+}

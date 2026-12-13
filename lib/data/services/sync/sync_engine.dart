@@ -129,33 +129,25 @@ class SyncEngine {
   /// 4. 根据上次同步时间决定执行全量同步还是增量同步
   /// 5. 更新账户的同步时间
   Future<SyncResult> sync() async {
-    // Restore the active account's service on demand (cold start).
-    if (!await ensureActiveService()) {
-      _log.warning('sync: no active service, skipping');
-      return SyncResult.empty();
-    }
-
-    final activeService = _registry.activeService;
-    if (activeService == null) {
-      _log.warning('sync: no active service, skipping');
-      return SyncResult.empty();
-    }
-
-    // 获取活跃账户
-    final account = await _localDataSource.getActiveAccount();
-    if (account == null) {
-      _log.warning('sync: no active account, skipping');
-      return SyncResult.empty();
-    }
-
-    final accountId = account.id;
-    _log.info(
-        'sync: starting for account $accountId (${activeService.serviceName})');
-
     _updateStatus(SyncStatus.syncing);
-    final syncStartedAt = DateTime.now();
-
     try {
+      // Authentication on cold start is part of the visible refresh.
+      if (!await ensureActiveService()) {
+        _log.warning('sync: no active service, skipping');
+        return SyncResult.empty();
+      }
+
+      final activeService = _registry.activeService;
+      final account = await _localDataSource.getActiveAccount();
+      if (activeService == null || account == null) {
+        _log.warning('sync: no active service or account, skipping');
+        return SyncResult.empty();
+      }
+
+      final accountId = account.id;
+      final syncStartedAt = DateTime.now();
+      _log.info(
+          'sync: starting for account $accountId (${activeService.serviceName})');
       // 处理离线队列
       _log.info('sync: processing offline queue for account $accountId');
       await _syncQueue.processQueue(accountId, activeService);
@@ -199,9 +191,11 @@ class SyncEngine {
 
       return result;
     } catch (e) {
-      _log.error('sync: failed for account $accountId', error: e);
+      _log.error('sync: failed', error: e);
       _updateStatus(SyncStatus.error);
       rethrow;
+    } finally {
+      if (_currentStatus == SyncStatus.syncing) _updateStatus(SyncStatus.idle);
     }
   }
 
@@ -252,7 +246,9 @@ class SyncEngine {
     final isOnline = !connectivityResult.contains(ConnectivityResult.none);
     if (!isOnline) {
       await enqueue();
-      _updateStatus(SyncStatus.waitingForNetwork);
+      if (_currentStatus != SyncStatus.syncing) {
+        _updateStatus(SyncStatus.waitingForNetwork);
+      }
       return;
     }
 

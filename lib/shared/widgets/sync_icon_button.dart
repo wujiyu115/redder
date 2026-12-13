@@ -1,15 +1,12 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'reeder_toast.dart';
 
-/// A refresh/sync icon button that spins while an async sync runs.
-///
-/// Gives the user immediate visual feedback: tapping starts a continuous
-/// rotation that stops when [onSync] completes. An optional [externalActive]
-/// flag keeps it spinning while some other sync signal (e.g. a background
-/// sync status stream) is active.
+/// A refresh button that shows progress during a tap or automatic sync.
 class SyncIconButton extends StatefulWidget {
   /// The async action to run when tapped (a sync or local refresh).
   final Future<void> Function() onSync;
@@ -23,7 +20,7 @@ class SyncIconButton extends StatefulWidget {
   /// Tap target size (square).
   final double size;
 
-  /// When true, keeps spinning regardless of the local tap-driven run.
+  /// Whether another refresh, such as startup sync, is in progress.
   final bool externalActive;
 
   /// Toast shown when a tap-driven sync succeeds. No toast if null.
@@ -49,60 +46,56 @@ class SyncIconButton extends StatefulWidget {
   State<SyncIconButton> createState() => _SyncIconButtonState();
 }
 
-class _SyncIconButtonState extends State<SyncIconButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  bool _running = false;
+class _SyncIconButtonState extends State<SyncIconButton> {
+  // A quick local-network sync can otherwise finish before the label is legible.
+  static const _minimumFeedback = Duration(milliseconds: 500);
 
-  bool get _spinning => _running || widget.externalActive;
+  bool _running = false;
+  Timer? _externalFeedback;
+
+  bool get _showProgress =>
+      _running || widget.externalActive || _externalFeedback != null;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 900),
-      vsync: this,
-    );
-    if (widget.externalActive) _controller.repeat();
+    if (widget.externalActive) _holdExternalFeedback();
   }
 
   @override
   void didUpdateWidget(SyncIconButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _syncAnimation();
+    if (widget.externalActive && !oldWidget.externalActive && !_running) {
+      _holdExternalFeedback();
+    }
   }
 
-  void _syncAnimation() {
-    if (_spinning) {
-      if (!_controller.isAnimating) _controller.repeat();
-    } else {
-      _controller.stop();
-      _controller.value = 0;
-    }
+  void _holdExternalFeedback() {
+    _externalFeedback?.cancel();
+    _externalFeedback = Timer(_minimumFeedback, () {
+      setState(() => _externalFeedback = null);
+    });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _externalFeedback?.cancel();
     super.dispose();
   }
 
   Future<void> _onTap() async {
-    if (_running) return;
+    if (_showProgress) return;
     setState(() => _running = true);
-    _syncAnimation();
+    final minimumFeedback = Future<void>.delayed(_minimumFeedback);
     Object? error;
     try {
       await widget.onSync();
     } catch (e) {
       error = e;
-    } finally {
-      if (mounted) {
-        setState(() => _running = false);
-        _syncAnimation();
-      }
     }
+    await minimumFeedback;
     if (!mounted) return;
+    setState(() => _running = false);
     if (error != null) {
       if (widget.errorMessage != null) {
         ReederToast.show(context, widget.errorMessage!, isError: true);
@@ -116,28 +109,40 @@ class _SyncIconButtonState extends State<SyncIconButton>
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final color = widget.color ?? theme.accentColor;
+    final busy = _showProgress;
     return Semantics(
       button: true,
-      label: widget.label ?? l10n.sync,
+      enabled: !busy,
+      liveRegion: busy,
+      label: busy ? l10n.syncing : widget.label ?? l10n.sync,
       child: GestureDetector(
-      onTap: _onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: widget.size,
-        height: widget.size,
-        child: Center(
-          child: RotationTransition(
-            turns: _controller,
-            child: Text(
-              '↻',
-              style: TextStyle(
-                fontSize: widget.fontSize,
-                color: widget.color ?? theme.accentColor,
-              ),
-            ),
-          ),
+        onTap: busy ? null : _onTap,
+        behavior: HitTestBehavior.opaque,
+        child: ExcludeSemantics(
+          child: busy
+              ? SizedBox(
+                  height: widget.size,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CupertinoActivityIndicator(radius: 7, color: color),
+                      const SizedBox(width: 4),
+                      Text(l10n.syncing,
+                          style:
+                              theme.typography.caption.copyWith(color: color)),
+                    ],
+                  ),
+                )
+              : SizedBox.square(
+                  dimension: widget.size,
+                  child: Center(
+                    child: Text('↻',
+                        style:
+                            TextStyle(fontSize: widget.fontSize, color: color)),
+                  ),
+                ),
         ),
-      ),
       ),
     );
   }

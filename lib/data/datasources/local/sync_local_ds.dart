@@ -158,6 +158,32 @@ class SyncLocalDataSource {
         );
   }
 
+  /// Upserts a set of mappings in one batch using the same entity key.
+  Future<void> upsertMappings(List<RemoteIdMappingsCompanion> mappings) async {
+    if (mappings.isEmpty) return;
+    final table = _db.remoteIdMappings;
+    await _db.batch((batch) {
+      for (final mapping in mappings) {
+        batch.insert(
+          table,
+          mapping,
+          onConflict: DoUpdate(
+            (_) => mapping,
+            target: [table.accountId, table.localType, table.localId],
+          ),
+        );
+      }
+    });
+  }
+
+  /// Gets all mappings for a single account and entity type.
+  Future<List<RemoteIdMapping>> getMappings(int accountId, String localType) {
+    return (_db.select(_db.remoteIdMappings)
+          ..where((t) =>
+              t.accountId.equals(accountId) & t.localType.equals(localType)))
+        .get();
+  }
+
   /// Gets the remote ID for a local entity.
   Future<String?> getRemoteId(
       int accountId, String localType, int localId) async {
