@@ -87,25 +87,25 @@ class ArticleHeader extends StatelessWidget {
   }
 
   Widget _buildHeroImage(ReederThemeData theme) {
-    return AspectRatio(
-      aspectRatio: AppDimensions.imageAspectRatio,
-      child: LayoutBuilder(
-        builder: (context, constraints) => CachedNetworkImage(
-          imageUrl: article.imageUrl!,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final decodeWidth =
+            (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
+                .ceil()
+                .clamp(1, 1200);
+        return Image(
+          image: ResizeImage(CachedNetworkImageProvider(article.imageUrl!),
+              width: decodeWidth),
           fit: BoxFit.cover,
-          memCacheWidth: (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context))
-              .ceil()
-              .clamp(1, 1200),
-          fadeInDuration: const Duration(milliseconds: 200),
-          errorWidget: (_, __, ___) => Container(
-            color: theme.secondaryBackgroundColor,
-            child: const Center(
-              child: Text('🖼', style: TextStyle(fontSize: 32)),
-            ),
+          frameBuilder: (context, child, frame, _) => AspectRatio(
+            aspectRatio: AppDimensions.imageAspectRatio,
+            child: frame == null
+                ? ColoredBox(color: theme.secondaryBackgroundColor)
+                : child,
           ),
-          placeholder: (_, __) => Container(color: theme.secondaryBackgroundColor),
-        ),
-      ),
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        );
+      },
     );
   }
 

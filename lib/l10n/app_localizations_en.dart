@@ -419,6 +419,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get browser => 'Browser';
 
   @override
+  String get browserSlowLoading => 'This page is taking longer to load';
+
+  @override
+  String get browserPageLoadFailed => 'Couldn\'t load the page';
+
+  @override
+  String get openInExternalBrowser => 'Open in External Browser';
+
+  @override
+  String get browserExternalOpenFailed => 'Couldn\'t open an external browser';
+
+  @override
   String get search => 'Search';
 
   @override

@@ -830,6 +830,30 @@ abstract class AppLocalizations {
   /// **'Browser'**
   String get browser;
 
+  /// No description provided for @browserSlowLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is taking longer to load'**
+  String get browserSlowLoading;
+
+  /// No description provided for @browserPageLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the page'**
+  String get browserPageLoadFailed;
+
+  /// No description provided for @openInExternalBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in External Browser'**
+  String get openInExternalBrowser;
+
+  /// No description provided for @browserExternalOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open an external browser'**
+  String get browserExternalOpenFailed;
+
   /// No description provided for @search.
   ///
   /// In en, this message translates to:

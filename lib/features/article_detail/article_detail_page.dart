@@ -113,6 +113,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final theme = ReederTheme.of(context);
     final detailState =
         ref.watch(articleDetailControllerProvider((widget.articleId, widget.timelineId)));
+    final readerActive = detailState.valueOrNull?.isReaderView ?? false;
+    final readerLoading = readerActive &&
+        (detailState.valueOrNull?.isReaderLoading ?? false);
 
     return PopScope<Object?>(
       onPopInvokedWithResult: (didPop, _) {
@@ -168,9 +171,15 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 // Reader view toggle (active state reflected on the button)
                 ReederButton.icon(
                   label: AppLocalizations.of(context)!.readerView,
-                  icon: Icon(CupertinoIcons.doc_text,
-                    color: (detailState.valueOrNull?.isReaderView ?? false)
-                        ? theme.accentColor : theme.iconColor),
+                  icon: readerLoading
+                      ? const SizedBox.square(
+                          dimension: 24,
+                          child: CupertinoActivityIndicator(radius: 9),
+                        )
+                      : Icon(
+                          CupertinoIcons.doc_text,
+                          color: readerActive ? theme.accentColor : theme.iconColor,
+                        ),
                   onPressed: () {
                     ref
                         .read(articleDetailControllerProvider((widget.articleId, widget.timelineId))

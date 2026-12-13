@@ -4198,20 +4198,27 @@ class MockReaderViewService extends _i1.Mock implements _i33.ReaderViewService {
   @override
   _i12.Future<String> extractContent(
     String? url, {
+    String? articleTitle,
     String? fallbackContent,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
           #extractContent,
           [url],
-          {#fallbackContent: fallbackContent},
+          {
+            #articleTitle: articleTitle,
+            #fallbackContent: fallbackContent,
+          },
         ),
         returnValue: _i12.Future<String>.value(_i14.dummyValue<String>(
           this,
           Invocation.method(
             #extractContent,
             [url],
-            {#fallbackContent: fallbackContent},
+            {
+              #articleTitle: articleTitle,
+              #fallbackContent: fallbackContent,
+            },
           ),
         )),
       ) as _i12.Future<String>);

@@ -1,6 +1,10 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:go_router/go_router.dart';
+import 'package:reeder/l10n/app_localizations.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -10,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_button.dart';
+import '../../shared/widgets/reeder_toast.dart';
 
 /// In-app browser page for viewing web content.
 ///
@@ -37,6 +42,12 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   String _currentUrl = '';
   String _pageTitle = '';
   double _progress = 0.0;
+  bool _isLoading = true;
+  bool _slowLoad = false;
+  String? _loadError;
+  WebUri? _startedUrl;
+  WebUri? _earlyErrorUrl;
+  Timer? _slowLoadTimer;
   bool _canGoBack = false;
   bool _canGoForward = false;
 
@@ -44,11 +55,19 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
   void initState() {
     super.initState();
     _currentUrl = widget.url;
+    _watchForSlowLoad();
+  }
+
+  @override
+  void dispose() {
+    _slowLoadTimer?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
     return ReederScaffold(
       navBar: ReederNavBar(
@@ -80,6 +99,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
         onBack: () => context.pop(),
         actions: [
           ReederButton.icon(
+            label: l10n.openInExternalBrowser,
             icon: Text(
               '↗',
               style: TextStyle(fontSize: 18, color: theme.accentColor),
@@ -90,8 +110,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
       ),
       body: Column(
         children: [
-          // Progress bar
-          if (_progress > 0 && _progress < 1.0)
+          if (_isLoading && _progress > 0)
             SizedBox(
               height: 2,
               child: LayoutBuilder(
@@ -114,7 +133,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               ),
             ),
 
-          // WebView
+          if (_isLoading || _loadError != null) _buildLoadStatus(theme, l10n),
           Expanded(
             child: InAppWebView(
               initialUrlRequest: URLRequest(
@@ -122,33 +141,45 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
               ),
               initialSettings: InAppWebViewSettings(
                 javaScriptEnabled: true,
-                useShouldOverrideUrlLoading: true,
                 mediaPlaybackRequiresUserGesture: true,
-                transparentBackground: true,
               ),
               onWebViewCreated: (controller) {
                 _webViewController = controller;
               },
-              onLoadStart: (controller, url) {
-                setState(() {
-                  _currentUrl = url?.toString() ?? _currentUrl;
-                });
-              },
-              onLoadStop: (controller, url) async {
-                setState(() {
-                  _currentUrl = url?.toString() ?? _currentUrl;
-                });
+              onLoadStart: (_, url) => _startLoad(url),
+              onLoadStop: (_, url) {
+                if (!mounted) return;
+                _startedUrl = null;
+                _earlyErrorUrl = null;
+                _finishLoad(url);
                 _updateNavigationState();
               },
-              onTitleChanged: (controller, title) {
-                setState(() {
-                  _pageTitle = title ?? '';
-                });
+              onUpdateVisitedHistory: (_, url, __) {
+                if (!mounted) return;
+                if (url != null) setState(() => _currentUrl = url.toString());
+                _updateNavigationState();
               },
-              onProgressChanged: (controller, progress) {
-                setState(() {
-                  _progress = progress / 100.0;
-                });
+              onTitleChanged: (_, title) {
+                if (mounted) setState(() => _pageTitle = title ?? '');
+              },
+              onProgressChanged: (_, progress) {
+                if (!mounted || !_isLoading) return;
+                if (progress == 100) {
+                  _finishLoad(null);
+                } else {
+                  setState(() => _progress = progress / 100.0);
+                }
+              },
+              onReceivedError: (_, request, error) {
+                if (request.isForMainFrame == true) {
+                  _failLoad(request.url, error.description);
+                }
+              },
+              onReceivedHttpError: (_, request, response) {
+                if (request.isForMainFrame == true) {
+                  final status = response.statusCode;
+                  _failLoad(request.url, status == null ? '' : 'HTTP $status');
+                }
               },
             ),
           ),
@@ -158,6 +189,100 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
         ],
       ),
     );
+  }
+
+  void _startLoad(WebUri? url) {
+    if (!mounted) return;
+    _startedUrl = url;
+    // Android can deliver a main-frame HTTP error before onLoadStart.
+    final keepError = url != null && url == _earlyErrorUrl;
+    _earlyErrorUrl = null;
+    if (keepError) return;
+    final wasLoading = _isLoading;
+    setState(() {
+      if (url != null && url.toString() != _currentUrl) {
+        _currentUrl = url.toString();
+        _pageTitle = '';
+      }
+      _isLoading = true;
+      _loadError = null;
+      if (!wasLoading || url == null) {
+        _progress = 0;
+        _slowLoad = false;
+      }
+    });
+    if (!wasLoading || url == null) _watchForSlowLoad();
+  }
+
+  void _watchForSlowLoad() {
+    _slowLoadTimer?.cancel();
+    _slowLoadTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted && _isLoading) setState(() => _slowLoad = true);
+    });
+  }
+
+  void _failLoad(WebUri url, String error) {
+    if (_startedUrl != url) _earlyErrorUrl = url;
+    _finishLoad(url, error: error);
+  }
+
+  void _finishLoad(WebUri? url, {String? error}) {
+    if (!mounted) return;
+    _slowLoadTimer?.cancel();
+    setState(() {
+      _currentUrl = url?.toString() ?? _currentUrl;
+      _isLoading = false;
+      if (error != null) _loadError = error;
+    });
+  }
+
+  Widget _buildLoadStatus(ReederThemeData theme, AppLocalizations l10n) {
+    final error = _loadError;
+    final message = error == null
+        ? (_slowLoad ? l10n.browserSlowLoading : l10n.loading)
+        : l10n.browserPageLoadFailed;
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppDimensions.spacingM,
+        vertical: AppDimensions.spacingS,
+      ),
+      child: Column(
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error == null || error.isEmpty ? message : '$message ($error)',
+              style: theme.typography.caption.copyWith(
+                color: theme.secondaryTextColor,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+          if (_slowLoad || error != null)
+            Wrap(
+              alignment: WrapAlignment.center,
+              children: [
+                ReederButton.text(label: l10n.retry, onPressed: _reload),
+                ReederButton.text(
+                  label: l10n.openInExternalBrowser,
+                  onPressed: _openInExternalBrowser,
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _reload() async {
+    final controller = _webViewController;
+    if (controller == null) return;
+    _startLoad(null);
+    try {
+      await controller.reload();
+    } on PlatformException catch (error) {
+      _finishLoad(null, error: error.message ?? error.code);
+    }
   }
 
   Widget _buildBottomToolbar(ReederThemeData theme) {
@@ -192,9 +317,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
             isEnabled: _canGoForward,
             color: theme.accentColor,
             disabledColor: theme.tertiaryTextColor,
-            onTap: _canGoForward
-                ? () => _webViewController?.goForward()
-                : null,
+            onTap: _canGoForward ? () => _webViewController?.goForward() : null,
           ),
 
           // Refresh
@@ -204,7 +327,7 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
             isEnabled: true,
             color: theme.accentColor,
             disabledColor: theme.tertiaryTextColor,
-            onTap: () => _webViewController?.reload(),
+            onTap: _reload,
           ),
 
           // Share
@@ -238,8 +361,22 @@ class _InAppBrowserPageState extends State<InAppBrowserPage> {
 
   Future<void> _openInExternalBrowser() async {
     final uri = Uri.tryParse(_currentUrl);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    try {
+      if (uri != null &&
+          uri.hasAuthority &&
+          (uri.scheme == 'https' || uri.scheme == 'http') &&
+          await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } on PlatformException {
+      // Launch can fail when the device has no external browser.
+    }
+    if (mounted) {
+      ReederToast.show(
+        context,
+        AppLocalizations.of(context)!.browserExternalOpenFailed,
+        isError: true,
+      );
     }
   }
 }

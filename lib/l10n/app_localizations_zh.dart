@@ -411,6 +411,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get browser => '浏览器';
 
   @override
+  String get browserSlowLoading => '网页加载时间较长';
+
+  @override
+  String get browserPageLoadFailed => '网页加载失败';
+
+  @override
+  String get openInExternalBrowser => '用外部浏览器打开';
+
+  @override
+  String get browserExternalOpenFailed => '无法打开外部浏览器';
+
+  @override
   String get search => '搜索';
 
   @override

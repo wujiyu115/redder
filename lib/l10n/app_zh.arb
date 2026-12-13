@@ -132,6 +132,10 @@
   "favorite": "收藏",
   "share": "分享",
   "browser": "浏览器",
+  "browserSlowLoading": "网页加载时间较长",
+  "browserPageLoadFailed": "网页加载失败",
+  "openInExternalBrowser": "用外部浏览器打开",
+  "browserExternalOpenFailed": "无法打开外部浏览器",
 
   "search": "搜索",
   "searchArticles": "搜索文章...",

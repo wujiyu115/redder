@@ -183,6 +183,10 @@
   "favorite": "Favorite",
   "share": "Share",
   "browser": "Browser",
+  "browserSlowLoading": "This page is taking longer to load",
+  "browserPageLoadFailed": "Couldn't load the page",
+  "openInExternalBrowser": "Open in External Browser",
+  "browserExternalOpenFailed": "Couldn't open an external browser",
 
   "search": "Search",
   "searchArticles": "Search articles...",

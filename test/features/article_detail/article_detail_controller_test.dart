@@ -1,8 +1,13 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:drift/drift.dart' show Value;
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/data/repositories/feed_repository.dart';
+import 'package:reeder/data/repositories/tag_repository.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
@@ -42,11 +47,12 @@ void main() {
           feedId: feedId,
           title: 'Read me',
           url: 'https://example.com/read-me',
-          content: const Value('<p>body</p>'),
+          summary: const Value('<p>feed summary</p>'),
           publishedAt: DateTime(2024, 1, 1),
           fetchedAt: DateTime(2024, 1, 1),
           createdAt: DateTime(2024, 1, 1),
         ));
+    await TagRepository().initializeBuiltInTags();
 
     container = ProviderContainer(overrides: [
       // Widen the window between "article snapshot taken" (start of the load)
@@ -101,5 +107,58 @@ void main() {
     await controller.markAsUnread();
 
     expect(controller.state.valueOrNull!.article.isRead, isFalse);
+  });
+
+  test('reader fallback preserves reading actions and the last mode toggle',
+      () async {
+    final response = Completer<String>();
+    final requestStarted = Completer<void>();
+    var requests = 0;
+    final interceptor =
+        InterceptorsWrapper(onRequest: (options, handler) async {
+      if (options.uri.path != '/read-me') {
+        handler.next(options);
+        return;
+      }
+      if (++requests == 1) requestStarted.complete();
+      handler.resolve(Response<String>(
+        requestOptions: options,
+        data: await response.future,
+        statusCode: 200,
+      ));
+    });
+    final interceptors = DioClient.instance.dio.interceptors;
+    interceptors.add(interceptor);
+    addTearDown(() => interceptors.remove(interceptor));
+
+    final controller = container.read(
+      articleDetailControllerProvider((itemId, 'all')).notifier,
+    );
+    await controller.markAsRead();
+    final laterTagId = controller.state.requireValue.laterTagId!;
+    final loading = controller.toggleReaderView();
+    await requestStarted.future;
+    expect(controller.state.requireValue.isReaderLoading, isTrue);
+
+    await controller.toggleTag(laterTagId);
+    await controller.toggleStarred();
+    await controller.markAsUnread();
+    await controller.toggleReaderView();
+    await controller.toggleReaderView();
+    await controller.toggleReaderView();
+    response.complete('<html><body><h1>访问验证</h1></body></html>');
+    await loading;
+
+    final state = controller.state.requireValue;
+    expect(state.isReaderLoading, isFalse);
+    expect(state.isReaderView, isFalse);
+    expect(state.readerContent, '<p>feed summary</p>');
+    expect(state.tagStates[laterTagId], isTrue);
+    expect(state.article.isStarred, isTrue);
+    expect(state.article.isRead, isFalse);
+
+    await controller.toggleReaderView();
+    expect(controller.state.requireValue.isReaderView, isTrue);
+    expect(requests, 1);
   });
 }

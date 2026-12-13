@@ -153,10 +153,9 @@ class ArticleDetailController
 
   /// Re-reads the article row and folds it back into state.
   Future<void> _refreshArticle() async {
-    final currentState = state.valueOrNull;
-    if (currentState == null) return;
     final updatedArticle = await _articleRepo.getArticleById(articleId);
-    if (updatedArticle == null) return;
+    final currentState = state.valueOrNull;
+    if (currentState == null || updatedArticle == null) return;
     state = AsyncValue.data(currentState.copyWith(article: updatedArticle));
   }
 
@@ -176,12 +175,7 @@ class ArticleDetailController
       } else {
         await _syncBridge.markAsStarredWithSync([articleId]);
       }
-      final updatedArticle = await _articleRepo.getArticleById(articleId);
-      if (updatedArticle != null) {
-        state = AsyncValue.data(currentState.copyWith(
-          article: updatedArticle,
-        ));
-      }
+      await _refreshArticle();
       // The Favorites built-in tag is a view over `isStarred`, so its badge and
       // timeline both move when the heart is tapped.
       _ref.read(sourceListControllerProvider.notifier).scheduleReload();
@@ -223,23 +217,27 @@ class ArticleDetailController
   /// Loads reader view content by extracting the main article text.
   Future<void> _loadReaderContent() async {
     final currentState = state.valueOrNull;
-    if (currentState == null) return;
+    if (currentState == null || currentState.isReaderLoading) return;
+    state = AsyncValue.data(currentState.copyWith(isReaderLoading: true));
 
+    String? readerContent;
     try {
-      final readerContent = await _readerViewService.extractContent(
+      readerContent = await _readerViewService.extractContent(
         currentState.article.url,
-        fallbackContent: currentState.article.content,
+        articleTitle: currentState.article.title,
+        fallbackContent: currentState.displayContent,
       );
-
-      state = AsyncValue.data(currentState.copyWith(
-        readerContent: readerContent,
-      ));
-    } catch (e) {
-      // If reader view fails, fall back to original content
-      state = AsyncValue.data(currentState.copyWith(
-        isReaderView: false,
-      ));
+    } catch (_) {
+      // The article stays in its feed view when neither source yields content.
     }
+
+    final latestState = state.valueOrNull;
+    if (latestState == null) return;
+    state = AsyncValue.data(latestState.copyWith(
+      isReaderView: latestState.isReaderView && readerContent != null,
+      isReaderLoading: false,
+      readerContent: readerContent,
+    ));
   }
 
   /// Shares the article URL.
@@ -306,6 +304,7 @@ class ArticleDetailState {
   final int? laterTagId;
   final int? bookmarksTagId;
   final bool isReaderView;
+  final bool isReaderLoading;
   final String? readerContent;
   final double fontSize;
   final double lineHeight;
@@ -320,6 +319,7 @@ class ArticleDetailState {
     this.laterTagId,
     this.bookmarksTagId,
     this.isReaderView = false,
+    this.isReaderLoading = false,
     this.readerContent,
     this.fontSize = 16.0,
     this.lineHeight = 1.5,
@@ -345,6 +345,7 @@ class ArticleDetailState {
     int? laterTagId,
     int? bookmarksTagId,
     bool? isReaderView,
+    bool? isReaderLoading,
     String? readerContent,
     double? fontSize,
     double? lineHeight,
@@ -359,6 +360,7 @@ class ArticleDetailState {
       laterTagId: laterTagId ?? this.laterTagId,
       bookmarksTagId: bookmarksTagId ?? this.bookmarksTagId,
       isReaderView: isReaderView ?? this.isReaderView,
+      isReaderLoading: isReaderLoading ?? this.isReaderLoading,
       readerContent: readerContent ?? this.readerContent,
       fontSize: fontSize ?? this.fontSize,
       lineHeight: lineHeight ?? this.lineHeight,
