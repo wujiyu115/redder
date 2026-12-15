@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
@@ -21,7 +22,13 @@ import 'scroll_read_buffer.dart';
 /// Provider family for article list controllers, keyed by timeline ID.
 final articleListControllerProvider = StateNotifierProvider.family<
     ArticleListController, AsyncValue<ArticleListState>, String>(
-  (ref, timelineId) => ArticleListController(ref, timelineId),
+  (ref, timelineId) {
+    ref.watch(sortOrderProvider);
+    ref.watch(timelineSinceProvider);
+    ref.watch(hideReadArticlesProvider);
+    ref.watch(accountSwitchProvider);
+    return ArticleListController(ref, timelineId);
+  },
 );
 
 /// Controller for the article list page.
@@ -56,7 +63,7 @@ class ArticleListController
   // and the raw rows are scanned at most once.
   List<FeedItem>? _filterMatches;
   Map<int, FeedType>? _filterFeedTypes;
-  int _filterScanned = 0;
+  FeedItem? _filterCursor;
   bool _filterExhausted = false;
   int? _filterCacheId;
 
@@ -66,7 +73,7 @@ class ArticleListController
   void _resetFilterCache() {
     _filterMatches = null;
     _filterFeedTypes = null;
-    _filterScanned = 0;
+    _filterCursor = null;
     _filterExhausted = false;
     _filterCacheId = null;
   }
@@ -86,7 +93,7 @@ class ArticleListController
 
   ArticleListController(this._ref, this.timelineId)
       : super(const AsyncValue.loading()) {
-    _articleRepo = ArticleRepository();
+    _articleRepo = _ref.read(articleRepositoryProvider);
     _feedRepo = _ref.read(feedRepositoryProvider);
     _tagRepo = _ref.read(tagRepositoryProvider);
     _refreshService = _ref.read(feedRefreshServiceProvider);
@@ -168,7 +175,9 @@ class ArticleListController
     }
 
     // Badge refresh only — coalesced so scrolling doesn't reload the sources.
-    _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    if (mounted) {
+      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    }
   }
 
   @override
@@ -179,7 +188,9 @@ class ArticleListController
     final pending = _scrollReadBuffer.takePending();
     if (pending.isNotEmpty) {
       unawaited(
-        _syncBridge.markAsReadWithSync(pending).catchError((_) {}),
+        _syncBridge
+            .markAsReadWithSync(pending, accountId: _accountId)
+            .catchError((_) {}),
       );
     }
     super.dispose();
@@ -192,7 +203,8 @@ class ArticleListController
     _isLoadingInitial = true;
     _resetFilterCache();
     try {
-      final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+      final accountId =
+          await _ref.read(accountSwitchProvider.notifier).resolve();
       if (!mounted || generation != _loadGeneration) return;
       final items = await _loadItems(
         offset: 0,
@@ -232,6 +244,7 @@ class ArticleListController
 
     try {
       final newItems = await _loadItems(
+        after: currentState.items.last,
         offset: offset,
         limit: _pageSize,
         accountId: accountId,
@@ -291,9 +304,37 @@ class ArticleListController
     _log.info('markAllAsRead: timelineId=$timelineId');
     final accountId = _activeAccountId;
     final queue = _ref.read(syncQueueProvider);
-    final pendingBefore = accountId == null ? 0 : await queue.getQueueSize(accountId);
+    final pendingBefore =
+        accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
-      if (timelineId == 'all' || timelineId == 'unread') {
+      if (!mounted) return false;
+      if (_ref.read(timelineSinceProvider) != null ||
+          timelineId.startsWith('filter_')) {
+        // A server-wide mark-read would also consume articles hidden by expiry.
+        final generation = _loadGeneration;
+        FeedItem? cursor;
+        var offset = 0;
+        while (mounted && generation == _loadGeneration) {
+          final page = await _loadItems(
+            offset: offset,
+            limit: _filterScanStep,
+            after: cursor,
+            accountId: accountId,
+            generation: generation,
+          );
+          if (!mounted || generation != _loadGeneration) break;
+          final ids = [
+            for (final item in page)
+              if (!item.isRead) item.id
+          ];
+          if (ids.isNotEmpty) {
+            await _syncBridge.markAsReadWithSync(ids, accountId: accountId);
+          }
+          if (page.length < _filterScanStep) break;
+          cursor = page.last;
+          offset += page.length;
+        }
+      } else if (timelineId == 'all' || timelineId == 'unread') {
         await _syncBridge.markAllAsReadWithSync(accountId: accountId);
       } else if (timelineId.startsWith('feed_')) {
         final feedId = int.tryParse(timelineId.substring(5));
@@ -333,39 +374,14 @@ class ArticleListController
             await _syncBridge.markAsReadWithSync(itemIds, accountId: accountId);
           }
         }
-      } else if (timelineId.startsWith('filter_')) {
-        final filterId = int.tryParse(timelineId.substring(7));
-        if (filterId != null) {
-          final db = AppDatabase.instance;
-          final filter = await (db.select(db.filters)
-                ..where((t) => t.id.equals(filterId)))
-              .getSingleOrNull();
-          if (filter != null) {
-            final batch = await _articleRepo.getArticles(
-              offset: 0,
-              accountId: accountId,
-            );
-            final feeds = await _feedRepo.getAllFeeds(accountId: accountId);
-            final feedTypeMap = <int, FeedType>{
-              for (final f in feeds) f.id: f.type,
-            };
-            final matcher = FilterMatcher(filter);
-            final matchedIds = batch
-                .where((i) =>
-                    matcher.matches(i, feedTypeMap[i.feedId] ?? FeedType.blog))
-                .map((i) => i.id)
-                .toList();
-            if (matchedIds.isNotEmpty) {
-              await _syncBridge.markAsReadWithSync(matchedIds,
-                  accountId: accountId);
-            }
-          }
-        }
       }
       // Reload the list to reflect changes
       if (mounted) await _loadInitial();
-      if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
-      return accountId != null && await queue.getQueueSize(accountId) > pendingBefore;
+      if (mounted) {
+        await _ref.read(sourceListControllerProvider.notifier).reload();
+      }
+      return accountId != null &&
+          await queue.getQueueSize(accountId) > pendingBefore;
     } catch (e, st) {
       _log.error('markAllAsRead failed', error: e, stackTrace: st);
       rethrow;
@@ -375,11 +391,11 @@ class ArticleListController
   /// Toggles the persisted "hide read articles" setting and reloads.
   Future<void> toggleHideRead() async {
     await _ref.read(settingsProvider.notifier).toggleHideReadArticles();
-    await _loadInitial();
   }
 
   /// Loads items based on the timeline type, filtered by active account.
   Future<List<FeedItem>> _loadItems({
+    FeedItem? after,
     required int offset,
     required int limit,
     required int? accountId,
@@ -396,6 +412,7 @@ class ArticleListController
       );
     }
 
+    final since = _ref.read(timelineSinceProvider);
     final hideRead = _ref.read(hideReadArticlesProvider);
     final contentType = switch (timelineId) {
       'articles' => ContentType.article,
@@ -406,24 +423,33 @@ class ArticleListController
     List<int>? feedIds;
     if (timelineId.startsWith('feed_')) {
       final feedId = int.tryParse(timelineId.substring(5));
-      if (feedId != null) feedIds = [feedId];
+      if (feedId == null) return [];
+      feedIds = [feedId];
     } else if (timelineId.startsWith('folder_')) {
       final folderId = int.tryParse(timelineId.substring(7));
-      if (folderId != null) {
-        final feeds = await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
-        feedIds = feeds.map((feed) => feed.id).toList();
-      }
+      if (folderId == null) return [];
+      final feeds =
+          await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
+      feedIds = feeds.map((feed) => feed.id).toList();
     }
 
     final tagId = timelineId.startsWith('tag_')
         ? int.tryParse(timelineId.substring(4))
         : null;
+    if (tagId == null &&
+        feedIds == null &&
+        contentType == null &&
+        timelineId != 'all' &&
+        timelineId != 'unread') {
+      return [];
+    }
     return _articleRepo.getTimelinePage(
+      after: after,
+      since: since,
       limit: limit,
       offset: offset,
       oldestFirst: oldestFirst,
-      unreadOnly: timelineId == 'unread' ||
-          (hideRead && (timelineId == 'all' || feedIds != null || contentType != null)),
+      unreadOnly: timelineId == 'unread' || (hideRead && tagId == null),
       accountId: tagId == null ? accountId : await _tagScope(tagId, accountId),
       feedIds: feedIds,
       contentType: contentType,
@@ -468,19 +494,26 @@ class ArticleListController
     final matcher = FilterMatcher(filter);
     final matches = _filterMatches ??= <FeedItem>[];
 
+    final since = _ref.read(timelineSinceProvider);
     while (matches.length < offset + limit && !_filterExhausted) {
-      final rows = await _articleRepo.getArticles(
+      final rows = await _articleRepo.getTimelinePage(
+        since: since,
+        includeContent: matcher.needsContent,
+        unreadOnly: false,
         limit: _filterScanStep,
-        offset: _filterScanned,
+        after: _filterCursor,
+        offset: 0,
         oldestFirst: oldestFirst,
         accountId: accountId,
       );
       if (!mounted || generation != _loadGeneration) return [];
-      _filterScanned += rows.length;
+      if (rows.isNotEmpty) _filterCursor = rows.last;
       if (rows.length < _filterScanStep) _filterExhausted = true;
       for (final row in rows) {
         if (matcher.matches(row, feedTypes[row.feedId] ?? FeedType.blog)) {
-          matches.add(row);
+          matches.add(row.content == null
+              ? row
+              : row.copyWith(content: const Value(null)));
         }
       }
       if (rows.isEmpty) break;
@@ -492,7 +525,8 @@ class ArticleListController
   }
 
   /// Loads feed titles and icons for the given items.
-  Future<_FeedMetadata> _loadFeedMetadata(List<FeedItem> items, int? accountId) async {
+  Future<_FeedMetadata> _loadFeedMetadata(
+      List<FeedItem> items, int? accountId) async {
     final titles = <int, String>{};
     final icons = <int, String?>{};
     final feedIds = items.map((i) => i.feedId).toSet();

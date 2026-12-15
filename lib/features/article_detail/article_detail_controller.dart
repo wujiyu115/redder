@@ -19,8 +19,9 @@ import '../source_list/source_list_controller.dart';
 /// `(articleId, timelineId)` — the timeline id lets [loadNextArticle] look
 /// up the already-loaded article list for the same timeline instead of
 /// querying the repo blind.
-final articleDetailControllerProvider = StateNotifierProvider.family<
-    ArticleDetailController, AsyncValue<ArticleDetailState>, (int, String)>(
+final articleDetailControllerProvider = StateNotifierProvider.autoDispose
+    .family<ArticleDetailController, AsyncValue<ArticleDetailState>,
+        (int, String)>(
   (ref, key) => ArticleDetailController(ref, key.$1, key.$2),
 );
 
@@ -50,7 +51,7 @@ class ArticleDetailController
 
   ArticleDetailController(this._ref, this.articleId, this.timelineId)
       : super(const AsyncValue.loading()) {
-    _articleRepo = ArticleRepository();
+    _articleRepo = _ref.read(articleRepositoryProvider);
     _feedRepo = _ref.read(feedRepositoryProvider);
     _tagRepo = _ref.read(tagRepositoryProvider);
     _readerViewService = ReaderViewService();
@@ -62,6 +63,7 @@ class ArticleDetailController
   Future<void> _loadArticle() async {
     try {
       final article = await _articleRepo.getArticleById(articleId);
+      if (!mounted) return;
       if (article == null) {
         state = AsyncValue.error(
           Exception('Article not found'),
@@ -74,9 +76,11 @@ class ArticleDetailController
       final feed = await _feedRepo.getFeedById(article.feedId);
 
       // Load tag states
-      final tagInfo = await _loadTagStates(articleId, isStarred: article.isStarred);
+      final tagInfo =
+          await _loadTagStates(articleId, isStarred: article.isStarred);
 
       // Get reading settings
+      if (!mounted) return;
       final settings = _ref.read(settingsProvider).valueOrNull;
       final fontSize = settings?.fontSize ?? 16.0;
       final lineHeight = settings?.lineHeight ?? 1.5;
@@ -105,7 +109,7 @@ class ArticleDetailController
         await _loadReaderContent();
       }
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     } finally {
       if (!_loaded.isCompleted) _loaded.complete();
     }
@@ -148,12 +152,16 @@ class ArticleDetailController
     // Coalesced: the source list is not visible while reading, and reloading it
     // here would compete with the article's own load / HTML parse / image
     // decode. `scheduleReload` folds a burst of opens into one refresh.
-    _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    if (mounted) {
+      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    }
   }
 
   /// Re-reads the article row and folds it back into state.
   Future<void> _refreshArticle() async {
+    if (!mounted) return;
     final updatedArticle = await _articleRepo.getArticleById(articleId);
+    if (!mounted) return;
     final currentState = state.valueOrNull;
     if (currentState == null || updatedArticle == null) return;
     state = AsyncValue.data(currentState.copyWith(article: updatedArticle));
@@ -163,7 +171,9 @@ class ArticleDetailController
   Future<void> markAsUnread() async {
     await _syncBridge.markAsUnreadWithSync([articleId]);
     await _refreshArticle();
-    _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    if (mounted) {
+      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    }
   }
 
   /// Toggles the starred state (with remote sync).
@@ -178,13 +188,16 @@ class ArticleDetailController
       await _refreshArticle();
       // The Favorites built-in tag is a view over `isStarred`, so its badge and
       // timeline both move when the heart is tapped.
-      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+      if (mounted) {
+        _ref.read(sourceListControllerProvider.notifier).scheduleReload();
+      }
     }
   }
 
   /// Toggles a tag on the article.
   Future<void> toggleTag(int tagId) async {
     final isNowTagged = await _tagRepo.toggleTag(tagId, articleId);
+    if (!mounted) return;
     final currentState = state.valueOrNull;
     if (currentState != null) {
       final updatedStates = Map<int, bool>.from(currentState.tagStates);
@@ -231,6 +244,7 @@ class ArticleDetailController
       // The article stays in its feed view when neither source yields content.
     }
 
+    if (!mounted) return;
     final latestState = state.valueOrNull;
     if (latestState == null) return;
     state = AsyncValue.data(latestState.copyWith(
@@ -253,7 +267,7 @@ class ArticleDetailController
 
   /// Loads the next article in the timeline.
   ///
-  /// Returns the next (older) article's ID, or null if there is none.
+  /// Uses the same sort direction and visibility as the list.
   ///
   /// Delegates to [ArticleRepository.getNextArticleId] which scopes the
   /// query to [timelineId] (feed_/folder_/tag_/content-type/all) so the
@@ -264,11 +278,16 @@ class ArticleDetailController
         ? int.tryParse(timelineId.substring(4))
         : null;
     final tag = tagId == null ? null : await _tagRepo.getTagById(tagId);
+    if (!mounted) return null;
     final accountId = tag?.isBuiltIn == true
         ? null
         : await _ref.read(accountSwitchProvider.notifier).resolve();
+    if (!mounted) return null;
     return _articleRepo.getNextArticleId(
       articleId,
+      oldestFirst: _ref.read(sortOrderProvider) == SortOrder.oldest,
+      unreadOnly: _ref.read(hideReadArticlesProvider),
+      since: _ref.read(timelineSinceProvider),
       timelineId: timelineId,
       accountId: accountId,
     );

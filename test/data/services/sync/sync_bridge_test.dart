@@ -229,10 +229,8 @@ void main() {
             createdAt: DateTime.now(),
           ));
       when(mockArticleRepo.markMultipleAsRead(testArticleIds)).thenAnswer((_) async {});
-      for (var i = 0; i < testArticleIds.length; i++) {
-        when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
-            .thenAnswer((_) async => testRemoteIds[i]);
-      }
+      when(mockSyncLocalDs.getRemoteIds(testAccountId, 'article', testArticleIds))
+          .thenAnswer((_) async => testRemoteIds);
       when(mockSyncEngine.pushStateChange(SyncQueueAction.markRead, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
@@ -275,10 +273,8 @@ void main() {
             createdAt: DateTime.now(),
           ));
       when(mockArticleRepo.markMultipleAsUnread(testArticleIds)).thenAnswer((_) async {});
-      for (var i = 0; i < testArticleIds.length; i++) {
-        when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
-            .thenAnswer((_) async => testRemoteIds[i]);
-      }
+      when(mockSyncLocalDs.getRemoteIds(testAccountId, 'article', testArticleIds))
+          .thenAnswer((_) async => testRemoteIds);
       when(mockSyncEngine.pushStateChange(SyncQueueAction.markUnread, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
@@ -323,10 +319,8 @@ void main() {
             createdAt: DateTime.now(),
           ));
       when(mockArticleRepo.markAsStarred(any)).thenAnswer((_) async {});
-      for (var i = 0; i < testArticleIds.length; i++) {
-        when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
-            .thenAnswer((_) async => testRemoteIds[i]);
-      }
+      when(mockSyncLocalDs.getRemoteIds(testAccountId, 'article', testArticleIds))
+          .thenAnswer((_) async => testRemoteIds);
       when(mockSyncEngine.pushStateChange(SyncQueueAction.star, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 
@@ -373,10 +367,8 @@ void main() {
             createdAt: DateTime.now(),
           ));
       when(mockArticleRepo.markAsUnstarred(any)).thenAnswer((_) async {});
-      for (var i = 0; i < testArticleIds.length; i++) {
-        when(mockSyncLocalDs.getRemoteId(testAccountId, 'article', testArticleIds[i]))
-            .thenAnswer((_) async => testRemoteIds[i]);
-      }
+      when(mockSyncLocalDs.getRemoteIds(testAccountId, 'article', testArticleIds))
+          .thenAnswer((_) async => testRemoteIds);
       when(mockSyncEngine.pushStateChange(SyncQueueAction.unstar, testRemoteIds, accountId: testAccountId))
           .thenAnswer((_) async {});
 

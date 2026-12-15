@@ -57,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -237,9 +237,15 @@ class AppDatabase extends _$AppDatabase {
             // Recreating the tables dropped their secondary indexes; this also
             // creates the partial unique indexes for local-mode rows.
             await _createIndexes();
+          } else if (from < 12) {
+            await customStatement(_unreadIndex);
           }
         },
       );
+
+  // Cover the home badge query without loading article bodies or sorting.
+  static const _unreadIndex = 'CREATE INDEX IF NOT EXISTS idx_feed_items_unread_summary '
+      'ON feed_items (account_id, feed_id, content_type, is_read, published_at)';
 
   /// Secondary indexes for the timeline queries.
   ///
@@ -253,6 +259,7 @@ class AppDatabase extends _$AppDatabase {
   /// least once.
   Future<void> _createIndexes() async {
     const statements = <String>[
+      _unreadIndex,
       // Home / media tabs: account-scoped, unread only, newest first.
       'CREATE INDEX IF NOT EXISTS idx_feed_items_account_read_published '
           'ON feed_items (account_id, is_read, published_at DESC)',

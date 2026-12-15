@@ -26,6 +26,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings => '设置';
 
   @override
+  String get appearanceAndReading => '外观与阅读';
+
+  @override
+  String get accountsAndData => '账户与数据';
+
+  @override
+  String get resetSettingsMessage => '所有偏好将恢复为默认值。账户、订阅和文章会保留。';
+
+  @override
+  String get dataCleared => '已清除本地数据';
+
+  @override
   String get appearance => '外观';
 
   @override
@@ -35,7 +47,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compactMode => '紧凑模式';
 
   @override
-  String get compactModeDesc => '不显示缩略图展示文章';
+  String get compactModeDesc => '仅显示标题和来源，隐藏缩略图';
 
   @override
   String get showThumbnails => '显示缩略图';
@@ -219,7 +231,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearAllDataConfirmTitle => '清除所有数据';
 
   @override
-  String get clearAllDataConfirmMessage => '这将永久删除所有订阅源、文章、标签和设置。此操作无法撤销。';
+  String get clearAllDataConfirmMessage =>
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';

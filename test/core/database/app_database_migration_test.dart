@@ -125,7 +125,7 @@ void main() {
 
     // Opening runs the migration; before the fix this threw
     // SqliteException(1): duplicate column name: notifications_enabled.
-    expect(await userVersion(db), 11);
+    expect(await userVersion(db), db.schemaVersion);
   });
 
   test('v7 database lacking notifications_enabled gets the columns added',
@@ -134,7 +134,7 @@ void main() {
     final db = openDatabase(file);
     addTearDown(db.close);
 
-    expect(await userVersion(db), 11);
+    expect(await userVersion(db), db.schemaVersion);
 
     final feedsColumns =
         await db.customSelect('PRAGMA table_info(feeds)').get();
@@ -156,10 +156,11 @@ void main() {
     final db = openDatabase(file);
     addTearDown(db.close);
 
-    expect(await userVersion(db), 11);
+    expect(await userVersion(db), db.schemaVersion);
     expect(
       await indexNames(db),
       containsAll([
+        'idx_feed_items_unread_summary',
         'idx_feed_items_account_read_published',
         'idx_feed_items_account_published',
         'idx_feed_items_published',
@@ -188,6 +189,26 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  test('v11 upgrade covers the home badge query without a sort', () async {
+    final file = createVersion7Database(withNotificationsColumns: true);
+    final db = openDatabase(file);
+    await db.customStatement('DROP INDEX idx_feed_items_unread_summary');
+    await db.customStatement('PRAGMA user_version = 11');
+    await db.close();
+    final upgraded = openDatabase(file);
+    addTearDown(upgraded.close);
+    expect(await userVersion(upgraded), 12);
+    final plan = await upgraded
+        .customSelect(
+          'EXPLAIN QUERY PLAN SELECT feed_id, content_type, count(id) FROM feed_items '
+          'WHERE is_read = 0 GROUP BY account_id, feed_id, content_type',
+        )
+        .get();
+    final details = plan.map((r) => r.read<String>('detail')).join();
+    expect(details, contains('COVERING INDEX idx_feed_items_unread_summary'));
+    expect(details, isNot(contains('TEMP B-TREE')));
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);
@@ -211,7 +232,7 @@ void main() {
       final db = openDatabase(file);
       addTearDown(db.close);
 
-      expect(await userVersion(db), 11);
+      expect(await userVersion(db), db.schemaVersion);
       expect(await indexNames(db), contains('idx_remote_id_mappings_entity'));
 
       final rows = await db
@@ -286,7 +307,7 @@ void main() {
       final db = openDatabase(file);
       addTearDown(db.close);
 
-      expect(await userVersion(db), 11);
+      expect(await userVersion(db), db.schemaVersion);
 
       expect(
         await indexNames(db),

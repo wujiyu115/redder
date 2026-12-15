@@ -22,6 +22,30 @@ void main() {
     ));
   }
 
+  test('batch mapping preserves order and scope across SQLite chunks',
+      () async {
+    final account = await makeAccount();
+    await ds.upsertMappings([
+      for (final id in [1, 2])
+        RemoteIdMappingsCompanion.insert(
+            accountId: account,
+            localType: 'article',
+            localId: id,
+            remoteId: 'remote-$id'),
+      RemoteIdMappingsCompanion.insert(
+          accountId: account, localType: 'feed', localId: 3, remoteId: 'feed'),
+      RemoteIdMappingsCompanion.insert(
+          accountId: await makeAccount(),
+          localType: 'article',
+          localId: 4,
+          remoteId: 'other'),
+    ]);
+    final ids = [2, ...List.generate(401, (i) => i + 3), 1, 2];
+    expect(await ds.getRemoteIds(account, 'article', ids),
+        ['remote-2', 'remote-1', 'remote-2']);
+    expect(await ds.getRemoteIds(account, 'article', []), isEmpty);
+  });
+
   group('incrementRetryCount', () {
     test('actually increments the persisted retry count (regression)',
         () async {

@@ -184,6 +184,30 @@ class SyncLocalDataSource {
         .get();
   }
 
+  /// Resolve a batch without a database round trip for each scrolled article.
+  Future<List<String>> getRemoteIds(
+      int accountId, String localType, List<int> localIds) async {
+    final table = _db.remoteIdMappings;
+    final byId = <int, String>{};
+    const chunkSize = 400;
+    for (var i = 0; i < localIds.length; i += chunkSize) {
+      final chunk =
+          localIds.sublist(i, (i + chunkSize).clamp(0, localIds.length));
+      final query = _db.selectOnly(table)
+        ..addColumns([table.localId, table.remoteId])
+        ..where(table.accountId.equals(accountId))
+        ..where(table.localType.equals(localType))
+        ..where(table.localId.isIn(chunk));
+      for (final row in await query.get()) {
+        byId[row.read(table.localId)!] = row.read(table.remoteId)!;
+      }
+    }
+    return [
+      for (final id in localIds)
+        if (byId[id] case final remote?) remote
+    ];
+  }
+
   /// Gets the remote ID for a local entity.
   Future<String?> getRemoteId(
       int accountId, String localType, int localId) async {

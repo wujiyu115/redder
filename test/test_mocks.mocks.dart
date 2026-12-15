@@ -3,6 +3,7 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
+
 import 'dart:async' as _i12;
 
 import 'package:connectivity_plus/connectivity_plus.dart' as _i17;
@@ -302,6 +303,22 @@ class MockSyncServiceRegistry extends _i1.Mock
       ) as bool);
 
   @override
+  _i10.SyncService? createService(_i2.SyncServiceType? type) =>
+      (super.noSuchMethod(Invocation.method(
+        #createService,
+        [type],
+      )) as _i10.SyncService?);
+
+  @override
+  void activateService(_i10.SyncService? service) => super.noSuchMethod(
+        Invocation.method(
+          #activateService,
+          [service],
+        ),
+        returnValueForMissingStub: null,
+      );
+
+  @override
   void clearActiveService() => super.noSuchMethod(
         Invocation.method(
           #clearActiveService,
@@ -483,6 +500,53 @@ class MockSyncLocalDataSource extends _i1.Mock
         ),
         returnValue: _i12.Future<int>.value(0),
       ) as _i12.Future<int>);
+
+  @override
+  _i12.Future<void> upsertMappings(
+          List<_i4.RemoteIdMappingsCompanion>? mappings) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #upsertMappings,
+          [mappings],
+        ),
+        returnValue: _i12.Future<void>.value(),
+        returnValueForMissingStub: _i12.Future<void>.value(),
+      ) as _i12.Future<void>);
+
+  @override
+  _i12.Future<List<_i4.RemoteIdMapping>> getMappings(
+    int? accountId,
+    String? localType,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getMappings,
+          [
+            accountId,
+            localType,
+          ],
+        ),
+        returnValue: _i12.Future<List<_i4.RemoteIdMapping>>.value(
+            <_i4.RemoteIdMapping>[]),
+      ) as _i12.Future<List<_i4.RemoteIdMapping>>);
+
+  @override
+  _i12.Future<List<String>> getRemoteIds(
+    int? accountId,
+    String? localType,
+    List<int>? localIds,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getRemoteIds,
+          [
+            accountId,
+            localType,
+            localIds,
+          ],
+        ),
+        returnValue: _i12.Future<List<String>>.value(<String>[]),
+      ) as _i12.Future<List<String>>);
 
   @override
   _i12.Future<String?> getRemoteId(
@@ -1875,6 +1939,29 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
       ) as _i12.Future<int>);
 
   @override
+  _i12.Future<
+      ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
+    int? accountId,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #unreadSummary,
+          [],
+          {
+            #accountId: accountId,
+            #since: since,
+          },
+        ),
+        returnValue: _i12.Future<
+            ({
+              Map<int, int> feeds,
+              Map<_i23.ContentType, int> types
+            })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
+      ) as _i12
+          .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
+
+  @override
   _i12.Future<Map<int, int>> getUnreadCounts(
     Set<int>? feedIds, {
     int? accountId,
@@ -1944,10 +2031,48 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
       ) as _i12.Future<List<_i4.FeedItem>>);
 
   @override
+  _i12.Future<List<_i4.FeedItem>> getTimelinePage({
+    required int? offset,
+    required int? limit,
+    required bool? oldestFirst,
+    required bool? unreadOnly,
+    int? accountId,
+    List<int>? feedIds,
+    _i23.ContentType? contentType,
+    int? tagId,
+    _i4.FeedItem? after,
+    DateTime? since,
+    bool? includeContent = false,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getTimelinePage,
+          [],
+          {
+            #offset: offset,
+            #limit: limit,
+            #oldestFirst: oldestFirst,
+            #unreadOnly: unreadOnly,
+            #accountId: accountId,
+            #feedIds: feedIds,
+            #contentType: contentType,
+            #tagId: tagId,
+            #after: after,
+            #since: since,
+            #includeContent: includeContent,
+          },
+        ),
+        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i12.Future<List<_i4.FeedItem>>);
+
+  @override
   _i12.Future<int?> getNextArticleId(
     int? currentId, {
     required String? timelineId,
     required int? accountId,
+    bool? oldestFirst = false,
+    bool? unreadOnly = false,
+    DateTime? since,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1956,6 +2081,9 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           {
             #timelineId: timelineId,
             #accountId: accountId,
+            #oldestFirst: oldestFirst,
+            #unreadOnly: unreadOnly,
+            #since: since,
           },
         ),
         returnValue: _i12.Future<int?>.value(),
@@ -2729,12 +2857,18 @@ class MockTagRepository extends _i1.Mock implements _i26.TagRepository {
       ) as _i12.Future<List<int>>);
 
   @override
-  _i12.Future<Map<int, int>> getTagItemCounts({int? accountId}) =>
+  _i12.Future<Map<int, int>> getTagItemCounts({
+    int? accountId,
+    DateTime? since,
+  }) =>
       (super.noSuchMethod(
         Invocation.method(
           #getTagItemCounts,
           [],
-          {#accountId: accountId},
+          {
+            #accountId: accountId,
+            #since: since,
+          },
         ),
         returnValue: _i12.Future<Map<int, int>>.value(<int, int>{}),
       ) as _i12.Future<Map<int, int>>);
@@ -2773,6 +2907,15 @@ class MockTagRepository extends _i1.Mock implements _i26.TagRepository {
         ),
         returnValue: _i12.Stream<List<_i4.Tag>>.empty(),
       ) as _i12.Stream<List<_i4.Tag>>);
+
+  @override
+  _i12.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
+        Invocation.method(
+          #isFavoritesTagId,
+          [tagId],
+        ),
+        returnValue: _i12.Future<bool>.value(false),
+      ) as _i12.Future<bool>);
 
   @override
   _i12.Future<_i4.Tag?> getLaterTag({int? accountId}) => (super.noSuchMethod(
@@ -2844,6 +2987,22 @@ class MockArticleLocalDataSource extends _i1.Mock
         returnValue: _i12.Future<void>.value(),
         returnValueForMissingStub: _i12.Future<void>.value(),
       ) as _i12.Future<void>);
+
+  @override
+  _i12.Future<Map<String, int>> getIdsByUrl(
+    List<String>? urls,
+    int? accountId,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getIdsByUrl,
+          [
+            urls,
+            accountId,
+          ],
+        ),
+        returnValue: _i12.Future<Map<String, int>>.value(<String, int>{}),
+      ) as _i12.Future<Map<String, int>>);
 
   @override
   _i12.Future<_i4.FeedItem?> getById(
@@ -2919,6 +3078,15 @@ class MockArticleLocalDataSource extends _i1.Mock
         ),
         returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
       ) as _i12.Future<List<_i4.FeedItem>>);
+
+  @override
+  _i12.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
+        Invocation.method(
+          #isFavoritesTagId,
+          [tagId],
+        ),
+        returnValue: _i12.Future<bool>.value(false),
+      ) as _i12.Future<bool>);
 
   @override
   _i12.Future<List<_i4.FeedItem>> getByTagId(
@@ -3033,6 +3201,29 @@ class MockArticleLocalDataSource extends _i1.Mock
       ) as _i12.Future<int>);
 
   @override
+  _i12.Future<
+      ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
+    int? accountId,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #unreadSummary,
+          [],
+          {
+            #accountId: accountId,
+            #since: since,
+          },
+        ),
+        returnValue: _i12.Future<
+            ({
+              Map<int, int> feeds,
+              Map<_i23.ContentType, int> types
+            })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
+      ) as _i12
+          .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
+
+  @override
   _i12.Future<Map<int, int>> unreadCountsForFeeds(
     Set<int>? feedIds, {
     int? accountId,
@@ -3074,6 +3265,41 @@ class MockArticleLocalDataSource extends _i1.Mock
             #offset: offset,
             #limit: limit,
             #accountId: accountId,
+          },
+        ),
+        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i12.Future<List<_i4.FeedItem>>);
+
+  @override
+  _i12.Future<List<_i4.FeedItem>> getTimelinePage({
+    required int? offset,
+    required int? limit,
+    required bool? oldestFirst,
+    required bool? unreadOnly,
+    int? accountId,
+    List<int>? feedIds,
+    _i23.ContentType? contentType,
+    int? tagId,
+    _i4.FeedItem? after,
+    DateTime? since,
+    bool? includeContent = false,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #getTimelinePage,
+          [],
+          {
+            #offset: offset,
+            #limit: limit,
+            #oldestFirst: oldestFirst,
+            #unreadOnly: unreadOnly,
+            #accountId: accountId,
+            #feedIds: feedIds,
+            #contentType: contentType,
+            #tagId: tagId,
+            #after: after,
+            #since: since,
+            #includeContent: includeContent,
           },
         ),
         returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
@@ -3179,6 +3405,9 @@ class MockArticleLocalDataSource extends _i1.Mock
     int? currentId, {
     required String? timelineId,
     required int? accountId,
+    bool? oldestFirst = false,
+    bool? unreadOnly = false,
+    DateTime? since,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3187,6 +3416,9 @@ class MockArticleLocalDataSource extends _i1.Mock
           {
             #timelineId: timelineId,
             #accountId: accountId,
+            #oldestFirst: oldestFirst,
+            #unreadOnly: unreadOnly,
+            #since: since,
           },
         ),
         returnValue: _i12.Future<int?>.value(),

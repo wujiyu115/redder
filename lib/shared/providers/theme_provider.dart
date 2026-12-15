@@ -1,4 +1,4 @@
-import 'dart:ui';
+import 'package:flutter/widgets.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,8 +16,21 @@ final themeModeProvider =
 /// Provider for the resolved [ReederThemeData] based on current mode.
 final currentThemeProvider = Provider<ReederThemeData>((ref) {
   final mode = ref.watch(themeModeProvider);
+  if (mode == ReederThemeMode.system) {
+    final observer = _BrightnessObserver(ref.invalidateSelf);
+    WidgetsBinding.instance.addObserver(observer);
+    ref.onDispose(() => WidgetsBinding.instance.removeObserver(observer));
+  }
   return _resolveTheme(mode);
 });
+
+class _BrightnessObserver with WidgetsBindingObserver {
+  _BrightnessObserver(this.onChange);
+  final VoidCallback onChange;
+
+  @override
+  void didChangePlatformBrightness() => onChange();
+}
 
 /// Notifier that manages theme mode state.
 class ThemeModeNotifier extends StateNotifier<ReederThemeMode> {
@@ -66,7 +79,7 @@ ReederThemeData _resolveTheme(ReederThemeMode mode) {
     case ReederThemeMode.system:
       // Determine system brightness
       final brightness =
-          PlatformDispatcher.instance.platformBrightness;
+          WidgetsBinding.instance.platformDispatcher.platformBrightness;
       return brightness == Brightness.dark ? darkTheme : lightTheme;
   }
 }

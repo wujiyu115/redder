@@ -92,28 +92,21 @@ class ReederDialog extends StatelessWidget {
               ),
 
             // Content
-            if (content != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppDimensions.spacingXL,
-                  title != null ? 0 : AppDimensions.spacingXL,
-                  AppDimensions.spacingXL,
-                  AppDimensions.spacing,
-                ),
-                child: content,
-              )
-            else if (message != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppDimensions.spacingXL,
-                  title != null ? 0 : AppDimensions.spacingXL,
-                  AppDimensions.spacingXL,
-                  AppDimensions.spacing,
-                ),
-                child: Text(
-                  message!,
-                  style: theme.typography.summary,
-                  textAlign: TextAlign.center,
+            if (content != null || message != null)
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppDimensions.spacingXL,
+                    title != null ? 0 : AppDimensions.spacingXL,
+                    AppDimensions.spacingXL,
+                    AppDimensions.spacing,
+                  ),
+                  child: content ??
+                      Text(
+                        message!,
+                        style: theme.typography.summary,
+                        textAlign: TextAlign.center,
+                      ),
                 ),
               ),
 
@@ -125,8 +118,7 @@ class ReederDialog extends StatelessWidget {
               ),
 
             // Actions
-            if (actions.isNotEmpty)
-              _buildActions(context, theme),
+            if (actions.isNotEmpty) _buildActions(context, theme),
           ],
         ),
       ),
@@ -179,9 +171,8 @@ class ReederDialog extends StatelessWidget {
     ReederThemeData theme,
     ReederDialogAction action,
   ) {
-    final color = action.isDestructive
-        ? theme.destructiveColor
-        : theme.accentColor;
+    final color =
+        action.isDestructive ? theme.destructiveColor : theme.accentColor;
 
     return GestureDetector(
       onTap: () {
@@ -196,8 +187,7 @@ class ReederDialog extends StatelessWidget {
           action.label,
           style: TextStyle(
             fontSize: 17,
-            fontWeight:
-                action.isDefault ? FontWeight.w600 : FontWeight.w400,
+            fontWeight: action.isDefault ? FontWeight.w600 : FontWeight.w400,
             color: color,
           ),
         ),

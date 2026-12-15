@@ -1856,6 +1856,53 @@ void main() {
       ));
     }
 
+    test('next follows timestamp ties, visibility and both sort orders',
+        () async {
+      final date = DateTime(2024, 1, 1);
+      final first = await addItem(1, 'A', date);
+      final second = await addItem(1, 'B', date);
+      final last = await addItem(1, 'C', date.add(const Duration(days: 1)));
+      await dataSource.markAsRead(second);
+      Future<int?> next(int id,
+              {bool oldest = false, bool unread = false, DateTime? since}) =>
+          dataSource.getNextArticleId(id,
+              timelineId: 'all',
+              accountId: null,
+              oldestFirst: oldest,
+              unreadOnly: unread,
+              since: since);
+      expect(await next(second), first);
+      expect(await next(first, oldest: true), second);
+      expect(await next(first, oldest: true, unread: true), last);
+      expect(
+          await next(last, since: date.add(const Duration(hours: 1))), isNull);
+    });
+
+    test('empty selections and unknown media types cannot mark everything read',
+        () async {
+      final id = await addItem(1, 'A', DateTime(2024));
+      await dataSource.markAllAsRead(itemIds: []);
+      await expectLater(
+          dataSource.markAllAsRead(contentType: 'typo'), throwsArgumentError);
+      expect((await dataSource.getById(id))!.isRead, isFalse);
+    });
+
+    test('title search treats LIKE operators as text and skips article bodies',
+        () async {
+      final id = await addItem(1, '100%!_done', DateTime(2024));
+      await addItem(1, '100 records done', DateTime(2024));
+      await (testDb.update(testDb.feedItems)
+            ..where((item) => item.id.equals(id)))
+          .write(const FeedItemsCompanion(
+              content: Value('body'), imageUrls: Value('[]')));
+      for (final term in ['%', '_', '!_']) {
+        final result = (await dataSource.search(term)).single;
+        expect(result.id, id);
+        expect(result.content, isNull);
+        expect(result.imageUrls, isNull);
+      }
+    });
+
     test('stays inside the filter timeline instead of jumping account-wide',
         () async {
       final feedId = await addFeed('feed', FeedType.blog);
@@ -2061,7 +2108,8 @@ void main() {
           );
     });
 
-    Future<int> addItem(String title, int day, {int? accountId, bool starred = false}) {
+    Future<int> addItem(String title, int day,
+        {int? accountId, bool starred = false}) {
       return dataSource.upsert(
         FeedItemsCompanion.insert(
           feedId: 1,

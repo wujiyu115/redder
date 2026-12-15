@@ -48,6 +48,9 @@ class FilterMatcher {
   final List<String> _excludeKeywords;
   final bool _wholeWord;
 
+  bool get needsContent =>
+      _includeKeywords.isNotEmpty || _excludeKeywords.isNotEmpty;
+
   late final List<RegExp> _includePatterns = _compile(_includeKeywords);
   late final List<RegExp> _excludePatterns = _compile(_excludeKeywords);
 
@@ -79,8 +82,8 @@ class FilterMatcher {
       return false;
     }
 
-    final headHit = hasIncludes &&
-        _matchesAny(head, _includeKeywords, _includePatterns);
+    final headHit =
+        hasIncludes && _matchesAny(head, _includeKeywords, _includePatterns);
 
     // Only touch the (large) article body when the short fields cannot settle
     // the decision: an exclude keyword can still veto a head match, and an
@@ -98,9 +101,8 @@ class FilterMatcher {
     }
 
     final content = item.content;
-    final body = (content == null || content.isEmpty)
-        ? null
-        : content.toLowerCase();
+    final body =
+        (content == null || content.isEmpty) ? null : content.toLowerCase();
     if (body != null &&
         hasExcludes &&
         _matchesAny(body, _excludeKeywords, _excludePatterns)) {
@@ -114,7 +116,8 @@ class FilterMatcher {
 
   bool _matchesAny(String text, List<String> keywords, List<RegExp> patterns) {
     for (var i = 0; i < keywords.length; i++) {
-      final hit = _wholeWord ? patterns[i].hasMatch(text) : text.contains(keywords[i]);
+      final hit =
+          _wholeWord ? patterns[i].hasMatch(text) : text.contains(keywords[i]);
       if (hit) return true;
     }
     return false;

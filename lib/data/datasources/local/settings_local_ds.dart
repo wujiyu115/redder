@@ -23,18 +23,18 @@ class SettingsLocalDataSource {
     // Create default settings. Use insertOnConflictUpdate so two concurrent
     // first-time callers don't trigger a primary-key violation on id = 0.
     await _db.into(_db.appSettingsTable).insertOnConflictUpdate(
-      AppSettingsTableCompanion.insert(
-        id: const Value(0),
-      ),
-    );
+          AppSettingsTableCompanion.insert(
+            id: const Value(0),
+          ),
+        );
     return (await query.getSingle());
   }
 
   /// Saves the settings (upsert with id = 0).
   Future<void> saveSettings(AppSettingsTableCompanion settings) {
     return _db.into(_db.appSettingsTable).insertOnConflictUpdate(
-      settings,
-    );
+          settings,
+        );
   }
 
   /// Updates a single setting value using a modifier function.
@@ -43,22 +43,21 @@ class SettingsLocalDataSource {
   /// a companion with the fields to update.
   Future<AppSettingsTableData> updateSettings(
     AppSettingsTableCompanion Function(AppSettingsTableData current) modifier,
-  ) async {
-    final current = await getSettings();
-    final companion = modifier(current);
-    await (_db.update(_db.appSettingsTable)
-          ..where((t) => t.id.equals(0)))
-        .write(companion);
-    return getSettings();
-  }
+  ) =>
+      _db.transaction(() async {
+        final current = await getSettings();
+        final companion = modifier(current);
+        await (_db.update(_db.appSettingsTable)..where((t) => t.id.equals(0)))
+            .write(companion);
+        return getSettings();
+      });
 
   /// Resets all settings to defaults.
-  Future<AppSettingsTableData> resetToDefaults() async {
-    await (_db.delete(_db.appSettingsTable)
-          ..where((t) => t.id.equals(0)))
-        .go();
-    return getSettings(); // Will create defaults
-  }
+  Future<AppSettingsTableData> resetToDefaults() => _db.transaction(() async {
+        await (_db.delete(_db.appSettingsTable)..where((t) => t.id.equals(0)))
+            .go();
+        return getSettings();
+      });
 
   /// Watches settings for changes.
   Stream<AppSettingsTableData> watchSettings() {

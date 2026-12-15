@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -44,6 +45,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (context, state) => ReederPage(
               key: state.pageKey,
               child: ArticleListPage(
+                key: ValueKey(state.matchedLocation),
                 timelineId: state.pathParameters['id'] ?? 'all',
               ),
             ),
@@ -56,6 +58,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   return ReederPage(
                     key: state.pageKey,
                     child: ArticleDetailPage(
+                      key: ValueKey(state.matchedLocation),
                       articleId: int.tryParse(
                             state.pathParameters['articleId'] ?? '',
                           ) ??

@@ -377,16 +377,21 @@ class TagRepository {
   /// Counts are joined against `feedItems` so rows left behind by deleted
   /// articles (unsubscribe, content expiry) never inflate a badge — the
   /// incrementally maintained `Tag.itemCount` column cannot see those.
-  Future<Map<int, int>> getTagItemCounts({int? accountId}) async {
+  Future<Map<int, int>> getTagItemCounts(
+      {int? accountId, DateTime? since}) async {
     final countExp = _db.feedItems.id.count();
-    final query = _db.select(_db.taggedItems).join([
+    final query = _db.selectOnly(_db.taggedItems).join([
       innerJoin(
         _db.feedItems,
         _db.feedItems.id.equalsExp(_db.taggedItems.itemId),
+        useColumns: false,
       ),
     ])
       ..addColumns([_db.taggedItems.tagId, countExp])
       ..groupBy([_db.taggedItems.tagId]);
+    if (since != null) {
+      query.where(_db.feedItems.publishedAt.isBiggerOrEqualValue(since));
+    }
     if (accountId != null) {
       query.where(_db.feedItems.accountId.equals(accountId));
     }
@@ -405,6 +410,10 @@ class TagRepository {
         ..where(_db.feedItems.isStarred.equals(true));
       if (accountId != null) {
         starredQuery.where(_db.feedItems.accountId.equals(accountId));
+      }
+      if (since != null) {
+        starredQuery
+            .where(_db.feedItems.publishedAt.isBiggerOrEqualValue(since));
       }
       final starred =
           (await starredQuery.getSingle()).read(_db.feedItems.id.count())!;
@@ -490,9 +499,7 @@ class TagRepository {
   /// tag shows a badge while its timeline stays empty.
   Future<bool> isFavoritesTagId(int tagId) async {
     final tag = await getTagById(tagId);
-    return tag != null &&
-        tag.isBuiltIn &&
-        tag.name == TagNames.favoritesName;
+    return tag != null && tag.isBuiltIn && tag.name == TagNames.favoritesName;
   }
 
   /// Gets the "Later" built-in tag (app-global; [accountId] ignored).

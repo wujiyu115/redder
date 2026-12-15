@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,305 +7,183 @@ import 'package:reeder/l10n/app_localizations.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_formatter.dart';
-import '../../shared/widgets/reeder_scaffold.dart';
-import '../../shared/widgets/reeder_nav_bar.dart';
-import '../../shared/widgets/reeder_list_tile.dart';
-import '../../shared/widgets/reeder_button.dart';
-import '../../shared/widgets/sync_icon_button.dart';
-import '../../shared/widgets/reeder_dialog.dart';
+import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/sync_provider.dart';
-import '../../data/services/sync/sync_models.dart';
+import '../../shared/widgets/reeder_button.dart';
+import '../../shared/widgets/reeder_dialog.dart';
+import '../../shared/widgets/reeder_list_tile.dart';
+import '../../shared/widgets/reeder_nav_bar.dart';
+import '../../shared/widgets/reeder_scaffold.dart';
+import '../../shared/widgets/reeder_toast.dart';
+import '../../shared/widgets/sync_icon_button.dart';
+import 'settings_list.dart';
 
-/// Account management page for sync services.
 class AccountsPage extends ConsumerWidget {
   const AccountsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accounts = ref.watch(syncAccountsProvider);
     final l10n = AppLocalizations.of(context)!;
     final theme = ReederTheme.of(context);
-
     return ReederScaffold(
       navBar: ReederNavBar(
-        title: l10n.syncAccounts,
-        showBackButton: true,
-        onBack: () => context.pop(),
-      ),
-      body: accounts.when(
-        data: (accountList) {
-          return ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const SizedBox(height: AppDimensions.spacingS),
-              if (accountList.isEmpty)
+          title: l10n.syncAccounts,
+          showBackButton: true,
+          onBack: () => context.pop()),
+      body: ref.watch(syncAccountsProvider).when(
+            data: (accounts) => SettingsList(children: [
+              if (accounts.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(AppDimensions.spacingXL),
-                  child: Center(
-                    child: Text(
-                      l10n.noSyncAccounts,
-                      style: theme.typography.body.copyWith(
-                            color: theme.secondaryTextColor,
-                          ),
-                    ),
-                  ),
-                )
-              else
-                ...accountList.map((account) => _AccountTile(
-                      account: account,
-                      theme: theme,
-                      l10n: l10n,
-                      onTap: () {
-                        ref
-                            .read(syncAccountsProvider.notifier)
-                            .setActiveAccount(account.id);
-                        // Navigate back to source list to show refreshed data
-                        context.go('/');
-                      },
-                      onEdit: () => context.push(
-                        '/settings/accounts/edit/${account.id}',
-                      ),
-                      onDelete: () => _showDeleteConfirmation(
-                        context, ref, account, theme, l10n,
-                      ),
-                      onLogout: () => _showLogoutConfirmation(
-                        context, ref, account, theme, l10n,
-                      ),
-                      onSyncNow: () async {
-                        final syncBridge = ref.read(syncBridgeProvider);
-                        await syncBridge.triggerFullSync();
-                      },
-                    )),
+                  child: Text(l10n.noSyncAccounts,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.summary),
+                ),
+              for (final account in accounts) _AccountTile(account: account),
               Padding(
-                padding: const EdgeInsets.all(AppDimensions.spacing),
+                padding: const EdgeInsets.symmetric(
+                    vertical: AppDimensions.spacingL),
                 child: ReederButton.filled(
                   label: l10n.addAccount,
                   onPressed: () => context.push('/settings/accounts/add'),
                 ),
               ),
-              const SizedBox(height: AppDimensions.spacingXXL),
-            ],
-          );
-        },
-        loading: () => Center(
-          child: Text(
-            l10n.loading,
-            style: theme.typography.body.copyWith(
-                  color: theme.secondaryTextColor,
-                ),
+            ]),
+            loading: () => Center(child: Text(l10n.loading)),
+            error: (e, _) => Center(
+                child: Text(l10n.errorWithMessage(e.toString()),
+                    style: theme.typography.summary)),
           ),
-        ),
-        error: (e, _) => Center(
-          child: Text(
-            l10n.errorWithMessage(e.toString()),
-            style: theme.typography.body.copyWith(
-                  color: theme.destructiveColor,
-                ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showDeleteConfirmation(
-    BuildContext context,
-    WidgetRef ref,
-    SyncAccountInfo account,
-    ReederThemeData theme,
-    AppLocalizations l10n,
-  ) {
-    final detail = account.username ?? account.serverUrl ?? 'ID: ${account.id}';
-    ReederDialog.show(
-      context: context,
-      builder: (ctx) => ReederDialog(
-        title: l10n.deleteAccount,
-        message: l10n.deleteAccountConfirm(
-          account.serviceType.displayName,
-          detail,
-        ),
-        actions: [
-          ReederDialogAction(
-            label: l10n.cancel,
-            isDefault: true,
-          ),
-          ReederDialogAction(
-            label: l10n.delete,
-            isDestructive: true,
-            onPressed: () {
-              ref.read(syncAccountsProvider.notifier).removeAccount(account.id);
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLogoutConfirmation(
-    BuildContext context,
-    WidgetRef ref,
-    SyncAccountInfo account,
-    ReederThemeData theme,
-    AppLocalizations l10n,
-  ) {
-    ReederDialog.show(
-      context: context,
-      builder: (ctx) => ReederDialog(
-        title: l10n.logout,
-        message: l10n.logoutConfirm(account.serviceType.displayName),
-        actions: [
-          ReederDialogAction(
-            label: l10n.cancel,
-            isDefault: true,
-          ),
-          ReederDialogAction(
-            label: l10n.logout,
-            isDestructive: true,
-            onPressed: () {
-              // Logout: deactivate the sync service but keep the account data
-              final registry = ref.read(syncServiceRegistryProvider);
-              final syncService = registry.getService(account.serviceType);
-              syncService?.logout();
-              registry.clearActiveService();
-              ref.read(accountSwitchProvider.notifier).clearActiveAccount();
-              if (context.mounted) context.go('/');
-            },
-          ),
-        ],
-      ),
     );
   }
 }
 
-/// A tile that displays detailed account information.
-class _AccountTile extends StatelessWidget {
+class _AccountTile extends ConsumerWidget {
+  const _AccountTile({required this.account});
   final SyncAccountInfo account;
-  final ReederThemeData theme;
-  final AppLocalizations l10n;
-  final VoidCallback onTap;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-  final VoidCallback? onLogout;
-  final Future<void> Function()? onSyncNow;
-
-  const _AccountTile({
-    required this.account,
-    required this.theme,
-    required this.l10n,
-    required this.onTap,
-    required this.onEdit,
-    required this.onDelete,
-    this.onLogout,
-    this.onSyncNow,
-  });
 
   @override
-  Widget build(BuildContext context) {
-    final identityText = _buildIdentityText();
-    final syncStatusText = _buildSyncStatusText();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ReederTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final name = account.serviceType.displayName;
+    final identity = [account.username, account.serverUrl]
+        .whereType<String>()
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
+    final lastSync = account.lastSyncAt;
+    final syncLabel = lastSync == null
+        ? l10n.neverSynced
+        : l10n.lastSynced(DateFormatter.relativeTime(lastSync));
+    final syncing =
+        ref.watch(syncStatusProvider).valueOrNull == SyncStatus.syncing;
 
-    return ReederListTile(
-      title: account.serviceType.displayName,
-      subtitle: identityText + (syncStatusText.isNotEmpty ? '\n$syncStatusText' : ''),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (account.isActive)
-            Padding(
-              padding: const EdgeInsets.only(right: AppDimensions.spacingS),
-              child: Text(
-                l10n.active,
-                style: theme.typography.caption.copyWith(
-                  color: theme.accentColor,
-                ),
-              ),
-            ),
-          GestureDetector(
-            onTap: onEdit,
+    Widget action(String label, IconData icon, VoidCallback onTap,
+            {Color? color}) =>
+        Semantics(
+          label: label,
+          button: true,
+          child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(
-                child: Text(
-                  '✎',
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: theme.accentColor,
-                  ),
-                ),
-              ),
-            ),
+            onTap: onTap,
+            child: SizedBox.square(
+                dimension: 44,
+                child: Icon(icon, size: 20, color: color ?? theme.accentColor)),
           ),
-          // Sync Now button (spins while syncing)
-          if (onSyncNow != null)
-            SyncIconButton(
-              onSync: onSyncNow!,
-              size: 32,
-              fontSize: 18,
-              successMessage: l10n.refreshComplete,
-              errorMessage: l10n.refreshFailed,
-            ),
-          // Logout button
-          if (onLogout != null)
-            GestureDetector(
-              onTap: onLogout,
-              behavior: HitTestBehavior.opaque,
-              child: SizedBox(
-                width: 32,
-                height: 32,
-                child: Center(
-                  child: Text(
-                    '⏻',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: theme.secondaryTextColor,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          GestureDetector(
-            onTap: onDelete,
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(
-                child: Text(
-                  '✕',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: theme.destructiveColor,
-                  ),
-                ),
-              ),
-            ),
+        );
+
+    return SettingsSection(children: [
+      ReederListTile(
+        title: name,
+        subtitle: identity.isEmpty ? syncLabel : '$identity\n$syncLabel',
+        trailing: account.isActive
+            ? Text(l10n.active, style: theme.typography.smallButton)
+            : null,
+        onTap: () async {
+          if (!account.isActive) {
+            await ref
+                .read(syncAccountsProvider.notifier)
+                .setActiveAccount(account.id);
+            if (!context.mounted || ref.read(syncAccountsProvider).hasError) {
+              return;
+            }
+          }
+          if (context.mounted) context.go('/');
+        },
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        action(l10n.editAccount, CupertinoIcons.pencil,
+            () => context.push('/settings/accounts/edit/${account.id}')),
+        if (account.isActive) ...[
+          SyncIconButton(
+            label: l10n.syncNow,
+            externalActive: syncing,
+            successMessage: l10n.refreshComplete,
+            errorMessage: l10n.refreshFailed,
+            onSync: () async {
+              final bridge = ref.read(syncBridgeProvider);
+              if (!await bridge.canSync()) throw StateError(l10n.refreshFailed);
+              final result = await bridge.triggerFullSync();
+              if (result.hasErrors) {
+                throw StateError(result.errors.values.join(', '));
+              }
+              if (context.mounted) {
+                await ref.read(syncAccountsProvider.notifier).refreshAccounts();
+              }
+            },
           ),
+          action(l10n.logout, CupertinoIcons.power,
+              () => _confirm(context, ref, logout: true)),
+        ],
+        action(l10n.deleteAccount, CupertinoIcons.trash,
+            () => _confirm(context, ref, logout: false),
+            color: theme.destructiveColor),
+      ]),
+    ]);
+  }
+
+  Future<void> _confirm(BuildContext context, WidgetRef ref,
+      {required bool logout}) async {
+    final l10n = AppLocalizations.of(context)!;
+    final name = account.serviceType.displayName;
+    final detail = account.username ?? account.serverUrl ?? 'ID ${account.id}';
+    final confirmed = await ReederDialog.show<bool>(
+      context: context,
+      builder: (_) => ReederDialog(
+        title: logout ? l10n.logout : l10n.deleteAccount,
+        message: logout
+            ? l10n.logoutConfirm(name)
+            : l10n.deleteAccountConfirm(name, detail),
+        actions: [
+          ReederDialogAction(label: l10n.cancel, isDefault: true),
+          ReederDialogAction(
+              label: logout ? l10n.logout : l10n.delete,
+              isDestructive: true,
+              value: true),
         ],
       ),
-      onTap: onTap,
     );
-  }
-
-  String _buildIdentityText() {
-    final parts = <String>[];
-    if (account.username != null && account.username!.isNotEmpty) {
-      parts.add(account.username!);
+    if (confirmed != true || !context.mounted) return;
+    final accounts = ref.read(syncAccountsProvider.notifier);
+    if (!logout) {
+      await accounts.removeAccount(account.id);
+      return;
     }
-    if (account.serverUrl != null && account.serverUrl!.isNotEmpty) {
-      parts.add(account.serverUrl!);
+    try {
+      final registry = ref.read(syncServiceRegistryProvider);
+      final switcher = ref.read(accountSwitchProvider.notifier);
+      if (await switcher.resolve() != account.id) return;
+      await registry.activeService?.logout();
+      registry.clearActiveService();
+      await switcher.clearActiveAccount();
+      await accounts.refreshAccounts();
+      if (context.mounted) context.go('/');
+    } catch (e) {
+      if (context.mounted) {
+        ReederToast.show(context, l10n.errorWithMessage(e.toString()),
+            isError: true);
+      }
     }
-    if (parts.isEmpty) {
-      return account.serviceType.displayName;
-    }
-    return parts.join(' · ');
-  }
-
-  String _buildSyncStatusText() {
-    if (account.lastSyncAt != null) {
-      return l10n.lastSynced(DateFormatter.relativeTime(account.lastSyncAt!));
-    }
-    return l10n.neverSynced;
   }
 }

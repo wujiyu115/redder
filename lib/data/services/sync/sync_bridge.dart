@@ -448,14 +448,11 @@ class SyncBridge {
   /// Resolves local IDs to remote IDs for a given entity type.
   Future<List<String>> _resolveRemoteIds(
       int accountId, String localType, List<int> localIds) async {
-    final remoteIds = <String>[];
-    for (final localId in localIds) {
-      final remoteId = await _getRemoteId(accountId, localType, localId);
-      if (remoteId != null) {
-        remoteIds.add(remoteId);
-      }
+    if (localIds.length == 1) {
+      final id = await _getRemoteId(accountId, localType, localIds.single);
+      return id == null ? [] : [id];
     }
-    return remoteIds;
+    return _syncLocalDs.getRemoteIds(accountId, localType, localIds);
   }
 
   /// Executes a remote operation asynchronously without blocking the caller.

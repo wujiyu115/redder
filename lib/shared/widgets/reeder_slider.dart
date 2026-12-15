@@ -84,9 +84,10 @@ class _ReederSliderState extends State<ReederSlider> {
 
   double _clampValue(double value) {
     double clamped = value.clamp(widget.min, widget.max);
+    if (widget.max == widget.min) return widget.min;
     if (widget.divisions != null && widget.divisions! > 0) {
       final step = (widget.max - widget.min) / widget.divisions!;
-      clamped = (clamped / step).round() * step;
+      clamped = widget.min + ((clamped - widget.min) / step).round() * step;
       clamped = clamped.clamp(widget.min, widget.max);
     }
     return clamped;
@@ -99,8 +100,7 @@ class _ReederSliderState extends State<ReederSlider> {
 
   double _positionToValue(double position, double trackWidth) {
     if (trackWidth == 0) return widget.min;
-    return widget.min +
-        (position / trackWidth) * (widget.max - widget.min);
+    return widget.min + (position / trackWidth) * (widget.max - widget.min);
   }
 
   @override
@@ -118,7 +118,8 @@ class _ReederSliderState extends State<ReederSlider> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final trackWidth = constraints.maxWidth - _thumbSize;
+                final trackWidth = (constraints.maxWidth - _thumbSize)
+                    .clamp(0.0, double.infinity);
                 final thumbPosition =
                     _valueToPosition(_currentValue, trackWidth);
 
@@ -140,7 +141,14 @@ class _ReederSliderState extends State<ReederSlider> {
                           setState(() => _isDragging = false);
                           widget.onChangeEnd?.call(_currentValue);
                         },
-                  onTapDown: widget.disabled
+                  onHorizontalDragCancel: widget.disabled
+                      ? null
+                      : () {
+                          if (!_isDragging) return;
+                          setState(() => _isDragging = false);
+                          widget.onChangeEnd?.call(_currentValue);
+                        },
+                  onTapUp: widget.disabled
                       ? null
                       : (details) {
                           _updateValue(details.localPosition.dx, trackWidth);
@@ -152,8 +160,7 @@ class _ReederSliderState extends State<ReederSlider> {
                     child: CustomPaint(
                       size: Size(constraints.maxWidth, _hitAreaHeight),
                       painter: _SliderPainter(
-                        activeColor:
-                            widget.activeColor ?? theme.accentColor,
+                        activeColor: widget.activeColor ?? theme.accentColor,
                         inactiveColor:
                             widget.inactiveColor ?? theme.separatorColor,
                         thumbPosition: thumbPosition + _thumbSize / 2,
@@ -244,7 +251,7 @@ class _SliderPainter extends CustomPainter {
         ..style = PaintingStyle.fill;
 
       for (int i = 1; i < divisions!; i++) {
-        final x = (i / divisions!) * trackWidth;
+        final x = thumbSize / 2 + (i / divisions!) * (trackWidth - thumbSize);
         canvas.drawCircle(
           Offset(x, centerY),
           2,
@@ -279,6 +286,8 @@ class _SliderPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SliderPainter oldDelegate) {
     return thumbPosition != oldDelegate.thumbPosition ||
-        activeColor != oldDelegate.activeColor;
+        activeColor != oldDelegate.activeColor ||
+        inactiveColor != oldDelegate.inactiveColor ||
+        divisions != oldDelegate.divisions;
   }
 }

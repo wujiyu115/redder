@@ -20,7 +20,12 @@ import '../../shared/providers/sync_provider.dart';
 /// Provider for the source list controller.
 final sourceListControllerProvider =
     StateNotifierProvider<SourceListController, AsyncValue<SourceListState>>(
-  (ref) => SourceListController(ref),
+  (ref) {
+    ref.watch(timelineSinceProvider);
+    ref.watch(
+        settingsProvider.select((s) => s.valueOrNull?.hideReadFeeds ?? false));
+    return SourceListController(ref);
+  },
 );
 
 /// Provider for the feed repository.
@@ -92,7 +97,6 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   /// Toggles the persisted "unread only" filter and reloads.
   Future<void> toggleHideRead() async {
     await _ref.read(settingsProvider.notifier).toggleHideReadFeeds();
-    await _loadData();
   }
 
   Future<void> _init() async {
@@ -121,6 +125,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   Future<void> _loadData() async {
     try {
       final accountId = _activeAccountId;
+      final since = _ref.read(timelineSinceProvider);
       final rawFeeds = await _feedRepo.getAllFeeds(accountId: accountId);
       // Built-in tags (Later/Bookmarks/Favorites) are app-global, not per
       // account — Reader sync uses server tags for folders, not these.
@@ -135,10 +140,10 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // as soon as articles are deleted. Built-in tags are global, so their
       // badges stay unscoped to match the rows above.
       final scopedTagCounts =
-          await _tagRepo.getTagItemCounts(accountId: accountId);
+          await _tagRepo.getTagItemCounts(accountId: accountId, since: since);
       final globalTagCounts = accountId == null
           ? scopedTagCounts
-          : await _tagRepo.getTagItemCounts();
+          : await _tagRepo.getTagItemCounts(since: since);
       final tags = [
         for (final t in builtInTags)
           t.copyWith(itemCount: globalTagCounts[t.id] ?? 0),
@@ -149,12 +154,10 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // Recompute each feed's unread count live from articles so badges stay
       // accurate even between refresh/sync cycles. Single batch query instead
       // of a per-feed loop (missing feedIds are treated as 0).
-      final unreadMap = await _articleRepo.getUnreadCounts(
-        rawFeeds.map((f) => f.id).toSet(),
-        accountId: accountId,
-      );
+      final counts =
+          await _articleRepo.unreadSummary(accountId: accountId, since: since);
       final feeds = rawFeeds.map((f) {
-        final unread = unreadMap[f.id] ?? 0;
+        final unread = counts.feeds[f.id] ?? 0;
         return unread == f.unreadCount ? f : f.copyWith(unreadCount: unread);
       }).toList();
 
@@ -207,10 +210,6 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // Calculate total unread count
       final totalUnread = feeds.fold<int>(0, (sum, f) => sum + f.unreadCount);
 
-      // Unread counts per content type power the 文章 / 播客 / 视频 home rows.
-      final unreadByContentType =
-          await _articleRepo.getUnreadCountsByContentType(accountId: accountId);
-
       // A sync-completed refresh can invalidate this notifier mid-load; writing
       // state after dispose throws in debug builds.
       if (!mounted) return;
@@ -223,7 +222,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
         feedsByFolder: feedsByFolder,
         feedsByType: feedsByType,
         totalUnreadCount: totalUnread,
-        unreadByContentType: unreadByContentType,
+        unreadByContentType: counts.types,
         hideRead: _hideRead,
       ));
     } catch (e, st) {

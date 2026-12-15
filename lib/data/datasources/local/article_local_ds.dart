@@ -53,9 +53,8 @@ class ArticleLocalDataSource {
 
     final byAccount = <int?, Map<String, FeedItemsCompanion>>{};
     for (final item in items) {
-      final companion = accountId == null
-          ? item
-          : item.copyWith(accountId: Value(accountId));
+      final companion =
+          accountId == null ? item : item.copyWith(accountId: Value(accountId));
       final byUrl = byAccount.putIfAbsent(companion.accountId.value, () => {});
       byUrl[companion.url.value] = companion;
     }
@@ -80,7 +79,8 @@ class ArticleLocalDataSource {
   }
 
   /// Item ids for [urls] under exactly [accountId] (`null` = local-only rows).
-  Future<Map<String, int>> getIdsByUrl(List<String> urls, int? accountId) async {
+  Future<Map<String, int>> getIdsByUrl(
+      List<String> urls, int? accountId) async {
     final result = <String, int>{};
     // Stay well below the SQLite variable limit for one statement.
     const chunkSize = 400;
@@ -176,7 +176,8 @@ class ArticleLocalDataSource {
   /// Every reader that used to join `taggedItems` must branch on it.
   Future<bool> isFavoritesTagId(int tagId) async {
     final row = await (_db.select(_db.tags)
-          ..where((t) => t.id.equals(tagId) &
+          ..where((t) =>
+              t.id.equals(tagId) &
               t.isBuiltIn.equals(true) &
               t.name.equals(TagNames.favoritesName)))
         .getSingleOrNull();
@@ -293,18 +294,31 @@ class ArticleLocalDataSource {
     return query.get();
   }
 
-  /// Full-text search across title, optionally filtered by [accountId].
+  /// Title search is independent of the timeline's visibility settings.
   Future<List<FeedItem>> search(String query,
       {int limit = 50, int? accountId}) {
-    final q = _db.select(_db.feedItems)
-      ..where((t) => t.title.like('%$query%'))
-      ..orderBy([(t) => OrderingTerm.desc(t.publishedAt)])
+    final title =
+        query.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_');
+    final items = _db.feedItems;
+    final q = _db.selectOnly(items)
+      ..addColumns(_listColumns)
+      ..where(items.title.like('%$title%', escapeChar: '!'))
+      ..orderBy([OrderingTerm.desc(items.publishedAt)])
       ..limit(limit);
-    if (accountId != null) {
-      q.where((t) => t.accountId.equals(accountId));
-    }
-    return q.get();
+    if (accountId != null) q.where(items.accountId.equals(accountId));
+    return q.map(_listItem).get();
   }
+
+  Iterable<GeneratedColumn> get _listColumns {
+    final items = _db.feedItems;
+    return items.$columns.where(
+        (column) => column != items.content && column != items.imageUrls);
+  }
+
+  FeedItem _listItem(TypedResult row) => _db.feedItems.map(
+        row.rawData.data,
+        tablePrefix: _db.feedItems.aliasedName,
+      );
 
   /// Gets the total count of items, optionally filtered by [accountId].
   Future<int> count({int? accountId}) async {
@@ -329,6 +343,33 @@ class ArticleLocalDataSource {
     }
     final result = await query.getSingle();
     return result.read(countExp)!;
+  }
+
+  /// Compute both sets of home badges in a single pass over unread rows.
+  Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
+    int? accountId,
+    DateTime? since,
+  }) async {
+    final items = _db.feedItems;
+    final count = items.id.count();
+    final query = _db.selectOnly(items)
+      ..addColumns([items.feedId, items.contentType, count])
+      ..where(items.isRead.equals(false))
+      ..groupBy([items.accountId, items.feedId, items.contentType]);
+    if (accountId != null) query.where(items.accountId.equals(accountId));
+    if (since != null) {
+      query.where(items.publishedAt.isBiggerOrEqualValue(since));
+    }
+    final feeds = <int, int>{};
+    final types = <ContentType, int>{};
+    for (final row in await query.get()) {
+      final feed = row.read(items.feedId)!;
+      final type = row.readWithConverter(items.contentType)!;
+      final n = row.read(count)!;
+      feeds[feed] = (feeds[feed] ?? 0) + n;
+      types[type] = (types[type] ?? 0) + n;
+    }
+    return (feeds: feeds, types: types);
   }
 
   /// Gets unread counts for multiple feeds in a single query.
@@ -406,25 +447,43 @@ class ArticleLocalDataSource {
     List<int>? feedIds,
     ContentType? contentType,
     int? tagId,
+    FeedItem? after,
+    DateTime? since,
+    bool includeContent = false,
   }) async {
     final items = _db.feedItems;
+    final ascendingId = oldestFirst || tagId != null;
     final query = _db.selectOnly(items)
-      ..addColumns(items.$columns.where(
-        (column) => column != items.content && column != items.imageUrls,
-      ))
+      ..addColumns(_listColumns)
       ..orderBy([
         oldestFirst
             ? OrderingTerm.asc(items.publishedAt)
             : OrderingTerm.desc(items.publishedAt),
-        oldestFirst || tagId != null
-            ? OrderingTerm.asc(items.id)
-            : OrderingTerm.desc(items.id),
+        ascendingId ? OrderingTerm.asc(items.id) : OrderingTerm.desc(items.id),
       ])
-      ..limit(limit, offset: offset);
+      ..limit(limit, offset: after == null ? offset : 0);
+    if (includeContent) query.addColumns([items.content]);
+    if (since != null) {
+      query.where(items.publishedAt.isBiggerOrEqualValue(since));
+    }
+    // Read rows can leave the result set between pages. Seek from the last
+    // visible row, breaking timestamp ties in the same order as ORDER BY.
+    if (after != null) {
+      final date = items.publishedAt;
+      final range = oldestFirst
+          ? date.isBiggerOrEqualValue(after.publishedAt)
+          : date.isSmallerOrEqualValue(after.publishedAt);
+      final nextId = ascendingId
+          ? items.id.isBiggerThanValue(after.id)
+          : items.id.isSmallerThanValue(after.id);
+      query.where(range & (date.isNotValue(after.publishedAt) | nextId));
+    }
     if (unreadOnly) query.where(items.isRead.equals(false));
     if (accountId != null) query.where(items.accountId.equals(accountId));
     if (feedIds != null) query.where(items.feedId.isIn(feedIds));
-    if (contentType != null) query.where(items.contentType.equalsValue(contentType));
+    if (contentType != null) {
+      query.where(items.contentType.equalsValue(contentType));
+    }
     if (tagId != null) {
       if (await isFavoritesTagId(tagId)) {
         query.where(items.isStarred.equals(true));
@@ -436,10 +495,7 @@ class ArticleLocalDataSource {
         query.where(items.id.isInQuery(taggedIds));
       }
     }
-    return query.map((row) => items.map(
-          row.rawData.data,
-          tablePrefix: items.aliasedName,
-        )).get();
+    return query.map(_listItem).get();
   }
 
   /// Marks an item as read.
@@ -510,13 +566,17 @@ class ArticleLocalDataSource {
     List<int>? itemIds,
     String? contentType,
   }) async {
+    if (itemIds != null && itemIds.isEmpty) return;
     final type = _resolveContentType(contentType);
+    if (contentType != null && type == null) {
+      throw ArgumentError.value(contentType, 'contentType');
+    }
     final updateQuery = _db.update(_db.feedItems)
       ..where((t) => t.isRead.equals(false));
     if (accountId != null) {
       updateQuery.where((t) => t.accountId.equals(accountId));
     }
-    if (itemIds != null && itemIds.isNotEmpty) {
+    if (itemIds != null) {
       updateQuery.where((t) => t.id.isIn(itemIds));
     }
     if (type != null) {
@@ -547,104 +607,74 @@ class ArticleLocalDataSource {
     }
   }
 
-  /// Resolves the next article id in a timeline, published BEFORE [currentId]
-  /// (i.e. the next older article), ordered by [publishedAt] descending.
-  ///
-  /// Supports [timelineId] prefixes:
-  /// - `all` (or any unknown prefix): all items in [accountId].
-  /// - `feed_<id>`: items for a specific feed.
-  /// - `folder_<id>`: items for any feed in the given folder.
-  /// - `tag_<id>`: items tagged with the given tag (via taggedItems join).
-  /// - `articles` / `podcasts` / `videos` / `images`: items of that content type.
-  /// - `filter_<id>`: filter scoping is not supported yet; returns the next
-  ///   item by publish time across the account.
-  ///
-  /// Returns null if [currentId] does not exist or there is no older item in
-  /// the timeline scope.
+  /// Uses the timeline's pagination order and visibility rules for next.
   Future<int?> getNextArticleId(
     int currentId, {
     required String timelineId,
     required int? accountId,
+    bool oldestFirst = false,
+    bool unreadOnly = false,
+    DateTime? since,
   }) async {
-    final current = await getById(currentId, accountId: accountId);
-    if (current == null) return null;
-    final publishedAt = current.publishedAt;
-
-    final query = _db.select(_db.feedItems)
-      ..where((t) => t.publishedAt.isSmallerThanValue(publishedAt))
-      ..orderBy([(t) => OrderingTerm.desc(t.publishedAt)]);
-    if (accountId != null) {
-      query.where((t) => t.accountId.equals(accountId));
-    }
-
-    // Timeline scoping.
-    if (timelineId == 'unread') {
-      query.where((t) => t.isRead.equals(false));
-    } else if (timelineId == 'all' || timelineId.isEmpty) {
-      // No additional scope.
-    } else if (timelineId.startsWith('feed_')) {
-      final feedId = int.tryParse(timelineId.substring(5));
-      if (feedId != null) {
-        query.where((t) => t.feedId.equals(feedId));
-      }
+    FeedItem? cursor = await getById(currentId, accountId: accountId);
+    if (cursor == null) return null;
+    List<int>? feedIds;
+    int? tagId;
+    FilterMatcher? matcher;
+    final feedTypes = <int, FeedType>{};
+    if (timelineId.startsWith('feed_')) {
+      final id = int.tryParse(timelineId.substring(5));
+      if (id == null) return null;
+      feedIds = [id];
     } else if (timelineId.startsWith('folder_')) {
-      final folderId = int.tryParse(timelineId.substring(7));
-      if (folderId != null) {
-        final folderFeedIds = await (_db.select(_db.feeds)
-              ..where((f) => f.folderId.equals(folderId)))
-            .map((f) => f.id)
-            .get();
-        if (folderFeedIds.isEmpty) return null;
-        query.where((t) => t.feedId.isIn(folderFeedIds));
-      }
+      final id = int.tryParse(timelineId.substring(7));
+      if (id == null) return null;
+      feedIds = await (_db.select(_db.feeds)
+            ..where((f) => f.folderId.equals(id)))
+          .map((f) => f.id)
+          .get();
+      if (feedIds.isEmpty) return null;
     } else if (timelineId.startsWith('tag_')) {
-      final tagId = int.tryParse(timelineId.substring(4));
-      if (tagId != null) {
-        // Favorites tracks `isStarred`, not `taggedItems` (see [getByTagId]).
-        if (await isFavoritesTagId(tagId)) {
-          query.where((t) => t.isStarred.equals(true));
-        } else {
-          final taggedItemIds = await (_db.select(_db.taggedItems)
-                ..where((ti) => ti.tagId.equals(tagId)))
-              .map((ti) => ti.itemId)
-              .get();
-          if (taggedItemIds.isEmpty) return null;
-          query.where((t) => t.id.isIn(taggedItemIds));
-        }
-      }
+      tagId = int.tryParse(timelineId.substring(4));
+      if (tagId == null) return null;
     } else if (timelineId.startsWith('filter_')) {
-      // Filters match on title/summary/content, which SQL cannot express, so
-      // walk the older candidates newest-first and take the first match. The
-      // previous behaviour fell back to account-wide ordering, which jumped to
-      // an article that was not part of the filter at all.
       final filterId = int.tryParse(timelineId.substring(7));
       if (filterId == null) return null;
       final filter = await (_db.select(_db.filters)
             ..where((t) => t.id.equals(filterId)))
           .getSingleOrNull();
       if (filter == null) return null;
-      final feedTypes = {
-        for (final feed in await _db.select(_db.feeds).get())
-          feed.id: feed.type,
-      };
-      // Compiled once: the per-call form re-decodes the filter's JSON columns
-      // and recompiles keyword patterns for every candidate.
-      final matcher = FilterMatcher(filter);
-      final candidates = await query.get();
-      for (final candidate in candidates) {
-        final feedType = feedTypes[candidate.feedId] ?? FeedType.blog;
-        if (matcher.matches(candidate, feedType)) return candidate.id;
-      }
-      return null;
-    } else {
-      final type = _resolveContentType(timelineId);
-      if (type != null) {
-        query.where((t) => t.contentType.equalsValue(type));
+      matcher = FilterMatcher(filter);
+      for (final feed in await _db.select(_db.feeds).get()) {
+        feedTypes[feed.id] = feed.type;
       }
     }
 
-    final result = await (query..limit(1)).get();
-    return result.isEmpty ? null : result.first.id;
+    final limit = matcher == null ? 1 : 100;
+    while (true) {
+      final rows = await getTimelinePage(
+        after: cursor,
+        offset: 0,
+        limit: limit,
+        since: since,
+        oldestFirst: oldestFirst,
+        accountId: accountId,
+        tagId: tagId,
+        feedIds: feedIds,
+        contentType: _resolveContentType(timelineId),
+        unreadOnly: timelineId == 'unread' ||
+            (unreadOnly && matcher == null && tagId == null),
+        includeContent: matcher?.needsContent ?? false,
+      );
+      for (final row in rows) {
+        if (matcher == null ||
+            matcher.matches(row, feedTypes[row.feedId] ?? FeedType.blog)) {
+          return row.id;
+        }
+      }
+      if (rows.length < limit) return null;
+      cursor = rows.last;
+    }
   }
 
   /// Toggles the starred state of an item.

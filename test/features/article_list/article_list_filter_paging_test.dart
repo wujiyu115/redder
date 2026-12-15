@@ -21,6 +21,7 @@ void main() {
     await db.delete(db.feedItems).go();
     await db.delete(db.feeds).go();
     await db.delete(db.filters).go();
+    await db.delete(db.appSettingsTable).go();
 
     final feedId = await db.into(db.feeds).insert(FeedsCompanion.insert(
           title: 'Feed',
@@ -62,7 +63,9 @@ void main() {
     );
     container.listen(settingsProvider, (_, __) {});
     container.listen(sourceListControllerProvider, (_, __) {});
-    for (var i = 0; i < 100 && container.read(settingsProvider).isLoading; i++) {
+    for (var i = 0;
+        i < 100 && container.read(settingsProvider).isLoading;
+        i++) {
       await Future<void>.delayed(Duration.zero);
     }
   });
@@ -87,7 +90,8 @@ void main() {
 
   test('filter timeline pages through every match exactly once', () async {
     final key = 'filter_$filterId';
-    final controller = container.read(articleListControllerProvider(key).notifier);
+    final controller =
+        container.read(articleListControllerProvider(key).notifier);
     await settle(key);
 
     // Page until the list reports no more.
@@ -101,7 +105,8 @@ void main() {
     final state = read(key).valueOrNull!;
 
     expect(state.items.length, 45);
-    expect(state.items.map((i) => i.title).every((t) => t.startsWith('Flutter')),
+    expect(
+        state.items.map((i) => i.title).every((t) => t.startsWith('Flutter')),
         isTrue);
     expect(state.items.map((i) => i.id).toSet().length, 45,
         reason: 'a match must never be returned twice across pages');
@@ -113,15 +118,94 @@ void main() {
   test('mark all as read updates every filter match across pages', () async {
     final key = 'filter_$filterId';
     await settle(key);
-    await container.read(articleListControllerProvider(key).notifier).markAllAsRead();
+    await container
+        .read(articleListControllerProvider(key).notifier)
+        .markAllAsRead();
     final rows = await db.select(db.feedItems).get();
     expect(rows.where((row) => row.isRead).length, 45);
-    expect(rows.every((row) => row.isRead == row.title.startsWith('Flutter')), isTrue);
+    expect(rows.every((row) => row.isRead == row.title.startsWith('Flutter')),
+        isTrue);
+  });
+
+  test('reading the first page does not skip unread rows on the next page',
+      () async {
+    final first = await settle('unread');
+    final controller =
+        container.read(articleListControllerProvider('unread').notifier);
+    final ids = first.items.take(10).map((item) => item.id).toList();
+    controller.markReadOnScroll(ids);
+    await container.read(articleRepositoryProvider).markMultipleAsRead(ids);
+    await controller.loadMore();
+    final items = read('unread').requireValue.items;
+    expect(items[30].title, 'Rust 59');
+    expect(items.map((item) => item.id).toSet(), hasLength(60));
+  });
+
+  test('changing order reloads an existing timeline', () async {
+    await settle('all');
+    await container.read(settingsProvider.notifier).setSortOrder('oldest');
+    expect((await settle('all')).items.first.title, 'Flutter 0');
+  });
+
+  test('expiry hides old articles without losing search or saved data',
+      () async {
+    final settings = container.read(settingsProvider.notifier);
+    final repo = container.read(articleRepositoryProvider);
+    final key = 'filter_$filterId';
+    await settle(key);
+    await settings.setContentExpiryDays(7);
+    await container.read(sourceListControllerProvider.notifier).reload();
+    expect((await settle(key)).items, isEmpty);
+    expect((await settle('all')).items, isEmpty);
+    expect(
+        container
+            .read(sourceListControllerProvider)
+            .requireValue
+            .totalUnreadCount,
+        0);
+    expect(await repo.searchArticles('Flutter 88'), hasLength(1));
+    await container
+        .read(articleListControllerProvider('all').notifier)
+        .markAllAsRead();
+    expect(await repo.getUnreadArticleIds(), hasLength(90));
+    await settings.setContentExpiryDays(0);
+    expect((await settle(key)).items, hasLength(30));
+    expect(await repo.getArticleCount(), 90);
+  });
+
+  test(
+      'mark unread timeline as read spans batches and leaves expired rows alone',
+      () async {
+    final feedId = (await db.select(db.feeds).getSingle()).id;
+    final now = DateTime.now();
+    await db.batch((batch) {
+      batch.insertAll(db.feedItems, [
+        for (var i = 0; i < 205; i++)
+          FeedItemsCompanion.insert(
+            feedId: feedId,
+            title: 'New $i',
+            url: 'https://example.com/new-$i',
+            publishedAt: now,
+            fetchedAt: now,
+            createdAt: now,
+          ),
+      ]);
+    });
+    await container.read(settingsProvider.notifier).setContentExpiryDays(7);
+    await settle('unread');
+    await container
+        .read(articleListControllerProvider('unread').notifier)
+        .markAllAsRead();
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.where((row) => row.isRead), hasLength(205));
+    expect(rows.every((row) => row.isRead == row.title.startsWith('New ')),
+        isTrue);
   });
 
   test('reload rebuilds the scan cache from scratch', () async {
     final key = 'filter_$filterId';
-    final controller = container.read(articleListControllerProvider(key).notifier);
+    final controller =
+        container.read(articleListControllerProvider(key).notifier);
     final firstLoad = (await settle(key)).items.map((i) => i.id).toList();
 
     await controller.reload();

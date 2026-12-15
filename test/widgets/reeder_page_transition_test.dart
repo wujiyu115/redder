@@ -75,6 +75,30 @@ void main() {
     expect(find.text('page B'), findsOneWidget);
   }
 
+  testWidgets('changing the article ID updates a reused page route',
+      (tester) async {
+    router = GoRouter(
+      initialLocation: '/article/1',
+      routes: [
+        GoRoute(
+          path: '/article/:id',
+          pageBuilder: (context, state) => ReederPage(
+            key: state.pageKey,
+            child: Text('Article ${state.pathParameters['id']}'),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    expect(find.text('Article 1'), findsOneWidget);
+    router.go('/article/2');
+    await tester.pumpAndSettle();
+    expect(find.text('Article 2'), findsOneWidget);
+    expect(find.text('Article 1'), findsNothing);
+  });
+
   testWidgets('edge drag makes the page follow the finger and pop',
       (tester) async {
     await tester.pumpWidget(
@@ -171,7 +195,8 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(pageDragStartCount, 0, reason: 'the page gesture must lose the arena');
+    expect(pageDragStartCount, 0,
+        reason: 'the page gesture must lose the arena');
     expect(pageDragUpdateCount, 0);
     expect(find.text('page B'), findsNothing);
   });

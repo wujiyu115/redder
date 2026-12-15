@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
@@ -5,7 +7,6 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings_helpers.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/background_refresh_service.dart';
-import '../../data/services/content_expiry_service.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../data/services/notification_service.dart';
 import 'theme_provider.dart';
@@ -44,12 +45,13 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
   Future<void> _loadSettings() async {
     try {
       final settings = await _repository.getSettings();
+      if (!mounted) return;
       state = AsyncValue.data(settings);
 
       // Sync theme mode with theme provider
       _ref.read(themeModeProvider.notifier).setThemeMode(settings.themeMode);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -59,7 +61,6 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
   /// Updates the theme mode.
   Future<void> setThemeMode(ReederThemeMode mode) async {
     await _repository.setThemeMode(mode);
-    _ref.read(themeModeProvider.notifier).setThemeMode(mode);
     await _loadSettings();
   }
 
@@ -170,14 +171,10 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
     }
   }
 
-  /// Sets content expiry days.
-  ///
-  /// Persists the value and re-arms the cleanup timer so a lowered retention
-  /// window prunes immediately instead of after the next app start.
+  /// Changes timeline visibility without deleting saved articles.
   Future<void> setContentExpiryDays(int days) async {
     await _repository.setContentExpiryDays(days);
     await _loadSettings();
-    ContentExpiryService.schedule(days);
   }
 
   /// Sets the on-disk image cache cap.
@@ -212,8 +209,12 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
 
   /// Resets all settings to defaults.
   Future<void> resetToDefaults() async {
-    await _repository.resetToDefaults();
-    await _loadSettings();
+    final defaults = await _repository.resetToDefaults();
+    if (!mounted) return;
+    state = AsyncData(defaults);
+    _ref.read(themeModeProvider.notifier).setThemeMode(defaults.themeMode);
+    BackgroundRefreshService.updateInterval(
+        Duration(minutes: defaults.autoRefreshIntervalMinutes));
   }
 }
 
@@ -262,7 +263,9 @@ final hideReadArticlesProvider = Provider<bool>((ref) {
 /// Whether articles are marked as read when they scroll past the viewport.
 /// Whether the source list draws a folder icon next to folder names.
 final showFolderIconsProvider = Provider<bool>((ref) {
-  return ref.watch(settingsProvider).whenOrNull(data: (s) => s.showFolderIcons) ??
+  return ref
+          .watch(settingsProvider)
+          .whenOrNull(data: (s) => s.showFolderIcons) ??
       true;
 });
 
@@ -290,10 +293,9 @@ final defaultFullscreenReadingProvider = Provider<bool>((ref) {
 /// Typed timeline sort order. Consumer (article list controller) should read
 /// this instead of hardcoding `OrderingTerm.desc(t.publishedAt)`.
 final sortOrderProvider = Provider<SortOrder>((ref) {
-  final raw = ref
-          .watch(settingsProvider)
-          .whenOrNull(data: (s) => s.sortOrder) ??
-      'newest';
+  final raw =
+      ref.watch(settingsProvider).whenOrNull(data: (s) => s.sortOrder) ??
+          'newest';
   return raw == 'oldest' ? SortOrder.oldest : SortOrder.newest;
 });
 
@@ -337,8 +339,19 @@ final autoRefreshIntervalMinutesProvider = Provider<int>((ref) {
 
 /// Content expiry in days (0 = never expire).
 final contentExpiryDaysProvider = Provider<int>((ref) {
-  return ref.watch(settingsProvider).whenOrNull(data: (s) => s.contentExpiryDays) ??
+  return ref
+          .watch(settingsProvider)
+          .whenOrNull(data: (s) => s.contentExpiryDays) ??
       0;
+});
+
+/// Keep the same boundary across pages and badges, advancing it daily.
+final timelineSinceProvider = Provider<DateTime?>((ref) {
+  final days = ref.watch(contentExpiryDaysProvider);
+  if (days <= 0) return null;
+  final timer = Timer(const Duration(days: 1), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return DateTime.now().subtract(Duration(days: days));
 });
 
 /// Whether article images should be cached for offline reading.
@@ -356,7 +369,9 @@ final cacheImagesProvider = Provider<bool>((ref) {
 /// Enforced best-effort by [imageCacheSizeCapEnforcerProvider], which walks
 /// the cache directory and deletes oldest files until under the cap.
 final maxCacheSizeMBProvider = Provider<int>((ref) {
-  return ref.watch(settingsProvider).whenOrNull(data: (s) => s.maxCacheSizeMB) ??
+  return ref
+          .watch(settingsProvider)
+          .whenOrNull(data: (s) => s.maxCacheSizeMB) ??
       500;
 });
 
@@ -387,4 +402,3 @@ final notificationsEnabledProvider = Provider<bool>((ref) {
           .whenOrNull(data: (s) => s.notificationsEnabled) ??
       false;
 });
-

@@ -52,9 +52,10 @@ class ReederPage<T> extends Page<T> {
 
 class _ReederPageRoute<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T> {
-  _ReederPageRoute(this.page) : super(settings: page);
+  _ReederPageRoute(ReederPage<T> page) : super(settings: page);
 
-  final ReederPage<T> page;
+  // Navigator replaces settings when the same route gets new parameters.
+  ReederPage<T> get page => settings as ReederPage<T>;
 
   @override
   Widget buildContent(BuildContext context) {

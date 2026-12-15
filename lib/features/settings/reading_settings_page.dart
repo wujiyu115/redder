@@ -5,313 +5,169 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
-import '../../shared/widgets/reeder_scaffold.dart';
-import '../../shared/widgets/reeder_nav_bar.dart';
-import '../../shared/widgets/reeder_slider.dart';
-import '../../shared/widgets/reeder_section_header.dart';
-import '../../shared/widgets/reeder_list_tile.dart';
-import '../../shared/widgets/reeder_switch.dart';
-import '../../shared/widgets/reeder_option_tile.dart';
-import '../../shared/widgets/reeder_dialog.dart';
-import '../../shared/providers/settings_provider.dart';
-import '../../core/database/app_database.dart';
 import '../../data/models/app_settings_helpers.dart';
+import '../../shared/providers/settings_provider.dart';
+import '../../shared/widgets/reeder_nav_bar.dart';
+import '../../shared/widgets/reeder_scaffold.dart';
+import '../../shared/widgets/reeder_slider.dart';
+import 'settings_list.dart';
 
-/// Reading settings page.
-///
-/// Allows users to configure:
-/// - Font size (7 levels: 12-22pt)
-/// - Line height (5 levels: 1.2-1.8x)
-/// - Live preview of text with current settings
-class ReadingSettingsPage extends ConsumerWidget {
+class ReadingSettingsPage extends ConsumerStatefulWidget {
   const ReadingSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ReederTheme.of(context);
-    final settingsState = ref.watch(settingsProvider);
-    final l10n = AppLocalizations.of(context)!;
+  ConsumerState<ReadingSettingsPage> createState() =>
+      _ReadingSettingsPageState();
+}
 
+class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
+  // Preview locally during a drag. Only the final step needs a database write.
+  int? _fontLevel;
+  int? _heightLevel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ReederTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final notifier = ref.read(settingsProvider.notifier);
     return ReederScaffold(
       navBar: ReederNavBar(
         title: l10n.reading,
         showBackButton: true,
         onBack: () => context.pop(),
       ),
-      body: settingsState.when(
-        data: (settings) =>
-            _buildContent(context, ref, settings, theme, l10n),
-        loading: () => Center(child: Text(l10n.loading)),
-        error: (e, _) => Center(child: Text(l10n.errorWithMessage(e.toString()))),
-      ),
-    );
-  }
-
-  /// `1.0` → `1`, `1.25` → `1.25` — keeps the trailing row compact.
-  static String _formatSpeed(double speed) {
-    final text = speed.toStringAsFixed(2);
-    return text.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-  }
-
-  static String _seconds(int seconds) => '${seconds}s';
-
-  void _showPlaybackSpeedPicker(
-    BuildContext context,
-    WidgetRef ref,
-    AppSettingsTableData settings,
-    AppLocalizations l10n,
-  ) {
-    const options = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-    ReederDialog.show(
-      context: context,
-      builder: (ctx) => ReederDialog(
-        title: l10n.playbackSpeedDefault,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final speed in options)
-              ReederOptionTile(
-                label: '${_formatSpeed(speed)}x',
-                isSelected: (settings.playbackSpeed - speed).abs() < 0.01,
-                onTap: () {
-                  ref.read(settingsProvider.notifier).setPlaybackSpeed(speed);
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showSkipPicker(
-    BuildContext context,
-    WidgetRef ref,
-    AppSettingsTableData settings,
-    AppLocalizations l10n, {
-    required bool forward,
-  }) {
-    final options = forward ? const [10, 15, 30, 45, 60] : const [5, 10, 15, 30];
-    final current =
-        forward ? settings.skipForwardSeconds : settings.skipBackwardSeconds;
-    ReederDialog.show(
-      context: context,
-      builder: (ctx) => ReederDialog(
-        title: forward ? l10n.skipForward : l10n.skipBackward,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final seconds in options)
-              ReederOptionTile(
-                label: _seconds(seconds),
-                isSelected: current == seconds,
-                onTap: () {
-                  final notifier = ref.read(settingsProvider.notifier);
-                  if (forward) {
-                    notifier.setSkipForwardSeconds(seconds);
-                  } else {
-                    notifier.setSkipBackwardSeconds(seconds);
-                  }
-                  Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContent(
-    BuildContext context,
-    WidgetRef ref,
-    AppSettingsTableData settings,
-    ReederThemeData theme,
-    AppLocalizations l10n,
-  ) {
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        const SizedBox(height: AppDimensions.spacingS),
-
-        // ─── FONT SIZE ──────────────────────────────────────
-        ReederSectionHeader(title: l10n.fontSize),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.pagePaddingH,
-            vertical: AppDimensions.spacingS,
-          ),
-          child: Column(
-            children: [
-              ReederSlider(
-                value: settings.fontSizeLevel.toDouble(),
-                min: 0,
-                max: 6,
-                divisions: 6,
-                startLabel: Text(
-                  'A',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: theme.secondaryTextColor,
+      body: ref.watch(settingsProvider).when(
+            loading: () => Center(child: Text(l10n.loading)),
+            error: (_, __) => Center(child: Text(l10n.failedToLoadSettings)),
+            data: (s) {
+              final preview = s.copyWith(
+                  fontSizeLevel: _fontLevel, lineHeightLevel: _heightLevel);
+              return SettingsList(children: [
+                SettingsSection(children: [
+                  Padding(
+                    padding: const EdgeInsets.all(AppDimensions.spacing),
+                    child: Column(children: [
+                      _slider(
+                        l10n.fontSize,
+                        (v) =>
+                            '${s.copyWith(fontSizeLevel: v).fontSize.toInt()} pt',
+                        preview.fontSizeLevel,
+                        6,
+                        (v) => setState(() => _fontLevel = v),
+                        (v) async {
+                          await notifier.setFontSizeLevel(v);
+                          if (mounted && _fontLevel == v) {
+                            setState(() => _fontLevel = null);
+                          }
+                        },
+                      ),
+                      _slider(
+                        l10n.lineHeight,
+                        (v) => '${s.copyWith(lineHeightLevel: v).lineHeight}×',
+                        preview.lineHeightLevel,
+                        4,
+                        (v) => setState(() => _heightLevel = v),
+                        (v) async {
+                          await notifier.setLineHeightLevel(v);
+                          if (mounted && _heightLevel == v) {
+                            setState(() => _heightLevel = null);
+                          }
+                        },
+                      ),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(AppDimensions.spacingM),
+                        decoration: BoxDecoration(
+                          color: theme.isDark
+                              ? theme.backgroundColor
+                              : theme.secondaryBackgroundColor,
+                          borderRadius:
+                              BorderRadius.circular(AppDimensions.radiusM),
+                        ),
+                        child: Text(l10n.previewText,
+                            style: theme.typography.body.copyWith(
+                                fontSize: preview.fontSize,
+                                height: preview.lineHeight)),
+                      ),
+                    ]),
                   ),
-                ),
-                endLabel: Text(
-                  'A',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
-                    color: theme.secondaryTextColor,
+                ]),
+                SettingsSection(title: l10n.reading, children: [
+                  SettingsToggle(
+                    title: l10n.bionicReading,
+                    subtitle: l10n.bionicReadingDesc,
+                    value: s.bionicReading,
+                    onChanged: (_) => notifier.toggleBionicReading(),
                   ),
-                ),
-                onChanged: (value) {
-                  ref
-                      .read(settingsProvider.notifier)
-                      .setFontSizeLevel(value.round());
-                },
-              ),
-              const SizedBox(height: AppDimensions.spacingXS),
-              Text(
-                '${settings.fontSize.toStringAsFixed(0)}pt',
-                style: theme.typography.caption.copyWith(
-                  color: theme.secondaryTextColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // ─── LINE HEIGHT ────────────────────────────────────
-        ReederSectionHeader(title: l10n.lineHeight),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.pagePaddingH,
-            vertical: AppDimensions.spacingS,
-          ),
-          child: Column(
-            children: [
-              ReederSlider(
-                value: settings.lineHeightLevel.toDouble(),
-                min: 0,
-                max: 4,
-                divisions: 4,
-                startLabel: Text(
-                  '≡',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: theme.secondaryTextColor,
+                  SettingsToggle(
+                    title: l10n.fullscreenReading,
+                    subtitle: l10n.fullscreenReadingDesc,
+                    value: s.defaultFullscreenReading,
+                    onChanged: (_) => notifier.toggleDefaultFullscreenReading(),
+                    last: true,
                   ),
-                ),
-                endLabel: Text(
-                  '≡',
-                  style: TextStyle(
-                    fontSize: 22,
-                    color: theme.secondaryTextColor,
+                ]),
+                SettingsSection(title: l10n.podcastPlayback, children: [
+                  SettingsPicker<double>(
+                    title: l10n.playbackSpeedDefault,
+                    value: s.playbackSpeed,
+                    options: const [0.75, 1, 1.25, 1.5, 1.75, 2],
+                    label: (v) =>
+                        '${v.toString().replaceFirst(RegExp(r'\.0$'), '')}×',
+                    onChanged: notifier.setPlaybackSpeed,
                   ),
-                ),
-                onChanged: (value) {
-                  ref
-                      .read(settingsProvider.notifier)
-                      .setLineHeightLevel(value.round());
-                },
-              ),
-              const SizedBox(height: AppDimensions.spacingXS),
-              Text(
-                '${settings.lineHeight.toStringAsFixed(2)}x',
-                style: theme.typography.caption.copyWith(
-                  color: theme.secondaryTextColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // ─── OPTIONS ────────────────────────────────────────
-        ReederSectionHeader(title: l10n.reading),
-
-        ReederListTile(
-          title: l10n.fullscreenReading,
-          subtitle: l10n.fullscreenReadingDesc,
-          trailing: ReederSwitch(
-            value: settings.defaultFullscreenReading,
-            onChanged: (_) {
-              ref
-                  .read(settingsProvider.notifier)
-                  .toggleDefaultFullscreenReading();
+                  SettingsPicker<int>(
+                    title: l10n.skipForward,
+                    value: s.skipForwardSeconds,
+                    options: const [10, 15, 30, 45, 60],
+                    label: (v) => '${v}s',
+                    onChanged: notifier.setSkipForwardSeconds,
+                  ),
+                  SettingsPicker<int>(
+                    title: l10n.skipBackward,
+                    value: s.skipBackwardSeconds,
+                    options: const [5, 10, 15, 30],
+                    label: (v) => '${v}s',
+                    onChanged: notifier.setSkipBackwardSeconds,
+                    last: true,
+                  ),
+                ]),
+              ]);
             },
           ),
-        ),
+    );
+  }
 
-        // ─── PODCAST PLAYBACK ───────────────────────────────
-        ReederSectionHeader(title: l10n.podcastPlayback),
+  Widget _slider(String title, String Function(int) format, int level,
+      int steps, ValueChanged<int> preview, ValueChanged<int> save) {
+    final label = format(level);
+    final theme = ReederTheme.of(context);
+    void change(int value) {
+      preview(value);
+      save(value);
+    }
 
-        ReederListTile(
-          title: l10n.playbackSpeedDefault,
-          trailing: Text(
-            '${_formatSpeed(settings.playbackSpeed)}x',
-            style: theme.typography.body.copyWith(
-              color: theme.secondaryTextColor,
-            ),
-          ),
-          onTap: () => _showPlaybackSpeedPicker(context, ref, settings, l10n),
+    return Semantics(
+      label: title,
+      value: label,
+      increasedValue: level < steps ? format(level + 1) : null,
+      decreasedValue: level > 0 ? format(level - 1) : null,
+      onIncrease: level < steps ? () => change(level + 1) : null,
+      onDecrease: level > 0 ? () => change(level - 1) : null,
+      excludeSemantics: true,
+      child: Column(children: [
+        Row(children: [
+          Expanded(child: Text(title, style: theme.typography.body)),
+          Text(label, style: theme.typography.button),
+        ]),
+        ReederSlider(
+          value: level.toDouble(),
+          max: steps.toDouble(),
+          divisions: steps,
+          onChanged: (v) => preview(v.round()),
+          onChangeEnd: (v) => save(v.round()),
         ),
-        ReederListTile(
-          title: l10n.skipForward,
-          trailing: Text(
-            _seconds(settings.skipForwardSeconds),
-            style: theme.typography.body.copyWith(
-              color: theme.secondaryTextColor,
-            ),
-          ),
-          onTap: () => _showSkipPicker(
-            context,
-            ref,
-            settings,
-            l10n,
-            forward: true,
-          ),
-        ),
-        ReederListTile(
-          title: l10n.skipBackward,
-          trailing: Text(
-            _seconds(settings.skipBackwardSeconds),
-            style: theme.typography.body.copyWith(
-              color: theme.secondaryTextColor,
-            ),
-          ),
-          onTap: () => _showSkipPicker(
-            context,
-            ref,
-            settings,
-            l10n,
-            forward: false,
-          ),
-        ),
-
-        // ─── PREVIEW ────────────────────────────────────────
-        ReederSectionHeader(title: l10n.preview),
-
-        Padding(
-          padding: const EdgeInsets.all(AppDimensions.pagePaddingH),
-          child: Container(
-            padding: const EdgeInsets.all(AppDimensions.spacing),
-            decoration: BoxDecoration(
-              color: theme.secondaryBackgroundColor,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-            ),
-            child: Text(
-              l10n.previewText,
-              style: TextStyle(
-                fontSize: settings.fontSize,
-                height: settings.lineHeight,
-                color: theme.primaryTextColor,
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: AppDimensions.spacingXXL),
-      ],
+      ]),
     );
   }
 }

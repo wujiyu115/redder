@@ -6,7 +6,6 @@ import 'package:flutter/widgets.dart';
 import '../../app.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/background_refresh_service.dart';
-import '../../data/services/content_expiry_service.dart';
 import '../../data/services/notification_service.dart';
 import '../constants/app_colors.dart';
 import '../database/app_database.dart';
@@ -90,7 +89,7 @@ class _ReederBootstrapState extends State<ReederBootstrap> {
       developer.log('Notification init failed: $e', name: 'Reeder.Startup');
     }
 
-    // Load persisted settings to drive background refresh + content expiry.
+    // Load persisted settings to drive background refresh.
     BootProgress.mark('settings');
     final settings = await SettingsRepository().getSettings();
 
@@ -118,11 +117,6 @@ class _ReederBootstrapState extends State<ReederBootstrap> {
       );
       BackgroundRefreshService.pause();
     }
-
-    // Schedule periodic cleanup of articles older than contentExpiryDays.
-    // Runs once at startup and then every 24h.
-    BootProgress.mark('cleanup');
-    ContentExpiryService.schedule(settings.contentExpiryDays);
 
     BootProgress.mark('ready');
   }

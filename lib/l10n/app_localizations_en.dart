@@ -26,6 +26,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings => 'Settings';
 
   @override
+  String get appearanceAndReading => 'Appearance & Reading';
+
+  @override
+  String get accountsAndData => 'Accounts & Data';
+
+  @override
+  String get resetSettingsMessage =>
+      'Restore default preferences? Your accounts, subscriptions and articles will be kept.';
+
+  @override
+  String get dataCleared => 'Local data cleared';
+
+  @override
   String get appearance => 'Appearance';
 
   @override
@@ -224,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will permanently delete all feeds, articles, tags, and settings. This action cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';

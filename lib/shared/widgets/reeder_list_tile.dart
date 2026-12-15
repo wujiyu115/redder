@@ -15,6 +15,7 @@ class ReederListTile extends StatefulWidget {
 
   /// Title text.
   final String title;
+  final Color? titleColor;
 
   /// Subtitle text.
   final String? subtitle;
@@ -47,6 +48,7 @@ class ReederListTile extends StatefulWidget {
     super.key,
     this.leading,
     required this.title,
+    this.titleColor,
     this.subtitle,
     this.trailing,
     this.onTap,
@@ -94,7 +96,7 @@ class _ReederListTileState extends State<ReederListTile> {
         duration: AppDurations.micro,
         color: _isPressed
             ? theme.separatorColor.withValues(alpha: 0.3)
-            : (widget.backgroundColor ?? theme.backgroundColor),
+            : (widget.backgroundColor ?? const Color(0x00000000)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -132,10 +134,8 @@ class _ReederListTileState extends State<ReederListTile> {
                           style: theme.typography.body.copyWith(
                             color: widget.disabled
                                 ? theme.tertiaryTextColor
-                                : theme.primaryTextColor,
+                                : widget.titleColor ?? theme.primaryTextColor,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         if (widget.subtitle != null) ...[
                           const SizedBox(height: 2),
@@ -144,8 +144,6 @@ class _ReederListTileState extends State<ReederListTile> {
                             style: theme.typography.caption.copyWith(
                               color: theme.secondaryTextColor,
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ],
@@ -155,7 +153,14 @@ class _ReederListTileState extends State<ReederListTile> {
                   // Trailing widget
                   if (widget.trailing != null) ...[
                     const SizedBox(width: AppDimensions.spacingS),
-                    widget.trailing!,
+                    if (widget.trailing is Text)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * 0.36),
+                        child: widget.trailing!,
+                      )
+                    else
+                      widget.trailing!,
                   ],
 
                   // Disclosure indicator

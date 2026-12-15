@@ -128,6 +128,30 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get settings;
 
+  /// No description provided for @appearanceAndReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Reading'**
+  String get appearanceAndReading;
+
+  /// No description provided for @accountsAndData.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts & Data'**
+  String get accountsAndData;
+
+  /// No description provided for @resetSettingsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore default preferences? Your accounts, subscriptions and articles will be kept.'**
+  String get resetSettingsMessage;
+
+  /// No description provided for @dataCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Local data cleared'**
+  String get dataCleared;
+
   /// No description provided for @appearance.
   ///
   /// In en, this message translates to:
@@ -515,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will permanently delete all feeds, articles, tags, and settings. This action cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.

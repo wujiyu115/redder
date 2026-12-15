@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/app.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/features/podcast_player/full_player_page.dart';
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/data/services/podcast_service.dart';
@@ -48,6 +51,24 @@ void main() {
       overrides: [podcastControllerProvider.overrideWith((ref) => fake)],
     );
   }
+
+  testWidgets('mini player opens the full player via the app router',
+      (tester) async {
+    await tester.runAsync(AppDatabase.initializeForTesting);
+    addTearDown(AppDatabase.shutdown);
+    final fake = _FakeController(const PodcastPlayerState(
+      status: PlaybackStatus.paused,
+      episodeTitle: 'Episode One',
+    ));
+    final container = containerWith(fake);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Episode One'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullPlayerPage), findsOneWidget);
+  });
 
   testWidgets('renders episode and feed title when active', (tester) async {
     final fake = _FakeController(const PodcastPlayerState(

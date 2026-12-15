@@ -10,7 +10,6 @@ import 'shared/providers/theme_provider.dart';
 import 'shared/providers/settings_provider.dart';
 import 'shared/widgets/sync_lifecycle_bridge.dart';
 import 'features/podcast_player/mini_player.dart';
-import 'features/podcast_player/full_player_page.dart';
 import 'features/podcast_player/podcast_controller.dart';
 
 /// Reeder App root widget.
@@ -25,12 +24,12 @@ class ReederApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(themeModeProvider);
     // Keeps imageCacheSizeCapEnforcerProvider alive so the on-disk image
     // cache cap is re-enforced whenever settings load or the cap changes.
     ref.watch(imageCacheSizeCapEnforcerProvider);
     final theme = ref.watch(currentThemeProvider);
-    final playerState = ref.watch(podcastControllerProvider);
+    final showMiniPlayer =
+        ref.watch(podcastControllerProvider.select((state) => state.isActive));
 
     return _AnimatedThemeSwitcher(
       theme: theme,
@@ -65,7 +64,7 @@ class ReederApp extends ConsumerWidget {
           return MediaQuery(
             data: mediaQuery.copyWith(textScaler: clampedTextScaler),
             child: _AppShell(
-              showMiniPlayer: playerState.isActive,
+              showMiniPlayer: showMiniPlayer,
               child: SyncLifecycleBridge(
                 child: child ?? const SizedBox.shrink(),
               ),
@@ -77,11 +76,7 @@ class ReederApp extends ConsumerWidget {
   }
 }
 
-/// Animated theme switcher that crossfades between themes.
-///
-/// When the [theme] changes, the old theme fades out and the new
-/// theme fades in over [duration] (default 300ms), providing a
-/// smooth visual transition.
+/// Keep one router and one sync lifecycle mounted throughout the fade.
 class _AnimatedThemeSwitcher extends StatefulWidget {
   final ReederThemeData theme;
   final Duration duration;
@@ -99,41 +94,17 @@ class _AnimatedThemeSwitcher extends StatefulWidget {
 
 class _AnimatedThemeSwitcherState extends State<_AnimatedThemeSwitcher>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-  ReederThemeData? _oldTheme;
-  ReederThemeData? _newTheme;
-  bool _isTransitioning = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: widget.duration,
-      vsync: this,
-    );
-    _animation = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() {
-          _isTransitioning = false;
-          _oldTheme = null;
-        });
-      }
-    });
-  }
+  late final _controller = AnimationController(
+    duration: widget.duration,
+    vsync: this,
+    value: 1,
+  );
 
   @override
   void didUpdateWidget(_AnimatedThemeSwitcher oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.theme != oldWidget.theme) {
-      _oldTheme = oldWidget.theme;
-      _newTheme = widget.theme;
-      _isTransitioning = true;
-      _controller.forward(from: 0.0);
+      _controller.forward(from: 0);
     }
   }
 
@@ -145,45 +116,13 @@ class _AnimatedThemeSwitcherState extends State<_AnimatedThemeSwitcher>
 
   @override
   Widget build(BuildContext context) {
-    if (_isTransitioning && _oldTheme != null && _newTheme != null) {
-      return AnimatedBuilder(
-        animation: _animation,
-        builder: (context, child) {
-          return Stack(
-            alignment: Alignment.topLeft,
-            children: [
-              // Old theme (fading out)
-              Opacity(
-                opacity: 1.0 - _animation.value,
-                child: ReederTheme(
-                  data: _oldTheme!,
-                  child: ColoredBox(
-                    color: _oldTheme!.backgroundColor,
-                    child: child!,
-                  ),
-                ),
-              ),
-              // New theme (fading in)
-              Opacity(
-                opacity: _animation.value,
-                child: ReederTheme(
-                  data: _newTheme!,
-                  child: ColoredBox(
-                    color: _newTheme!.backgroundColor,
-                    child: child,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-        child: widget.child,
-      );
-    }
-
     return ReederTheme(
       data: widget.theme,
-      child: widget.child,
+      child: AnimatedContainer(
+        duration: widget.duration,
+        color: widget.theme.backgroundColor,
+        child: FadeTransition(opacity: _controller, child: widget.child),
+      ),
     );
   }
 }
@@ -246,24 +185,7 @@ class _AppShellState extends ConsumerState<_AppShell>
   }
 
   void _openFullPlayer() {
-    Navigator.of(context).push(
-      PageRouteBuilder(
-        pageBuilder: (_, animation, __) {
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeInOut,
-            )),
-            child: const FullPlayerPage(),
-          );
-        },
-        transitionDuration: AppDurations.miniPlayerExpand,
-        reverseTransitionDuration: AppDurations.miniPlayerExpand,
-      ),
-    );
+    ref.read(appRouterProvider).push('/podcast-player');
   }
 
   @override

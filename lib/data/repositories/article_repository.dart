@@ -54,7 +54,12 @@ class ArticleRepository {
     bool oldestFirst = false,
     int? accountId,
   }) {
-    return _localDs.getByFeedId(feedId, limit: limit, offset: offset, unreadOnly: unreadOnly, oldestFirst: oldestFirst, accountId: accountId);
+    return _localDs.getByFeedId(feedId,
+        limit: limit,
+        offset: offset,
+        unreadOnly: unreadOnly,
+        oldestFirst: oldestFirst,
+        accountId: accountId);
   }
 
   /// Gets articles by content type (for category timelines).
@@ -66,7 +71,12 @@ class ArticleRepository {
     bool oldestFirst = false,
     int? accountId,
   }) {
-    return _localDs.getByContentType(type, limit: limit, offset: offset, unreadOnly: unreadOnly, oldestFirst: oldestFirst, accountId: accountId);
+    return _localDs.getByContentType(type,
+        limit: limit,
+        offset: offset,
+        unreadOnly: unreadOnly,
+        oldestFirst: oldestFirst,
+        accountId: accountId);
   }
 
   /// Gets articles for multiple feeds (for folder timelines).
@@ -78,11 +88,17 @@ class ArticleRepository {
     bool oldestFirst = false,
     int? accountId,
   }) {
-    return _localDs.getByFeedIds(feedIds, limit: limit, offset: offset, unreadOnly: unreadOnly, oldestFirst: oldestFirst, accountId: accountId);
+    return _localDs.getByFeedIds(feedIds,
+        limit: limit,
+        offset: offset,
+        unreadOnly: unreadOnly,
+        oldestFirst: oldestFirst,
+        accountId: accountId);
   }
 
   /// Searches articles by title, optionally filtered by [accountId].
-  Future<List<FeedItem>> searchArticles(String query, {int limit = 50, int? accountId}) {
+  Future<List<FeedItem>> searchArticles(String query,
+      {int limit = 50, int? accountId}) {
     return _localDs.search(query, limit: limit, accountId: accountId);
   }
 
@@ -95,6 +111,12 @@ class ArticleRepository {
   Future<int> getUnreadCount(int feedId, {int? accountId}) {
     return _localDs.unreadCountForFeed(feedId, accountId: accountId);
   }
+
+  Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
+    int? accountId,
+    DateTime? since,
+  }) =>
+      _localDs.unreadSummary(accountId: accountId, since: since);
 
   /// Gets unread counts for multiple feeds in a single query.
   ///
@@ -138,7 +160,8 @@ class ArticleRepository {
     int limit = 50,
     required int? accountId,
   }) {
-    return _localDs.getByIds(ids, offset: offset, limit: limit, accountId: accountId);
+    return _localDs.getByIds(ids,
+        offset: offset, limit: limit, accountId: accountId);
   }
 
   /// Reads a timeline page. The full article is loaded by ID in the reader.
@@ -151,8 +174,14 @@ class ArticleRepository {
     List<int>? feedIds,
     ContentType? contentType,
     int? tagId,
+    FeedItem? after,
+    DateTime? since,
+    bool includeContent = false,
   }) {
     return _localDs.getTimelinePage(
+      after: after,
+      since: since,
+      includeContent: includeContent,
       offset: offset,
       limit: limit,
       oldestFirst: oldestFirst,
@@ -164,24 +193,30 @@ class ArticleRepository {
     );
   }
 
-  /// Resolves the next (older) article id in the same timeline scope,
-  /// published before [currentId]. See [ArticleLocalDataSource.getNextArticleId]
-  /// for supported [timelineId] prefixes.
+  /// Resolves the next visible article in timeline order.
   Future<int?> getNextArticleId(
     int currentId, {
     required String timelineId,
     required int? accountId,
+    bool oldestFirst = false,
+    bool unreadOnly = false,
+    DateTime? since,
   }) {
     return _localDs.getNextArticleId(
       currentId,
+      oldestFirst: oldestFirst,
+      unreadOnly: unreadOnly,
+      since: since,
       timelineId: timelineId,
       accountId: accountId,
     );
   }
 
   /// Gets all starred articles, optionally filtered by [accountId].
-  Future<List<FeedItem>> getStarredArticles({int? limit, int? offset, int? accountId}) {
-    return _localDs.getStarred(limit: limit, offset: offset, accountId: accountId);
+  Future<List<FeedItem>> getStarredArticles(
+      {int? limit, int? offset, int? accountId}) {
+    return _localDs.getStarred(
+        limit: limit, offset: offset, accountId: accountId);
   }
 
   /// Gets all unread article IDs, optionally filtered by [accountId].
