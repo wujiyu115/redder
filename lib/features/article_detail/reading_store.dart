@@ -19,9 +19,9 @@ final continueReadingProvider = FutureProvider.autoDispose
   final db = AppDatabase.instance;
   final p = db.readingPositions;
   final a = db.feedItems;
-  final query = db.select(p).join([
-    innerJoin(a, a.id.equalsExp(p.articleId), useColumns: false),
-  ])
+  // Keep the small progress table first, even with an account index on articles.
+  final query = db.select(p).join([crossJoin(a, useColumns: false)])
+    ..where(a.id.equalsExp(p.articleId))
     ..addColumns([a.title, a.feedId])
     ..where(accountId == null
         ? a.accountId.isNull()
