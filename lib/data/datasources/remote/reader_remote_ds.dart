@@ -63,6 +63,10 @@ class ReaderRemoteDataSource {
     await _api.renameSubscription(streamId, newTitle);
   }
 
+  Future<void> moveSubscription(String streamId,
+          {String? addLabel, String? removeLabel}) =>
+      _api.moveSubscription(streamId, addLabel: addLabel, removeLabel: removeLabel);
+
   /// Gets the list of tags (folders).
   Future<List<GReaderTag>> getTags() async {
     return await _api.getTagList();

@@ -209,16 +209,18 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       throw StateError('Not authenticated');
     }
 
+    final remote = _remoteDataSource!;
     final streamId = _convertFeedIdToStreamId(feedRemoteId);
     final label = folderId != null ? _convertFolderIdToLabel(folderId) : null;
-
-    // Reader uses tags for folders, so we edit the subscription's tags
-    // This is a simplified approach - in practice, you might need to handle
-    // removing old labels and adding new ones
-    await _remoteDataSource!.editTags(
-      [streamId],
-      addTag: label,
-    );
+    final feed = (await remote.getSubscriptions()).firstWhere((s) => s.id == streamId);
+    final previous = feed.categories.firstOrNull?.id;
+    if (previous != null && _convertLabelToFolderId(previous) == folderId) return;
+    await remote.moveSubscription(streamId, addLabel: label, removeLabel: previous);
+    if (label == null) {
+      // Miniflux requires a category and may silently ignore removing the last one.
+      final updated = (await remote.getSubscriptions()).firstWhere((s) => s.id == streamId);
+      if (updated.categories.isNotEmpty) throw StateError('Server requires a folder');
+    }
   }
 
   @override
@@ -240,20 +242,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       throw StateError('Not authenticated');
     }
 
-    // Reader doesn't have a direct create folder API
-    // Folders are created implicitly when you add a subscription with a label
-    // For now, we'll create a tag that acts as a folder
-    final label = "user/-/label/$name";
-    await _remoteDataSource!.editTags([], addTag: label);
-
-    // Refresh to get the created folder
-    final tags = await _remoteDataSource!.getTags();
-    final newFolder = tags.firstWhere(
-      (tag) => tag.id == label,
-      orElse: () => throw StateError('Failed to retrieve created folder'),
-    );
-
-    return _convertTagToSyncFolder(newFolder);
+    throw UnsupportedError('Reader creates labels with the first subscription');
   }
 
   @override
@@ -908,7 +897,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   String _convertFolderIdToLabel(String folderId) {
     // Folder ID format: folder/FolderName
     // Label format: user/-/label/FolderName
-    final folderName = folderId.startsWith('folder/') ? folderId.substring(7) : folderId;
+    final normalized = _convertLabelToFolderId(folderId);
+    final folderName = normalized.startsWith('folder/') ? normalized.substring(7) : normalized;
     return 'user/-/label/$folderName';
   }
 

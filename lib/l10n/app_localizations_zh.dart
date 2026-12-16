@@ -994,7 +994,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get freshRssDesc => '服务器地址、用户名和密码';
 
   @override
-  String get readerDesc => '服务器地址、用户名和密码';
+  String get readerDesc => 'Miniflux 等服务的 Google Reader API';
+
+  @override
+  String get readerFolderHint => '移入第一条订阅后，分组会同步到服务器。';
 
   @override
   String signInWith(String service) {

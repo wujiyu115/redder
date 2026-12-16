@@ -723,6 +723,11 @@ class SourceListPage extends ConsumerWidget {
     ReederThemeData theme,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    void move(int? folderId) {
+      _runDestructive(context, ref, l10n, () => ref
+          .read(sourceListControllerProvider.notifier)
+          .moveFeedToFolder(feed.id, folderId));
+    }
     ReederDialog.show(
       context: context,
       builder: (ctx) => ReederDialog(
@@ -735,9 +740,7 @@ class SourceListPage extends ConsumerWidget {
               label: l10n.noFolder,
               isSelected: feed.folderId == null,
               onTap: () {
-                ref
-                    .read(sourceListControllerProvider.notifier)
-                    .moveFeedToFolder(feed.id, null);
+                move(null);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -747,9 +750,7 @@ class SourceListPage extends ConsumerWidget {
                 label: folder.name,
                 isSelected: feed.folderId == folder.id,
                 onTap: () {
-                  ref
-                      .read(sourceListControllerProvider.notifier)
-                      .moveFeedToFolder(feed.id, folder.id);
+                  move(folder.id);
                   Navigator.of(ctx).pop();
                 },
               ),
@@ -772,7 +773,8 @@ class SourceListPage extends ConsumerWidget {
 
     void submit(String name) {
       if (name.isEmpty) return;
-      ref.read(sourceListControllerProvider.notifier).renameFeed(feed.id, name);
+      _runDestructive(context, ref, l10n, () => ref
+          .read(sourceListControllerProvider.notifier).renameFeed(feed.id, name));
       Navigator.of(context).pop();
     }
 
@@ -865,15 +867,20 @@ class SourceListPage extends ConsumerWidget {
       Navigator.of(context).pop();
     }
 
+    final reader = ref.read(activeAccountInfoProvider).valueOrNull?.serviceType ==
+        SyncServiceType.reader;
     ReederDialog.show(
       context: context,
       builder: (ctx) => ReederDialog(
         title: l10n.newFolder,
-        content: _TextInputDialogContent(
-          key: key,
-          placeholder: l10n.folderName,
-          onSubmit: submit,
-        ),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          _TextInputDialogContent(
+            key: key,
+            placeholder: l10n.folderName,
+            onSubmit: submit,
+          ),
+          if (reader) Text(l10n.readerFolderHint, style: theme.typography.caption),
+        ]),
         actions: [
           ReederDialogAction(label: l10n.cancel),
           ReederDialogAction(
@@ -900,7 +907,8 @@ class SourceListPage extends ConsumerWidget {
 
     void submit(String name) {
       if (name.isEmpty) return;
-      ref.read(sourceListControllerProvider.notifier).renameFolder(folder.id, name);
+      _runDestructive(context, ref, l10n, () => ref
+          .read(sourceListControllerProvider.notifier).renameFolder(folder.id, name));
       Navigator.of(context).pop();
     }
 

@@ -161,7 +161,7 @@ class GoogleReaderApi {
       }
 
       if (label != null) {
-        formData['a'] = 'user/-/label/$label';
+        formData['a'] = label.startsWith('user/') ? label : 'user/-/label/$label';
       }
 
       await _postForm('/reader/api/0/subscription/edit', formData);
@@ -218,6 +218,16 @@ class GoogleReaderApi {
   }
 
   // ─── Tags/Labels (Folders) ──────────────────────────────────────────
+
+  Future<void> moveSubscription(String streamId,
+      {String? addLabel, String? removeLabel}) async {
+    await _postForm('/reader/api/0/subscription/edit', {
+      's': streamId,
+      'ac': 'edit',
+      if (addLabel != null) 'a': addLabel,
+      if (removeLabel != null) 'r': removeLabel,
+    });
+  }
 
   /// GET /reader/api/0/tag/list?output=json
   Future<List<GReaderTag>> getTagList() async {

@@ -57,6 +57,25 @@ void main() {
     await expectLater(api.getTagList(), throwsA(isA<TypeError>()));
   });
 
+  test('moves use subscription/edit and send one complete label per field',
+      () async {
+    api = buildApi((_) => 'OK');
+    await api.moveSubscription('feed/7',
+        addLabel: 'user/-/label/News/技术', removeLabel: 'user/2/label/Old');
+    expect(adapter.requests.single.uri.path, '/reader/api/0/subscription/edit');
+    expect(Uri.splitQueryString(adapter.requestBodies.single), {
+      's': 'feed/7',
+      'ac': 'edit',
+      'a': 'user/-/label/News/技术',
+      'r': 'user/2/label/Old',
+      'T': 'token',
+    });
+    await api.addSubscription('https://example.org/feed',
+        label: 'user/-/label/News');
+    expect(Uri.splitQueryString(adapter.requestBodies.last)['a'],
+        'user/-/label/News');
+  });
+
   group('getStreamContents', () {
     test('sends `ot` as unix seconds, not milliseconds', () async {
       api = buildApi((_) => {'id': 'stream', 'items': <dynamic>[]});

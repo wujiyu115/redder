@@ -16,6 +16,7 @@ import '../podcast_player/auto_downloads.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/feed_refresh_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
+import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
@@ -353,17 +354,21 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
 
   /// Deletes a folder and moves its feeds to root (with remote sync).
   Future<void> deleteFolder(int folderId) async {
-    // Move all feeds in this folder to root
-    final feedsInFolder =
-        await _feedRepo.getFeedsByFolder(folderId, accountId: _activeAccountId);
-    for (final feed in feedsInFolder) {
-      await _syncBridge.moveFeedWithSync(feed.id, null,
-          accountId: _activeAccountId);
+    final owner = _activeAccountId;
+    final reader = owner != null &&
+        (await _ref.read(syncLocalDataSourceProvider).getAccountById(owner))
+            ?.serviceType == SyncServiceType.reader.index;
+    if (!mounted) return;
+    // Reader servers reassign subscriptions when disabling the label.
+    if (owner != null && !reader) {
+      final feeds = await _feedRepo.getFeedsByFolder(folderId, accountId: owner);
+      for (final feed in feeds) {
+        await _syncBridge.moveFeedWithSync(feed.id, null, accountId: owner);
+      }
     }
-
-    // Delete the folder (with remote sync)
-    await _syncBridge.deleteFolderWithSync(folderId,
-        accountId: _activeAccountId);
+    await _syncBridge.deleteFolderWithSync(folderId, accountId: owner);
+    if (!mounted) return;
+    if (reader) return triggerSync();
     await _loadData();
   }
 

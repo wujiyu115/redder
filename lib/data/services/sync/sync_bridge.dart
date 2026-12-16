@@ -76,7 +76,8 @@ class SyncBridge {
         remoteId: remote.remoteId,
       ));
     } catch (_) {
-      await _syncQueue.enqueue(activeAccountId, SyncQueueAction.addFeed, [feedUrl]);
+      await _syncQueue
+          .enqueue(activeAccountId, SyncQueueAction.addFeed, [feedUrl]);
     }
     return feed;
   }
@@ -110,62 +111,59 @@ class SyncBridge {
     await _feedRepo.deleteFeed(feedId);
   }
 
-  /// Renames a feed locally and syncs to remote service.
-  Future<void> renameFeedWithSync(int feedId, String newTitle,
-      {int? accountId}) async {
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // 1. Rename locally
-    await _feedRepo.renameFeed(feedId, newTitle, accountId: activeAccountId);
-
-    // 2. Push to remote
-    final service = _activeService;
-    if (service != null && activeAccountId != null) {
-      final remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
-      if (remoteId != null) {
-        _pushRemoteAsync(() async {
-          try {
-            await service.renameFeed(remoteId, newTitle);
-            _log.info(
-                'renameFeedWithSync: remote push succeeded for feed $feedId');
-          } catch (e) {
-            _log.error('renameFeedWithSync: remote push failed', error: e);
-          }
-        });
-      }
-    }
+  Future<SyncService> _requireService(int owner) async {
+    final service = await _serviceFor(owner);
+    if (service == null) throw StateError('Sync unavailable');
+    return service;
   }
 
-  /// Moves a feed to a folder locally and syncs to remote service.
-  Future<void> moveFeedWithSync(int feedId, int? folderId,
+  Future<void> renameFeedWithSync(int feedId, String newTitle,
       {int? accountId}) async {
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // 1. Move locally
-    await _feedRepo.moveFeedToFolder(feedId, folderId,
-        accountId: activeAccountId);
-
-    // 2. Push to remote
-    final service = _activeService;
-    if (service != null && activeAccountId != null) {
-      final feedRemoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
-      String? folderRemoteId;
-      if (folderId != null) {
-        folderRemoteId =
-            await _getRemoteId(activeAccountId, 'folder', folderId);
-      }
-      if (feedRemoteId != null) {
-        _pushRemoteAsync(() async {
-          try {
-            await service.moveFeed(feedRemoteId, folderRemoteId);
-            _log.info(
-                'moveFeedWithSync: remote push succeeded for feed $feedId');
-          } catch (e) {
-            _log.error('moveFeedWithSync: remote push failed', error: e);
-          }
-        });
+    final owner = accountId ?? await _getActiveAccountId();
+    if (owner != null) {
+      final remoteId = await _getRemoteId(owner, 'feed', feedId);
+      if (remoteId != null) {
+        await (await _requireService(owner)).renameFeed(remoteId, newTitle);
       }
     }
+    await _feedRepo.renameFeed(feedId, newTitle, accountId: owner);
+  }
+
+  Future<void> moveFeedWithSync(int feedId, int? folderId,
+      {int? accountId}) async {
+    final owner = accountId ?? await _getActiveAccountId();
+    if (owner != null) {
+      final feed = await _getRemoteId(owner, 'feed', feedId);
+      if (feed == null) throw StateError('Subscription has not synced yet');
+      final service = await _requireService(owner);
+      String? target;
+      if (folderId != null) {
+        target = await _getRemoteId(owner, 'folder', folderId);
+        if (target == null && service.serviceType == SyncServiceType.reader) {
+          final db = AppDatabase.instance;
+          final folder = await (db.select(db.folders)
+                ..where(
+                    (f) => f.id.equals(folderId) & f.accountId.equals(owner)))
+              .getSingle();
+          target = 'folder/${folder.name}';
+        }
+        if (target == null) throw StateError('Folder has not synced yet');
+      }
+      await service.moveFeed(feed, target);
+      if (folderId != null && service.serviceType == SyncServiceType.reader) {
+        await _mapFolder(owner, folderId, target!);
+      }
+    }
+    await _feedRepo.moveFeedToFolder(feedId, folderId, accountId: owner);
+  }
+
+  Future<void> _mapFolder(int owner, int id, String remoteId) async {
+    await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
+      accountId: owner,
+      localType: 'folder',
+      localId: id,
+      remoteId: remoteId,
+    ));
   }
 
   // ─── Folder Operations ────────────────────────────────────
@@ -189,9 +187,11 @@ class SyncBridge {
           ..where((t) => t.id.equals(folderId)))
         .getSingle();
 
-    // 2. Push to remote
+    // Reader creates a label when the first subscription is moved into it.
     final service = _activeService;
-    if (service != null && activeAccountId != null) {
+    if (service != null &&
+        activeAccountId != null &&
+        service.serviceType != SyncServiceType.reader) {
       _pushRemoteAsync(() async {
         try {
           final syncFolder = await service.createFolder(name);
@@ -215,62 +215,47 @@ class SyncBridge {
   /// Deletes a folder locally and syncs to remote service.
   Future<void> deleteFolderWithSync(int folderId, {int? accountId}) async {
     final db = AppDatabase.instance;
-    final service = _activeService;
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // Get remote ID before deleting
-    String? remoteId;
-    if (service != null && activeAccountId != null) {
-      remoteId = await _getRemoteId(activeAccountId, 'folder', folderId);
+    final owner = accountId ?? await _getActiveAccountId();
+    if (owner != null) {
+      final remoteId = await _getRemoteId(owner, 'folder', folderId);
+      if (remoteId != null) {
+        await (await _requireService(owner)).deleteFolder(remoteId);
+      }
     }
-
-    // 1. Delete locally
-    await (db.delete(db.folders)..where((t) => t.id.equals(folderId))).go();
-
-    // 2. Push to remote
-    if (service != null && remoteId != null) {
-      _pushRemoteAsync(() async {
-        try {
-          await service.deleteFolder(remoteId!);
-          _log.info(
-              'deleteFolderWithSync: remote push succeeded for folder $folderId');
-        } catch (e) {
-          _log.error('deleteFolderWithSync: remote push failed', error: e);
-        }
-      });
-    }
+    await db.transaction(() async {
+      await (db.update(db.feeds)
+            ..where((f) =>
+                f.folderId.equals(folderId) &
+                f.accountId.equalsNullable(owner)))
+          .write(const FeedsCompanion(folderId: Value(null)));
+      await (db.delete(db.folders)
+            ..where((f) =>
+                f.id.equals(folderId) & f.accountId.equalsNullable(owner)))
+          .go();
+    });
   }
 
   /// Renames a folder locally and syncs to remote service.
   Future<void> renameFolderWithSync(int folderId, String newName,
       {int? accountId}) async {
     final db = AppDatabase.instance;
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // 1. Rename locally
-    await (db.update(db.folders)..where((t) => t.id.equals(folderId))).write(
-      FoldersCompanion(
-        name: Value(newName),
-        updatedAt: Value(DateTime.now()),
-      ),
-    );
-
-    // 2. Push to remote
-    final service = _activeService;
-    if (service != null && activeAccountId != null) {
-      final remoteId = await _getRemoteId(activeAccountId, 'folder', folderId);
+    final owner = accountId ?? await _getActiveAccountId();
+    if (owner != null) {
+      final remoteId = await _getRemoteId(owner, 'folder', folderId);
       if (remoteId != null) {
-        _pushRemoteAsync(() async {
-          try {
-            await service.renameFolder(remoteId, newName);
-            _log.info(
-                'renameFolderWithSync: remote push succeeded for folder $folderId');
-          } catch (e) {
-            _log.error('renameFolderWithSync: remote push failed', error: e);
-          }
-        });
+        final service = await _requireService(owner);
+        await service.renameFolder(remoteId, newName);
+        if (service.serviceType == SyncServiceType.reader) {
+          await _mapFolder(owner, folderId, 'folder/$newName');
+        }
       }
     }
+    await (db.update(db.folders)
+          ..where(
+              (t) => t.id.equals(folderId) & t.accountId.equalsNullable(owner)))
+        .write(
+      FoldersCompanion(name: Value(newName), updatedAt: Value(DateTime.now())),
+    );
   }
 
   // ─── Article State Operations ─────────────────────────────
@@ -377,8 +362,9 @@ class SyncBridge {
     if (activeAccountId != null) {
       final remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
       if (remoteId != null) {
-        await _syncEngine.pushStateChange(SyncQueueAction.markFeedRead,
-            [remoteId], accountId: activeAccountId);
+        await _syncEngine.pushStateChange(
+            SyncQueueAction.markFeedRead, [remoteId],
+            accountId: activeAccountId);
       }
     }
   }
@@ -398,7 +384,8 @@ class SyncBridge {
       final remoteIds = await _resolveRemoteIds(
           activeAccountId, 'feed', feeds.map((feed) => feed.id).toList());
       if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(SyncQueueAction.markFeedRead, remoteIds,
+        await _syncEngine.pushStateChange(
+            SyncQueueAction.markFeedRead, remoteIds,
             accountId: activeAccountId);
       }
     }

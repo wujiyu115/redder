@@ -1014,7 +1014,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get freshRssDesc => 'Server URL, username & password';
 
   @override
-  String get readerDesc => 'Server URL, username & password';
+  String get readerDesc => 'Google Reader API for Miniflux and other services';
+
+  @override
+  String get readerFolderHint =>
+      'Move a subscription into this folder to sync it to the server.';
 
   @override
   String signInWith(String service) {

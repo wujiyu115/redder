@@ -1949,8 +1949,14 @@ abstract class AppLocalizations {
   /// No description provided for @readerDesc.
   ///
   /// In en, this message translates to:
-  /// **'Server URL, username & password'**
+  /// **'Google Reader API for Miniflux and other services'**
   String get readerDesc;
+
+  /// No description provided for @readerFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move a subscription into this folder to sync it to the server.'**
+  String get readerFolderHint;
 
   /// No description provided for @signInWith.
   ///
