@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'package:flutter/services.dart';
+import '../../core/database/app_database.dart' show PodcastPreference;
 import 'package:just_audio/just_audio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -178,6 +181,44 @@ class PodcastPlayerState {
 /// - Position/duration/buffered streams
 class PodcastService {
   final AudioPlayer _player = AudioPlayer();
+  static const _effects = MethodChannel('reeder/show_effects');
+  static bool get canSkipSilence => Platform.isAndroid;
+  static bool _unavailable = false;
+  static Future<bool> supportsDynamics() async {
+    if (!Platform.isAndroid || _unavailable) return false;
+    try {
+      return await _effects.invokeMethod<bool>('supported') == true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  bool _attached = false;
+  Future<void> setShowEffects(PodcastPreference? prefs) async {
+    if (!Platform.isAndroid) return;
+    final generation = _generation;
+    final skip = prefs?.skipSilence ?? false;
+    if (skip != _player.skipSilenceEnabled) {
+      try {
+        await _player.setSkipSilenceEnabled(skip);
+      } on Exception {
+        // Playback can continue on decoders without silence skipping.
+      }
+    }
+    if (generation != _generation) return;
+    final voice = prefs?.enhanceVoice ?? false;
+    final level = prefs?.levelVolume ?? false;
+    if (!_attached && (!voice && !level || _unavailable)) return;
+    try {
+      _attached = voice || level;
+      await _effects.invokeMethod<void>('apply', {
+        'session': _player.androidAudioSessionId, 'voice': voice, 'level': level,
+      });
+    } on Exception {
+      _attached = false;
+      _unavailable = true;
+    }
+  }
 
   /// Live-reads the persisted playback speed, applied at play/resume start.
   double? _showSpeed;
@@ -265,6 +306,7 @@ class PodcastService {
     List<PodcastChapter>? chapters,
     Duration? startPosition,
     double? showSpeed,
+    PodcastPreference? effects,
   }) async {
     _showSpeed = showSpeed;
     final generation = ++_generation;
@@ -286,6 +328,8 @@ class PodcastService {
       if (generation != _generation) return;
       _state = _state.copyWith(duration: duration ?? Duration.zero);
 
+      await setShowEffects(effects);
+      if (generation != _generation) return;
       // Apply persisted playback speed before playback begins.
       final speed = _showSpeed ?? _getPlaybackSpeed?.call() ?? 1.0;
       await _player.setSpeed(speed.clamp(0.5, 3.0));
@@ -393,6 +437,8 @@ class PodcastService {
   /// Stops playback and resets state.
   Future<void> stop() async {
     final generation = ++_generation;
+    await setShowEffects(null);
+    if (generation != _generation) return;
     await _player.stop();
     if (generation == _generation) _state = const PodcastPlayerState();
   }

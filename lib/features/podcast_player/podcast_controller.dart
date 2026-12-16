@@ -85,7 +85,8 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         state.isActive) {
       _prefs = prefs;
       _skipOutro = prefs.outro > 0;
-      await _service.setShowSpeed(prefs.speed);
+      await _service.setShowEffects(prefs);
+      if (_prefs == prefs) await _service.setShowSpeed(prefs.speed);
     }
   }
 
@@ -366,6 +367,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _skipOutro = (prefs?.outro ?? 0) > 0 && startPosition == null;
     await _service.play(
       showSpeed: prefs?.speed,
+      effects: prefs,
       audioUrl: audioUrl,
       localPath: localPath,
       episodeTitle: episode.title,

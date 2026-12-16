@@ -591,6 +591,7 @@ void main() {
     expect(show.autoQueue, isTrue);
     expect(show.downloadLimit, 0);
     expect(show.cleanPlayed, isFalse);
+    expect(show.skipSilence || show.enhanceVoice || show.levelVolume, isFalse);
   });
 
   test('v28 adds empty private excerpts without modifying the source article', () async {

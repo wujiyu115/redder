@@ -2450,6 +2450,24 @@ abstract class AppLocalizations {
   /// **'Latest {count} episodes'**
   String keepLatest(int count);
 
+  /// No description provided for @skipSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip silence'**
+  String get skipSilence;
+
+  /// No description provided for @enhanceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Enhance speech'**
+  String get enhanceVoice;
+
+  /// No description provided for @levelVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Level volume'**
+  String get levelVolume;
+
   /// No description provided for @cleanPlayed.
   ///
   /// In en, this message translates to:

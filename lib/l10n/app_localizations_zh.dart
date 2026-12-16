@@ -1263,6 +1263,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get skipSilence => '跳过静音';
+
+  @override
+  String get enhanceVoice => '人声增强';
+
+  @override
+  String get levelVolume => '音量均衡';
+
+  @override
   String get cleanPlayed => '听完后清理自动下载';
 
   @override

@@ -1286,6 +1286,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get skipSilence => 'Skip silence';
+
+  @override
+  String get enhanceVoice => 'Enhance speech';
+
+  @override
+  String get levelVolume => 'Level volume';
+
+  @override
   String get cleanPlayed => 'Remove auto-downloads after playback';
 
   @override

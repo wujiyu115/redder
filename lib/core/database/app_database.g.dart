@@ -5555,6 +5555,36 @@ class $PodcastPreferencesTable extends PodcastPreferences
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("clean_played" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _skipSilenceMeta =
+      const VerificationMeta('skipSilence');
+  @override
+  late final GeneratedColumn<bool> skipSilence = GeneratedColumn<bool>(
+      'skip_silence', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("skip_silence" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _enhanceVoiceMeta =
+      const VerificationMeta('enhanceVoice');
+  @override
+  late final GeneratedColumn<bool> enhanceVoice = GeneratedColumn<bool>(
+      'enhance_voice', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("enhance_voice" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _levelVolumeMeta =
+      const VerificationMeta('levelVolume');
+  @override
+  late final GeneratedColumn<bool> levelVolume = GeneratedColumn<bool>(
+      'level_volume', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("level_volume" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   List<GeneratedColumn> get $columns => [
         feedId,
@@ -5564,7 +5594,10 @@ class $PodcastPreferencesTable extends PodcastPreferences
         rewind,
         autoQueue,
         downloadLimit,
-        cleanPlayed
+        cleanPlayed,
+        skipSilence,
+        enhanceVoice,
+        levelVolume
       ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5612,6 +5645,24 @@ class $PodcastPreferencesTable extends PodcastPreferences
           cleanPlayed.isAcceptableOrUnknown(
               data['clean_played']!, _cleanPlayedMeta));
     }
+    if (data.containsKey('skip_silence')) {
+      context.handle(
+          _skipSilenceMeta,
+          skipSilence.isAcceptableOrUnknown(
+              data['skip_silence']!, _skipSilenceMeta));
+    }
+    if (data.containsKey('enhance_voice')) {
+      context.handle(
+          _enhanceVoiceMeta,
+          enhanceVoice.isAcceptableOrUnknown(
+              data['enhance_voice']!, _enhanceVoiceMeta));
+    }
+    if (data.containsKey('level_volume')) {
+      context.handle(
+          _levelVolumeMeta,
+          levelVolume.isAcceptableOrUnknown(
+              data['level_volume']!, _levelVolumeMeta));
+    }
     return context;
   }
 
@@ -5637,6 +5688,12 @@ class $PodcastPreferencesTable extends PodcastPreferences
           .read(DriftSqlType.int, data['${effectivePrefix}download_limit'])!,
       cleanPlayed: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}clean_played'])!,
+      skipSilence: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}skip_silence'])!,
+      enhanceVoice: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}enhance_voice'])!,
+      levelVolume: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}level_volume'])!,
     );
   }
 
@@ -5656,6 +5713,9 @@ class PodcastPreference extends DataClass
   final bool autoQueue;
   final int downloadLimit;
   final bool cleanPlayed;
+  final bool skipSilence;
+  final bool enhanceVoice;
+  final bool levelVolume;
   const PodcastPreference(
       {required this.feedId,
       this.speed,
@@ -5664,7 +5724,10 @@ class PodcastPreference extends DataClass
       required this.rewind,
       required this.autoQueue,
       required this.downloadLimit,
-      required this.cleanPlayed});
+      required this.cleanPlayed,
+      required this.skipSilence,
+      required this.enhanceVoice,
+      required this.levelVolume});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5678,6 +5741,9 @@ class PodcastPreference extends DataClass
     map['auto_queue'] = Variable<bool>(autoQueue);
     map['download_limit'] = Variable<int>(downloadLimit);
     map['clean_played'] = Variable<bool>(cleanPlayed);
+    map['skip_silence'] = Variable<bool>(skipSilence);
+    map['enhance_voice'] = Variable<bool>(enhanceVoice);
+    map['level_volume'] = Variable<bool>(levelVolume);
     return map;
   }
 
@@ -5692,6 +5758,9 @@ class PodcastPreference extends DataClass
       autoQueue: Value(autoQueue),
       downloadLimit: Value(downloadLimit),
       cleanPlayed: Value(cleanPlayed),
+      skipSilence: Value(skipSilence),
+      enhanceVoice: Value(enhanceVoice),
+      levelVolume: Value(levelVolume),
     );
   }
 
@@ -5707,6 +5776,9 @@ class PodcastPreference extends DataClass
       autoQueue: serializer.fromJson<bool>(json['autoQueue']),
       downloadLimit: serializer.fromJson<int>(json['downloadLimit']),
       cleanPlayed: serializer.fromJson<bool>(json['cleanPlayed']),
+      skipSilence: serializer.fromJson<bool>(json['skipSilence']),
+      enhanceVoice: serializer.fromJson<bool>(json['enhanceVoice']),
+      levelVolume: serializer.fromJson<bool>(json['levelVolume']),
     );
   }
   @override
@@ -5721,6 +5793,9 @@ class PodcastPreference extends DataClass
       'autoQueue': serializer.toJson<bool>(autoQueue),
       'downloadLimit': serializer.toJson<int>(downloadLimit),
       'cleanPlayed': serializer.toJson<bool>(cleanPlayed),
+      'skipSilence': serializer.toJson<bool>(skipSilence),
+      'enhanceVoice': serializer.toJson<bool>(enhanceVoice),
+      'levelVolume': serializer.toJson<bool>(levelVolume),
     };
   }
 
@@ -5732,7 +5807,10 @@ class PodcastPreference extends DataClass
           int? rewind,
           bool? autoQueue,
           int? downloadLimit,
-          bool? cleanPlayed}) =>
+          bool? cleanPlayed,
+          bool? skipSilence,
+          bool? enhanceVoice,
+          bool? levelVolume}) =>
       PodcastPreference(
         feedId: feedId ?? this.feedId,
         speed: speed.present ? speed.value : this.speed,
@@ -5742,6 +5820,9 @@ class PodcastPreference extends DataClass
         autoQueue: autoQueue ?? this.autoQueue,
         downloadLimit: downloadLimit ?? this.downloadLimit,
         cleanPlayed: cleanPlayed ?? this.cleanPlayed,
+        skipSilence: skipSilence ?? this.skipSilence,
+        enhanceVoice: enhanceVoice ?? this.enhanceVoice,
+        levelVolume: levelVolume ?? this.levelVolume,
       );
   PodcastPreference copyWithCompanion(PodcastPreferencesCompanion data) {
     return PodcastPreference(
@@ -5756,6 +5837,13 @@ class PodcastPreference extends DataClass
           : this.downloadLimit,
       cleanPlayed:
           data.cleanPlayed.present ? data.cleanPlayed.value : this.cleanPlayed,
+      skipSilence:
+          data.skipSilence.present ? data.skipSilence.value : this.skipSilence,
+      enhanceVoice: data.enhanceVoice.present
+          ? data.enhanceVoice.value
+          : this.enhanceVoice,
+      levelVolume:
+          data.levelVolume.present ? data.levelVolume.value : this.levelVolume,
     );
   }
 
@@ -5769,14 +5857,27 @@ class PodcastPreference extends DataClass
           ..write('rewind: $rewind, ')
           ..write('autoQueue: $autoQueue, ')
           ..write('downloadLimit: $downloadLimit, ')
-          ..write('cleanPlayed: $cleanPlayed')
+          ..write('cleanPlayed: $cleanPlayed, ')
+          ..write('skipSilence: $skipSilence, ')
+          ..write('enhanceVoice: $enhanceVoice, ')
+          ..write('levelVolume: $levelVolume')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(feedId, speed, intro, outro, rewind,
-      autoQueue, downloadLimit, cleanPlayed);
+  int get hashCode => Object.hash(
+      feedId,
+      speed,
+      intro,
+      outro,
+      rewind,
+      autoQueue,
+      downloadLimit,
+      cleanPlayed,
+      skipSilence,
+      enhanceVoice,
+      levelVolume);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5788,7 +5889,10 @@ class PodcastPreference extends DataClass
           other.rewind == this.rewind &&
           other.autoQueue == this.autoQueue &&
           other.downloadLimit == this.downloadLimit &&
-          other.cleanPlayed == this.cleanPlayed);
+          other.cleanPlayed == this.cleanPlayed &&
+          other.skipSilence == this.skipSilence &&
+          other.enhanceVoice == this.enhanceVoice &&
+          other.levelVolume == this.levelVolume);
 }
 
 class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
@@ -5800,6 +5904,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
   final Value<bool> autoQueue;
   final Value<int> downloadLimit;
   final Value<bool> cleanPlayed;
+  final Value<bool> skipSilence;
+  final Value<bool> enhanceVoice;
+  final Value<bool> levelVolume;
   const PodcastPreferencesCompanion({
     this.feedId = const Value.absent(),
     this.speed = const Value.absent(),
@@ -5809,6 +5916,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     this.autoQueue = const Value.absent(),
     this.downloadLimit = const Value.absent(),
     this.cleanPlayed = const Value.absent(),
+    this.skipSilence = const Value.absent(),
+    this.enhanceVoice = const Value.absent(),
+    this.levelVolume = const Value.absent(),
   });
   PodcastPreferencesCompanion.insert({
     this.feedId = const Value.absent(),
@@ -5819,6 +5929,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     this.autoQueue = const Value.absent(),
     this.downloadLimit = const Value.absent(),
     this.cleanPlayed = const Value.absent(),
+    this.skipSilence = const Value.absent(),
+    this.enhanceVoice = const Value.absent(),
+    this.levelVolume = const Value.absent(),
   });
   static Insertable<PodcastPreference> custom({
     Expression<int>? feedId,
@@ -5829,6 +5942,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     Expression<bool>? autoQueue,
     Expression<int>? downloadLimit,
     Expression<bool>? cleanPlayed,
+    Expression<bool>? skipSilence,
+    Expression<bool>? enhanceVoice,
+    Expression<bool>? levelVolume,
   }) {
     return RawValuesInsertable({
       if (feedId != null) 'feed_id': feedId,
@@ -5839,6 +5955,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       if (autoQueue != null) 'auto_queue': autoQueue,
       if (downloadLimit != null) 'download_limit': downloadLimit,
       if (cleanPlayed != null) 'clean_played': cleanPlayed,
+      if (skipSilence != null) 'skip_silence': skipSilence,
+      if (enhanceVoice != null) 'enhance_voice': enhanceVoice,
+      if (levelVolume != null) 'level_volume': levelVolume,
     });
   }
 
@@ -5850,7 +5969,10 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       Value<int>? rewind,
       Value<bool>? autoQueue,
       Value<int>? downloadLimit,
-      Value<bool>? cleanPlayed}) {
+      Value<bool>? cleanPlayed,
+      Value<bool>? skipSilence,
+      Value<bool>? enhanceVoice,
+      Value<bool>? levelVolume}) {
     return PodcastPreferencesCompanion(
       feedId: feedId ?? this.feedId,
       speed: speed ?? this.speed,
@@ -5860,6 +5982,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       autoQueue: autoQueue ?? this.autoQueue,
       downloadLimit: downloadLimit ?? this.downloadLimit,
       cleanPlayed: cleanPlayed ?? this.cleanPlayed,
+      skipSilence: skipSilence ?? this.skipSilence,
+      enhanceVoice: enhanceVoice ?? this.enhanceVoice,
+      levelVolume: levelVolume ?? this.levelVolume,
     );
   }
 
@@ -5890,6 +6015,15 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     if (cleanPlayed.present) {
       map['clean_played'] = Variable<bool>(cleanPlayed.value);
     }
+    if (skipSilence.present) {
+      map['skip_silence'] = Variable<bool>(skipSilence.value);
+    }
+    if (enhanceVoice.present) {
+      map['enhance_voice'] = Variable<bool>(enhanceVoice.value);
+    }
+    if (levelVolume.present) {
+      map['level_volume'] = Variable<bool>(levelVolume.value);
+    }
     return map;
   }
 
@@ -5903,7 +6037,10 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
           ..write('rewind: $rewind, ')
           ..write('autoQueue: $autoQueue, ')
           ..write('downloadLimit: $downloadLimit, ')
-          ..write('cleanPlayed: $cleanPlayed')
+          ..write('cleanPlayed: $cleanPlayed, ')
+          ..write('skipSilence: $skipSilence, ')
+          ..write('enhanceVoice: $enhanceVoice, ')
+          ..write('levelVolume: $levelVolume')
           ..write(')'))
         .toString();
   }
@@ -10920,6 +11057,9 @@ typedef $$PodcastPreferencesTableCreateCompanionBuilder
   Value<bool> autoQueue,
   Value<int> downloadLimit,
   Value<bool> cleanPlayed,
+  Value<bool> skipSilence,
+  Value<bool> enhanceVoice,
+  Value<bool> levelVolume,
 });
 typedef $$PodcastPreferencesTableUpdateCompanionBuilder
     = PodcastPreferencesCompanion Function({
@@ -10931,6 +11071,9 @@ typedef $$PodcastPreferencesTableUpdateCompanionBuilder
   Value<bool> autoQueue,
   Value<int> downloadLimit,
   Value<bool> cleanPlayed,
+  Value<bool> skipSilence,
+  Value<bool> enhanceVoice,
+  Value<bool> levelVolume,
 });
 
 class $$PodcastPreferencesTableFilterComposer
@@ -10965,6 +11108,15 @@ class $$PodcastPreferencesTableFilterComposer
 
   ColumnFilters<bool> get cleanPlayed => $composableBuilder(
       column: $table.cleanPlayed, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get skipSilence => $composableBuilder(
+      column: $table.skipSilence, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get enhanceVoice => $composableBuilder(
+      column: $table.enhanceVoice, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get levelVolume => $composableBuilder(
+      column: $table.levelVolume, builder: (column) => ColumnFilters(column));
 }
 
 class $$PodcastPreferencesTableOrderingComposer
@@ -11000,6 +11152,16 @@ class $$PodcastPreferencesTableOrderingComposer
 
   ColumnOrderings<bool> get cleanPlayed => $composableBuilder(
       column: $table.cleanPlayed, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get skipSilence => $composableBuilder(
+      column: $table.skipSilence, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get enhanceVoice => $composableBuilder(
+      column: $table.enhanceVoice,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get levelVolume => $composableBuilder(
+      column: $table.levelVolume, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PodcastPreferencesTableAnnotationComposer
@@ -11034,6 +11196,15 @@ class $$PodcastPreferencesTableAnnotationComposer
 
   GeneratedColumn<bool> get cleanPlayed => $composableBuilder(
       column: $table.cleanPlayed, builder: (column) => column);
+
+  GeneratedColumn<bool> get skipSilence => $composableBuilder(
+      column: $table.skipSilence, builder: (column) => column);
+
+  GeneratedColumn<bool> get enhanceVoice => $composableBuilder(
+      column: $table.enhanceVoice, builder: (column) => column);
+
+  GeneratedColumn<bool> get levelVolume => $composableBuilder(
+      column: $table.levelVolume, builder: (column) => column);
 }
 
 class $$PodcastPreferencesTableTableManager extends RootTableManager<
@@ -11072,6 +11243,9 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             Value<bool> autoQueue = const Value.absent(),
             Value<int> downloadLimit = const Value.absent(),
             Value<bool> cleanPlayed = const Value.absent(),
+            Value<bool> skipSilence = const Value.absent(),
+            Value<bool> enhanceVoice = const Value.absent(),
+            Value<bool> levelVolume = const Value.absent(),
           }) =>
               PodcastPreferencesCompanion(
             feedId: feedId,
@@ -11082,6 +11256,9 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             autoQueue: autoQueue,
             downloadLimit: downloadLimit,
             cleanPlayed: cleanPlayed,
+            skipSilence: skipSilence,
+            enhanceVoice: enhanceVoice,
+            levelVolume: levelVolume,
           ),
           createCompanionCallback: ({
             Value<int> feedId = const Value.absent(),
@@ -11092,6 +11269,9 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             Value<bool> autoQueue = const Value.absent(),
             Value<int> downloadLimit = const Value.absent(),
             Value<bool> cleanPlayed = const Value.absent(),
+            Value<bool> skipSilence = const Value.absent(),
+            Value<bool> enhanceVoice = const Value.absent(),
+            Value<bool> levelVolume = const Value.absent(),
           }) =>
               PodcastPreferencesCompanion.insert(
             feedId: feedId,
@@ -11102,6 +11282,9 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             autoQueue: autoQueue,
             downloadLimit: downloadLimit,
             cleanPlayed: cleanPlayed,
+            skipSilence: skipSilence,
+            enhanceVoice: enhanceVoice,
+            levelVolume: levelVolume,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

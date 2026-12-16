@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 33;
+  int get schemaVersion => 34;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -320,10 +320,11 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 26) await _createArticleCache();
           if (from < 27) await _createDownloads();
-          if (from >= 21 && from < 28) {
+          if (from >= 21 && from < 34) {
             final columns = await customSelect('PRAGMA table_info(podcast_preferences)').get();
             final names = columns.map((r) => r.read<String>('name')).toSet();
-            for (final column in [podcastPreferences.downloadLimit, podcastPreferences.cleanPlayed]) {
+            for (final column in [podcastPreferences.downloadLimit, podcastPreferences.cleanPlayed,
+              podcastPreferences.skipSilence, podcastPreferences.enhanceVoice, podcastPreferences.levelVolume]) {
               if (!names.contains(column.$name)) await m.addColumn(podcastPreferences, column);
             }
           }

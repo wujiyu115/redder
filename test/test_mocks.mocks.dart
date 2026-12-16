@@ -4528,6 +4528,17 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
       ) as _i7.PodcastPlayerState);
 
   @override
+  _i12.Future<void> setShowEffects(_i4.PodcastPreference? prefs) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #setShowEffects,
+          [prefs],
+        ),
+        returnValue: _i12.Future<void>.value(),
+        returnValueForMissingStub: _i12.Future<void>.value(),
+      ) as _i12.Future<void>);
+
+  @override
   _i12.Future<void> play({
     required String? audioUrl,
     String? localPath,
@@ -4537,6 +4548,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
     List<_i7.PodcastChapter>? chapters,
     Duration? startPosition,
     double? showSpeed,
+    _i4.PodcastPreference? effects,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4551,6 +4563,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
             #chapters: chapters,
             #startPosition: startPosition,
             #showSpeed: showSpeed,
+            #effects: effects,
           },
         ),
         returnValue: _i12.Future<void>.value(),
