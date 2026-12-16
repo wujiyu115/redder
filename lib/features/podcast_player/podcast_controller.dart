@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
+import '../article_detail/narration.dart';
 import '../history/usage_meter.dart';
 import '../excerpts/excerpts.dart';
 import 'auto_downloads.dart';
@@ -310,6 +311,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     if (!mounted || generation != _generation || episode.accountId != account) {
       return;
     }
+    if (_ref.exists(narrationProvider)) {
+      await _ref.read(narrationProvider.notifier).stop();
+      if (!mounted || generation != _generation) return;
+    }
     if (_episode?.id == episode.id && state.isActive) {
       if (startPosition != null) await seekTo(startPosition);
       if (mounted && generation == _generation && !state.isPlaying) {
@@ -383,13 +388,22 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     }
   }
 
+  Future<void> pauseForNarration() async {
+    ++_generation;
+    if (_episode != null) await _service.pause();
+  }
+
   /// Toggles play/pause.
   Future<void> togglePlayPause() async {
+    if (_ref.exists(narrationProvider)) await _ref.read(narrationProvider.notifier).stop();
+    if (!mounted) return;
     await _service.togglePlayPause();
   }
 
   /// Resumes playback.
   Future<void> resume() async {
+    if (_ref.exists(narrationProvider)) await _ref.read(narrationProvider.notifier).stop();
+    if (!mounted) return;
     await _service.resume();
   }
 

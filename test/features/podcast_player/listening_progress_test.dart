@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
+import 'package:reeder/shared/providers/account_provider.dart';
+import 'package:reeder/features/article_detail/narration.dart';
 import 'package:dio/dio.dart';
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/podcast_player/transcript.dart';
@@ -137,6 +140,76 @@ void main() {
     container.dispose();
     await player.events.close();
     await AppDatabase.shutdown();
+  });
+
+  testWidgets(
+      'reading aloud pauses audio, resuming stops speech before playing without losing queue',
+      (tester) async {
+    final speech = container.read(narrationProvider.notifier);
+    final controller = container.read(podcastControllerProvider.notifier);
+    const channel = MethodChannel('flutter_tts');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final spoken = <String>[];
+    var voices = false;
+    var done = Completer<int>();
+    final audioDuringSpeech = <bool>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getVoices') {
+        return voices
+            ? [
+                {'name': 'local', 'locale': 'en-US', 'network_required': '0'}
+              ]
+            : [];
+      }
+      if (call.method == 'speak') {
+        audioDuringSpeech.add(player.currentState.isPlaying);
+        spoken.add(call.arguments as String);
+        return done.future;
+      }
+      if (call.method == 'stop') {
+        audioDuringSpeech.add(player.currentState.isPlaying);
+        done.complete(0);
+      }
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await controller.playEpisode(episode: episodes.first);
+    player.advance(point);
+    final queue = EpisodeQueue(null);
+    await queue.add(episodes[1].id, first: false);
+    const body =
+        '<p>One <strong>sentence</strong></p><script>secret</script><p>Two</p>';
+    expect(articleParagraphs(body), ['One sentence', 'Two']);
+    expect(await speech.read(42, body, controller.pauseForNarration), isFalse);
+    expect(player.currentState.isPlaying, isTrue);
+    voices = true;
+    final reading = speech.read(42, body, controller.pauseForNarration);
+    await tester.pump();
+    await tester.pump();
+    expect(spoken, ['One sentence']);
+    await controller.resume();
+    expect(await reading, isTrue);
+    expect(audioDuringSpeech, [false, false]);
+    expect(container.read(narrationProvider), isNull);
+    expect(player.currentState.position, point);
+    expect(player.currentState.isPlaying, isTrue);
+    expect((await queue.next())?.id, episodes[1].id);
+    expect(spoken, ['One sentence']);
+    await controller.stop();
+    for (final exit in [true, false]) {
+      done = Completer<int>();
+      final next = speech.read(42, body, controller.pauseForNarration);
+      await tester.pump();
+      if (exit) {
+        await speech.stopArticle(42);
+      } else {
+        await container.read(accountSwitchProvider.notifier).switchAccount(2);
+      }
+      expect(done.isCompleted, isTrue);
+      expect(await next, isTrue);
+      expect(container.read(narrationProvider), isNull);
+    }
+    await tester.pumpAndSettle();
   });
 
   test('transcript handles VTT, SRT, plain text and invalid cues', () {

@@ -57,6 +57,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showFeedIcons => 'Show Feed Icons';
 
   @override
+  String get readAloud => 'Read aloud';
+
+  @override
+  String get stopReading => 'Stop reading';
+
+  @override
+  String get voiceUnavailable => 'Cannot read aloud. Check system voices.';
+
+  @override
   String get usageStats => 'Reading & listening';
 
   @override

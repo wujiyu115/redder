@@ -56,6 +56,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showFeedIcons => '显示订阅源图标';
 
   @override
+  String get readAloud => '朗读';
+
+  @override
+  String get stopReading => '停止朗读';
+
+  @override
+  String get voiceUnavailable => '无法朗读，请检查系统语音设置';
+
+  @override
   String get usageStats => '读听统计';
 
   @override

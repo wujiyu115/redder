@@ -360,6 +360,7 @@ class PodcastService {
 
   /// Pauses playback.
   Future<void> pause() async {
+    ++_generation;
     await _player.pause();
   }
 

@@ -188,6 +188,24 @@ abstract class AppLocalizations {
   /// **'Show Feed Icons'**
   String get showFeedIcons;
 
+  /// No description provided for @readAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Read aloud'**
+  String get readAloud;
+
+  /// No description provided for @stopReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop reading'**
+  String get stopReading;
+
+  /// No description provided for @voiceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot read aloud. Check system voices.'**
+  String get voiceUnavailable;
+
   /// No description provided for @usageStats.
   ///
   /// In en, this message translates to:

@@ -24,6 +24,8 @@ import '../history/reading_history.dart';
 import '../image_viewer/image_viewer_page.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
+import '../podcast_player/podcast_controller.dart';
+import 'narration.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_find.dart';
 import 'widgets/article_header.dart';
@@ -135,8 +137,28 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     });
   }
 
+  Narration? _narration;
+
+  Future<void> _readAloud(String content) async {
+    final speech = ref.read(narrationProvider.notifier);
+    _narration = speech;
+    if (ref.read(narrationProvider) == widget.articleId) {
+      await speech.stop();
+      return;
+    }
+    final ok = await speech.read(widget.articleId, content, () async {
+      if (mounted && ref.exists(podcastControllerProvider)) {
+        await ref.read(podcastControllerProvider.notifier).pauseForNarration();
+      }
+    });
+    if (!ok && mounted) ReederToast.show(context, AppLocalizations.of(context)!.voiceUnavailable);
+  }
+
   @override
   void dispose() {
+    final speech = _narration;
+    final id = widget.articleId;
+    if (speech != null) scheduleMicrotask(() => speech.stopArticle(id));
     _findController.dispose();
     _debounce?.cancel();
     _scrollController.removeListener(_onScroll);
@@ -380,6 +402,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
+                    if (resolveMediaKind(state.article) == MediaKind.article && content.isNotEmpty)
+                      SliverToBoxAdapter(child: Wrap(alignment: WrapAlignment.center, children: [
+                        ReederButton.text(label: ref.watch(narrationProvider) == widget.articleId ? l10n.stopReading : l10n.readAloud,
+                          onPressed: () => _readAloud(content)),
+                      ])),
                     if (matches == null && highlights.isNotEmpty)
                       SliverToBoxAdapter(child: ReederButton.text(label: '${l10n.myExcerpts} · ${highlights.length}',
                         onPressed: () => _chooseExcerpt(state, highlights))),
