@@ -332,6 +332,8 @@ class SourceListPage extends ConsumerWidget {
     ];
 
     return ListView.builder(
+      // Keep about two extra rows ready without fetching a screenful of icons.
+      cacheExtent: 96,
       // The empty library moves Add Feed above the reading shortcuts.
       key: ValueKey((state.accountId, hasFeeds)),
       padding: EdgeInsets.zero,
