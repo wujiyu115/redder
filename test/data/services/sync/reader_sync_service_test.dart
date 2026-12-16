@@ -11,6 +11,10 @@ class _Reader extends ReaderSyncService {
   List<SyncArticle> articles = [];
   List<String> unread = [];
   List<String> starred = [];
+  List<SyncFolder> folders = const [
+    SyncFolder(remoteId: 'a', name: 'Folder A'),
+    SyncFolder(remoteId: 'b', name: 'Folder B'),
+  ];
   bool foldersUnavailable = false;
   bool articlesUnavailable = false;
 
@@ -20,10 +24,7 @@ class _Reader extends ReaderSyncService {
   @override
   Future<List<SyncFolder>> getFolders() async {
     if (foldersUnavailable) throw StateError('Folder list unavailable');
-    return const [
-      SyncFolder(remoteId: 'a', name: 'Folder A'),
-      SyncFolder(remoteId: 'b', name: 'Folder B'),
-    ];
+    return folders;
   }
 
   @override
@@ -43,6 +44,28 @@ void main() {
   setUp(AppDatabase.initializeForTesting);
   tearDown(AppDatabase.shutdown);
 
+  test('empty and renamed Reader categories notify the UI without feed changes',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    final db = AppDatabase.instance;
+    final first = await reader.fullSync();
+    expect(first.hasChanges, isTrue);
+    expect((await reader.incrementalSync()).hasChanges, isFalse);
+    reader.folders = const [
+      SyncFolder(remoteId: 'folder/News/Tech', name: 'News/Tech')
+    ];
+    final changed = await reader.incrementalSync();
+    expect(changed.errors, isEmpty);
+    expect(changed.hasChanges, isTrue);
+    expect((await db.select(db.folders).getSingle()).name, 'News/Tech');
+    expect(
+        (await SyncLocalDataSource().getMappings(1, 'folder')).single.remoteId,
+        'folder/News/Tech');
+    reader.folders = [];
+    expect((await reader.fullSync()).hasChanges, isTrue);
+    expect(await db.select(db.folders).get(), isEmpty);
+  });
+
   test('Reader refresh reconciles feeds and articles under the active account',
       () async {
     const primary = 1;
@@ -56,7 +79,8 @@ void main() {
     final articleDs = ArticleLocalDataSource();
     final syncDs = SyncLocalDataSource();
     for (final accountId in [primary, other]) {
-      final insertedId = await syncDs.upsertAccount(SyncAccountsCompanion.insert(
+      final insertedId =
+          await syncDs.upsertAccount(SyncAccountsCompanion.insert(
         serviceType: SyncServiceType.reader.index,
         createdAt: now,
       ));
@@ -130,6 +154,9 @@ void main() {
           title: 'Added',
           feedUrl: 'https://example.com/new'),
     ];
+    final oldMapping = (await syncDs.getMappings(primary, 'article'))
+        .singleWhere((m) => m.localId == item.id);
+    await syncDs.deleteMapping(oldMapping.id);
     reader.unread = [];
     reader.starred = ['1'];
     final incremental = await reader.incrementalSync(since: now);
@@ -147,6 +174,9 @@ void main() {
     expect(updated.isStarred, isTrue);
     expect(updated.content, content);
     expect(updated.readingTimeMinutes, 15);
+    expect(await syncDs.getRemoteId(primary, 'article', item.id), '1');
+    expect(await syncDs.getRemoteId(primary, 'article', second.id), isNull);
+    expect(await articleDs.getById(second.id, accountId: primary), isNull);
     expect(await feedDs.getByUrl(removedUrl, accountId: primary), isNull);
     expect((await feedDs.getByUrl(feedUrl, accountId: other))!.title,
         'Other account');

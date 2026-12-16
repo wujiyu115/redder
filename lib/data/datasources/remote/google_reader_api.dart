@@ -121,7 +121,8 @@ class GoogleReaderApi {
       );
 
       final json = response.data as Map<String, dynamic>;
-      final subscriptions = json['subscriptions'] as List<dynamic>? ?? [];
+      // Only an explicit list can authorize deletion of missing subscriptions.
+      final subscriptions = json['subscriptions'] as List<dynamic>;
       _log.info('getSubscriptionList: found ${subscriptions.length} subscriptions');
       
       final result = subscriptions.map((sub) {
@@ -229,7 +230,7 @@ class GoogleReaderApi {
       );
 
       final json = response.data as Map<String, dynamic>;
-      final tags = json['tags'] as List<dynamic>? ?? [];
+      final tags = json['tags'] as List<dynamic>;
       _log.info('getTagList: found ${tags.length} tags');
       
       return tags.map((tag) {

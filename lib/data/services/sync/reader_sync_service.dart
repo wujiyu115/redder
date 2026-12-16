@@ -372,11 +372,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   }
 
   /// Both sync modes reconcile the current subscription and folder lists.
-  Future<(int added, int updated, int removed)> _syncSubscriptions(
-    int acctId,
-    DateTime now, {
-    required bool removeMissing,
-  }) async {
+  Future<(int, int, int, bool)> _syncSubscriptions(
+      int acctId, DateTime now) async {
     final (remoteFolders, remoteFeeds) = await (getFolders(), getFeeds()).wait;
     final db = AppDatabase.instance;
     return db.transaction(() async {
@@ -393,22 +390,34 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       };
       final mappings = <RemoteIdMappingsCompanion>[];
       final folderIds = <String, int>{};
-      for (final folder in remoteFolders) {
-        final localId = foldersByName[folder.name] ??
+      final remoteNames = {
+        for (final folder in remoteFolders) folder.remoteId: folder.name,
+      };
+      // The two requests can straddle a category change on the server.
+      for (final feed in remoteFeeds) {
+        final id = feed.folderId;
+        if (id != null && id.startsWith('folder/')) {
+          remoteNames.putIfAbsent(id, () => id.substring(7));
+        }
+      }
+      var foldersChanged = false;
+      for (final entry in remoteNames.entries) {
+        final name = entry.value;
+        final localId = foldersByName[name] ??
             await db.into(db.folders).insert(FoldersCompanion.insert(
-                  name: folder.name,
+                  name: name,
                   accountId: Value(acctId),
                   createdAt: now,
                   updatedAt: now,
                 ));
-        foldersByName[folder.name] = localId;
-        folderIds[folder.remoteId] = localId;
-        if (folderMappings[localId] != folder.remoteId) {
+        folderIds[entry.key] = localId;
+        if (folderMappings[localId] != entry.key) {
+          foldersChanged = true;
           mappings.add(RemoteIdMappingsCompanion.insert(
             accountId: acctId,
             localType: 'folder',
             localId: localId,
-            remoteId: folder.remoteId,
+            remoteId: entry.key,
           ));
         }
       }
@@ -468,16 +477,40 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       }
       await _syncLocalDs.upsertMappings(mappings);
 
-      var removed = 0;
-      if (removeMissing) {
-        final remoteUrls = remoteFeeds.map((feed) => feed.feedUrl).toSet();
-        final missing = localFeeds
-            .where((feed) => !remoteUrls.contains(feed.feedUrl))
-            .map((feed) => feed.id)
-            .toList();
-        if (missing.isNotEmpty) removed = await _feedLocalDs.deleteAll(missing);
+      // Preserve local additions that have not received a remote ID yet.
+      final remoteUrls = remoteFeeds.map((feed) => feed.feedUrl).toSet();
+      final missing = [
+        for (final feed in localFeeds)
+          if (feedMappings.containsKey(feed.id) && !remoteUrls.contains(feed.feedUrl))
+            feed.id,
+      ];
+      final removed = missing.isEmpty ? 0 : await _feedLocalDs.deleteAll(missing);
+      final retained = folderIds.values.toSet();
+      final stale = [
+        for (final folder in folders)
+          if (folderMappings.containsKey(folder.id) && !retained.contains(folder.id))
+            folder.id,
+      ];
+      if (stale.isNotEmpty) {
+        await (db.update(db.feeds)..where((t) =>
+            t.accountId.equals(acctId) & t.folderId.isIn(stale)))
+            .write(const FeedsCompanion(folderId: Value(null)));
+        await (db.delete(db.folders)..where((f) => f.id.isIn(stale))).go();
+        foldersChanged = true;
       }
-      return (added, updated, removed);
+      if (missing.isNotEmpty) {
+        await (db.delete(db.feedItems)..where((t) =>
+            t.accountId.equals(acctId) & t.feedId.isIn(missing))).go();
+      }
+      if (missing.isNotEmpty || stale.isNotEmpty) {
+        await db.customStatement('''
+          DELETE FROM remote_id_mappings WHERE account_id = ? AND (
+            (local_type = 'feed' AND NOT EXISTS (SELECT 1 FROM feeds WHERE id = local_id)) OR
+            (local_type = 'folder' AND NOT EXISTS (SELECT 1 FROM folders WHERE id = local_id)) OR
+            (local_type = 'article' AND NOT EXISTS (SELECT 1 FROM feed_items WHERE id = local_id)))
+        ''', [acctId]);
+      }
+      return (added, updated, removed, foldersChanged);
     });
   }
 
@@ -499,12 +532,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     final errors = <String, String>{};
     var newFeeds = 0, updatedFeeds = 0, removedFeeds = 0;
     var newArticles = 0, updatedArticles = 0;
+    var foldersChanged = false;
     try {
-      (newFeeds, updatedFeeds, removedFeeds) = await _syncSubscriptions(
-        acctId,
-        startTime,
-        removeMissing: incremental,
-      );
+      (newFeeds, updatedFeeds, removedFeeds, foldersChanged) =
+          await _syncSubscriptions(acctId, startTime);
 
       final remoteArticles = await getArticles(since: since, limit: 1000);
       _log.info('$operation: syncing ${remoteArticles.length} articles');
@@ -520,6 +551,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         'updatedFeeds=$updatedFeeds, removedFeeds=$removedFeeds, '
         'newArticles=$newArticles, updatedArticles=$updatedArticles');
     return SyncResult(
+      foldersChanged: foldersChanged,
       newFeeds: newFeeds,
       updatedFeeds: updatedFeeds,
       removedFeeds: removedFeeds,
@@ -572,7 +604,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       }
 
       final inserts = <(int,String), FeedItemsCompanion>{};
-      final insertedRemoteIds = <(int,String), String>{};
+      final remoteIds = <(int, String), String>{};
       final updates = <int, FeedItemsCompanion>{};
       for (final article in remoteArticles) {
         final localFeedId = feedIds['feed/${article.feedRemoteId}'];
@@ -582,6 +614,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           isStarred: Value(article.isStarred),
         );
         final key = (localFeedId, article.url);
+        remoteIds[key] = article.remoteId;
         final previous = existing[key];
         if (previous != null) {
           final (id, isRead, isStarred) = previous;
@@ -624,7 +657,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           isStarred: states.isStarred,
           createdAt: now,
         );
-        insertedRemoteIds[key] = article.remoteId;
       }
 
       await db.batch((batch) {
@@ -636,11 +668,11 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       final insertedIds =
           await _articleLocalDs.getIdsByUrl(inserts.keys.map((k) => k.$2).toSet().toList(), accountId);
       await _syncLocalDs.upsertMappings([
-        for (final entry in insertedRemoteIds.entries)
+        for (final entry in remoteIds.entries)
           RemoteIdMappingsCompanion.insert(
             accountId: accountId,
             localType: 'article',
-            localId: insertedIds[entry.key]!,
+            localId: existing[entry.key]?.$1 ?? insertedIds[entry.key]!,
             remoteId: entry.value,
           ),
       ]);
@@ -766,11 +798,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
 
   SyncFolder _convertTagToSyncFolder(GReaderTag tag) {
     // Tag format: user/-/label/FolderName
-    final name = tag.id.split('/').last;
-    return SyncFolder(
-      remoteId: _convertLabelToFolderId(tag.id),
-      name: name,
-    );
+    final id = _convertLabelToFolderId(tag.id);
+    return SyncFolder(remoteId: id, name: id.substring('folder/'.length));
   }
 
   SyncArticle _convertItemToSyncArticle(GReaderItem item) {
@@ -850,13 +879,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   }
 
   String _convertLabelToFolderId(String label) {
-    // Label format: user/-/label/FolderName
-    // Folder ID format: folder/FolderName
-    if (label.startsWith('user/-/label/')) {
-      final folderName = label.substring(14);
-      return 'folder/$folderName';
-    }
-    return label;
+    // Miniflux returns user/<numeric id>/label/... and accepts user/-/label/...
+    const marker = '/label/';
+    final index = label.indexOf(marker);
+    return index < 0 ? label : 'folder/${label.substring(index + marker.length)}';
   }
 
   String _convertFolderIdToTagId(String folderId) {

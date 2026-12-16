@@ -50,6 +50,13 @@ void main() {
       ..setAuthToken('token');
   }
 
+  test('missing collections cannot be mistaken for a valid empty account',
+      () async {
+    api = buildApi((_) => {'error': 'unavailable'});
+    await expectLater(api.getSubscriptionList(), throwsA(isA<TypeError>()));
+    await expectLater(api.getTagList(), throwsA(isA<TypeError>()));
+  });
+
   group('getStreamContents', () {
     test('sends `ot` as unix seconds, not milliseconds', () async {
       api = buildApi((_) => {'id': 'stream', 'items': <dynamic>[]});

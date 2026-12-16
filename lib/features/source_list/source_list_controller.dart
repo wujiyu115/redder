@@ -274,12 +274,13 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   }
 
   /// Refreshes a single feed.
-  Future<RefreshResult> refreshFeed(int feedId) async {
+  Future<void> refreshFeed(int feedId) async {
     _log.info('refreshFeed: feedId=$feedId');
+    if (_activeAccountId != null) return triggerSync();
     final result = await _refreshService.refreshFeed(feedId);
     if (mounted && result.hasNewItems) _refreshOffline();
     await _loadData();
-    return result;
+    if (result.hasErrors) throw StateError('Feed failed to refresh');
   }
 
   /// Adds a new feed subscription (with remote sync).
@@ -606,9 +607,11 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   /// With an available sync account, syncs with its server. Otherwise it
   /// fetches articles from the subscribed RSS feeds.
   Future<void> triggerSync() async {
-    final useRemote = _activeAccountId != null && await _syncBridge.canSync();
     final bool hasErrors;
-    if (useRemote) {
+    if (_activeAccountId != null) {
+      if (!await _syncBridge.canSync()) {
+        throw StateError('Unable to connect to the sync account');
+      }
       _log.info('triggerSync: starting remote sync');
       final result = await _syncBridge.triggerFullSync();
       hasErrors = result.hasErrors;

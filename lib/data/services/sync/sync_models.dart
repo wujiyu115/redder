@@ -209,6 +209,9 @@ class SyncArticle {
 
 /// Result of a sync operation.
 class SyncResult {
+  /// A folder can change without any subscriptions or articles changing.
+  final bool foldersChanged;
+
   /// Number of new feeds added.
   final int newFeeds;
 
@@ -237,6 +240,7 @@ class SyncResult {
   final Duration duration;
 
   const SyncResult({
+    this.foldersChanged = false,
     this.newFeeds = 0,
     this.updatedFeeds = 0,
     this.removedFeeds = 0,
@@ -255,6 +259,7 @@ class SyncResult {
 
   bool get hasErrors => errors.isNotEmpty;
   bool get hasChanges =>
+      foldersChanged ||
       newFeeds > 0 ||
       updatedFeeds > 0 ||
       removedFeeds > 0 ||
