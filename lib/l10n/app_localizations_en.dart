@@ -249,7 +249,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, reading history, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -1194,6 +1194,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playedEpisode => 'Played';
+
+  @override
+  String get offlineAvailable => 'Available offline';
+
+  @override
+  String get downloadEpisode => 'Download episode';
+
+  @override
+  String get pauseDownload => 'Pause download';
+
+  @override
+  String get resumeDownload => 'Resume download';
+
+  @override
+  String get cancelDownload => 'Cancel download';
+
+  @override
+  String get deleteDownload => 'Remove download';
+
+  @override
+  String get downloadFailed => 'Download failed. Tap to retry.';
+
+  @override
+  String get storageFull => 'Not enough space. Free up storage and retry.';
 
   @override
   String get playEpisode => 'Play episode';

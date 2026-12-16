@@ -27,6 +27,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 class FakeAudio implements PodcastService {
   final events = StreamController<PodcastPlayerState>.broadcast(sync: true);
   final starts = <Duration?>[];
+  String? playedFile;
   @override
   PodcastPlayerState currentState = const PodcastPlayerState();
   @override
@@ -35,12 +36,14 @@ class FakeAudio implements PodcastService {
   @override
   Future<void> play(
       {required String audioUrl,
+      String? localPath,
       String? episodeTitle,
       String? feedTitle,
       String? artworkUrl,
       List<PodcastChapter>? chapters,
       double? showSpeed,
       Duration? startPosition}) async {
+    playedFile = localPath;
     starts.add(startPosition);
     currentState = PodcastPlayerState(
         audioUrl: audioUrl,

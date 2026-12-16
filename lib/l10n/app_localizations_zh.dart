@@ -243,7 +243,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -1175,6 +1175,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playedEpisode => '已听完';
+
+  @override
+  String get offlineAvailable => '离线可用';
+
+  @override
+  String get downloadEpisode => '下载单集';
+
+  @override
+  String get pauseDownload => '暂停下载';
+
+  @override
+  String get resumeDownload => '继续下载';
+
+  @override
+  String get cancelDownload => '取消下载';
+
+  @override
+  String get deleteDownload => '删除下载';
+
+  @override
+  String get downloadFailed => '下载失败，点按重试';
+
+  @override
+  String get storageFull => '存储空间不足，请释放空间后重试';
 
   @override
   String get playEpisode => '播放单集';

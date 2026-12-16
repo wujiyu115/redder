@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -86,6 +86,7 @@ class AppDatabase extends _$AppDatabase {
           await ArticleSearch.create(this);
           await _createFavoriteDates();
           await _createArticleCache();
+          await _createDownloads();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -316,8 +317,17 @@ class AppDatabase extends _$AppDatabase {
             await _createIndexes();
           }
           if (from < 26) await _createArticleCache();
+          if (from < 27) await _createDownloads();
         },
       );
+
+  Future<void> _createDownloads() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS episode_downloads(
+      article_id INTEGER PRIMARY KEY, url TEXT NOT NULL, validator TEXT,
+      bytes INTEGER, manual INTEGER NOT NULL DEFAULT 1)''');
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_episode_download AFTER DELETE ON feed_items
+      BEGIN DELETE FROM episode_downloads WHERE article_id=OLD.id; END''');
+  }
 
   Future<void> _createArticleCache() async {
     await customStatement('CREATE TABLE IF NOT EXISTS article_cache(article_id INTEGER PRIMARY KEY, html TEXT NOT NULL)');

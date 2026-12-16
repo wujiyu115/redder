@@ -11,6 +11,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/services/episode_downloads.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
@@ -213,6 +214,7 @@ class DataSettingsPage extends ConsumerWidget {
       if (container.exists(podcastControllerProvider)) {
         await container.read(podcastControllerProvider.notifier).stop();
       }
+      await container.read(episodeDownloadsProvider).clear();
       await AppDatabase.instance.clearAll();
       container.read(syncServiceRegistryProvider).clearActiveService();
       container.invalidate(syncAccountsProvider);

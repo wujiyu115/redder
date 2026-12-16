@@ -258,6 +258,7 @@ class PodcastService {
   /// Loads and plays an audio episode.
   Future<void> play({
     required String audioUrl,
+    String? localPath,
     String? episodeTitle,
     String? feedTitle,
     String? artworkUrl,
@@ -279,7 +280,9 @@ class PodcastService {
         duration: Duration.zero,
       );
 
-      final duration = await _player.setUrl(audioUrl, initialPosition: startPosition);
+      final duration = localPath == null
+          ? await _player.setUrl(audioUrl, initialPosition: startPosition)
+          : await _player.setFilePath(localPath, initialPosition: startPosition);
       if (generation != _generation) return;
       _state = _state.copyWith(duration: duration ?? Duration.zero);
 

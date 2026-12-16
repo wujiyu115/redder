@@ -559,6 +559,23 @@ void main() {
     expect(await db.customSelect('SELECT * FROM article_cache').get(),isEmpty);
   });
 
+  test('v26 upgrades with no downloads and drops download metadata with the episode', () async {
+    final file = File('${tempDir.path}/downloads.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER delete_episode_download');
+    await legacy.customStatement('DROP TABLE episode_downloads');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,audio_url,published_at,fetched_at,created_at) VALUES(1,'old','url','audio',1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 26');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.select(db.feedItems).getSingle()).audioUrl, 'audio');
+    expect(await db.customSelect('SELECT * FROM episode_downloads').get(), isEmpty);
+    await db.customStatement("INSERT INTO episode_downloads(article_id,url) VALUES(1,'audio')");
+    await db.delete(db.feedItems).go();
+    expect(await db.customSelect('SELECT * FROM episode_downloads').get(), isEmpty);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

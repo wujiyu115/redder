@@ -4511,6 +4511,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
   @override
   _i12.Future<void> play({
     required String? audioUrl,
+    String? localPath,
     String? episodeTitle,
     String? feedTitle,
     String? artworkUrl,
@@ -4524,6 +4525,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
           [],
           {
             #audioUrl: audioUrl,
+            #localPath: localPath,
             #episodeTitle: episodeTitle,
             #feedTitle: feedTitle,
             #artworkUrl: artworkUrl,

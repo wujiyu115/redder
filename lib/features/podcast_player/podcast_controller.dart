@@ -12,6 +12,7 @@ import '../../core/utils/app_logger.dart';
 import '../../shared/providers/account_provider.dart';
 import 'listening_progress.dart';
 
+import '../../data/services/episode_downloads.dart';
 import '../../data/services/podcast_service.dart';
 
 enum SleepMode { minutes, chapter, episode }
@@ -286,10 +287,13 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _started = false;
     _episode = (id: episode.id, account: account, url: audioUrl);
     EpisodeProgress? saved;
+    String? localPath;
     PodcastPreference? prefs;
     try {
       saved = await _ref.read(episodeProgressProvider(episode.id).future);
       prefs = await preferences(episode.feedId);
+      if (!mounted || generation != _generation) return;
+      localPath = (await _ref.read(episodeDownloadsProvider).localFile(episode))?.path;
     } catch (error) {
       const AppLogger('Podcast')
           .error('Cannot load listening progress', error: error);
@@ -315,6 +319,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     await _service.play(
       showSpeed: prefs?.speed,
       audioUrl: audioUrl,
+      localPath: localPath,
       episodeTitle: episode.title,
       feedTitle: feedTitle,
       artworkUrl: episode.imageUrl,
