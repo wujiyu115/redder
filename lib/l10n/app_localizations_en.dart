@@ -57,6 +57,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showFeedIcons => 'Show Feed Icons';
 
   @override
+  String get bilingual => 'Bilingual reading';
+
+  @override
+  String get translationConsent =>
+      'Enter a trusted LibreTranslate-compatible endpoint. With your consent, this article’s paragraphs will be sent to that service without notes or account details. Closing stops further requests. Sent text cannot be recalled.';
+
+  @override
+  String get translateNow => 'Agree and translate';
+
+  @override
+  String get translationFailed =>
+      'Translation incomplete. You can keep reading the original.';
+
+  @override
   String get readAloud => 'Read aloud';
 
   @override

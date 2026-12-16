@@ -1,5 +1,7 @@
 import 'dart:async';
-import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
+import 'package:dio/dio.dart'
+    show InterceptorsWrapper, Response, RequestOptions;
+import 'package:reeder/features/article_detail/bilingual_page.dart';
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
@@ -61,6 +63,63 @@ void main() {
   Future<void> open(WidgetTester tester, int itemId) async {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
+  }
+
+  for (final fail in [false, true]) {
+    testWidgets(
+        'bilingual opt-in, original fallback and cancel (failure=$fail)',
+        (tester) async {
+      final item = await insert('Private title',
+          '<p>First sentence</p><script>secret</script><p hidden>hidden</p>${List.generate(20, (i) => '<p>Part $i</p>').join()}');
+      await start(tester);
+      final t =
+          AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+      await open(tester, item);
+      await tester.tap(find.text(t.bilingual));
+      await tester.pumpAndSettle();
+      expect(find.text(t.translationConsent), findsOneWidget);
+      final requests = <RequestOptions>[];
+      final client = container.read(translationClientProvider);
+      client.interceptors
+          .add(InterceptorsWrapper(onRequest: (options, handler) {
+        requests.add(options);
+        if (requests.length == 1) {
+          handler.resolve(Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'translatedText': fail ? [] : List.generate(8, (i) => '译文 $i')
+              }));
+        }
+      }));
+      await tester.enterText(
+          find.byType(EditableText), 'http://insecure.test/translate');
+      await tester.pump();
+      await tester.tap(find.text(t.translateNow));
+      await tester.pump();
+      await tester.enterText(
+          find.byType(EditableText), 'https://service.test/translate');
+      await tester.pump();
+      expect(requests, isEmpty);
+      await tester.tap(find.text(t.translateNow));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(requests.length, fail ? 1 : 2);
+      expect(requests.first.followRedirects, isFalse);
+      expect(requests.first.data, {
+        'q': ['First sentence', for (int i = 0; i < 7; i++) 'Part $i'],
+        'source': 'auto',
+        'target': 'zh',
+        'format': 'text'
+      });
+      expect(find.text('First sentence'), findsOneWidget);
+      expect(find.text(fail ? t.translationFailed : '译文 0'), findsOneWidget);
+      Navigator.of(tester.element(find.byType(BilingualPage))).pop();
+      await tester.pumpAndSettle();
+      expect(requests.last.cancelToken!.isCancelled, isTrue);
+      expect(find.text('Private title'), findsOneWidget);
+      expect(requests.length, fail ? 1 : 2);
+    });
   }
 
   test(

@@ -56,6 +56,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showFeedIcons => '显示订阅源图标';
 
   @override
+  String get bilingual => '双语阅读';
+
+  @override
+  String get translationConsent =>
+      '填写可信的 LibreTranslate 兼容服务地址。确认后会将这篇文章的正文分段发送到该服务。不会附带笔记或账户资料。关闭后停止请求，已发送的内容无法撤回。';
+
+  @override
+  String get translateNow => '同意并翻译';
+
+  @override
+  String get translationFailed => '翻译未完成，可继续阅读原文';
+
+  @override
   String get readAloud => '朗读';
 
   @override

@@ -26,6 +26,7 @@ import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../podcast_player/podcast_controller.dart';
 import 'narration.dart';
+import 'bilingual_page.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_find.dart';
 import 'widgets/article_header.dart';
@@ -406,6 +407,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       SliverToBoxAdapter(child: Wrap(alignment: WrapAlignment.center, children: [
                         ReederButton.text(label: ref.watch(narrationProvider) == widget.articleId ? l10n.stopReading : l10n.readAloud,
                           onPressed: () => _readAloud(content)),
+                        ReederButton.text(label: l10n.bilingual, onPressed: () => Navigator.of(context).push(
+                          CupertinoPageRoute<void>(builder: (_) => BilingualPage(content: content, account: state.article.accountId)))),
                       ])),
                     if (matches == null && highlights.isNotEmpty)
                       SliverToBoxAdapter(child: ReederButton.text(label: '${l10n.myExcerpts} · ${highlights.length}',
