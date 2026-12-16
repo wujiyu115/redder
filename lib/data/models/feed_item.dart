@@ -35,9 +35,7 @@ class FeedItems extends Table {
   TextColumn get summary => text().nullable()();
   TextColumn get content => text().nullable()();
 
-  /// Not globally unique: the same article can arrive through two accounts.
-  /// Uniqueness is per account (see `idx_feed_items_account_url`) plus a
-  /// partial index for local-mode rows with a NULL account.
+  /// A URL is unique within one account and source feed.
   TextColumn get url => text()();
   TextColumn get imageUrl => text().nullable()();
 

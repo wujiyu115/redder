@@ -20,11 +20,9 @@ class ArticleLocalDataSource {
 
   AppDatabase get _db => _dbOverride ?? AppDatabase.instance;
 
-  /// Inserts or updates a feed item, keyed by `(account, url)`.
+  /// Inserts or updates a feed item, keyed by `(account, feed, url)`.
   ///
-  /// Article URLs are unique per account — the same link may arrive through two
-  /// accounts — so this cannot be a plain `insertOnConflictUpdate`: drift
-  /// targets a single constraint, and local-mode rows carry a NULL account
+  /// Drift targets a single constraint, and local-mode rows carry a NULL account
   /// (NULLs never conflict in SQLite). Look the existing row up first instead.
   Future<int> upsert(FeedItemsCompanion item, {int? accountId}) async {
     var companion = item;
@@ -36,6 +34,7 @@ class ArticleLocalDataSource {
       final existing = await getByUrl(
         companion.url.value,
         accountId: companion.accountId.value,
+        feedId: companion.feedId.value,
       );
       if (existing == null) {
         return _db.into(_db.feedItems).insert(companion);
@@ -53,18 +52,18 @@ class ArticleLocalDataSource {
       {int? accountId}) async {
     if (items.isEmpty) return;
 
-    final byAccount = <int?, Map<String, FeedItemsCompanion>>{};
+    final byAccount = <int?, Map<(int,String), FeedItemsCompanion>>{};
     for (final item in items) {
       final companion =
           accountId == null ? item : item.copyWith(accountId: Value(accountId));
       final byUrl = byAccount.putIfAbsent(companion.accountId.value, () => {});
-      byUrl[companion.url.value] = companion;
+      byUrl[(companion.feedId.value, companion.url.value)] = companion;
     }
 
     await _db.transaction(() async {
       for (final account in byAccount.entries) {
         final byUrl = account.value;
-        final existingIds = await getIdsByUrl(byUrl.keys.toList(), account.key);
+        final existingIds = await getIdsByUrl(byUrl.keys.map((k) => k.$2).toSet().toList(), account.key);
         await _db.batch((batch) {
           for (final entry in byUrl.entries) {
             final id = existingIds[entry.key];
@@ -81,22 +80,22 @@ class ArticleLocalDataSource {
   }
 
   /// Item ids for [urls] under exactly [accountId] (`null` = local-only rows).
-  Future<Map<String, int>> getIdsByUrl(
+  Future<Map<(int,String), int>> getIdsByUrl(
       List<String> urls, int? accountId) async {
-    final result = <String, int>{};
+    final result = <(int,String), int>{};
     // Stay well below the SQLite variable limit for one statement.
     const chunkSize = 400;
     for (var start = 0; start < urls.length; start += chunkSize) {
       final end =
           (start + chunkSize < urls.length) ? start + chunkSize : urls.length;
       final query = _db.selectOnly(_db.feedItems)
-        ..addColumns([_db.feedItems.id, _db.feedItems.url])
+        ..addColumns([_db.feedItems.id, _db.feedItems.feedId, _db.feedItems.url])
         ..where(_db.feedItems.url.isIn(urls.sublist(start, end)));
       query.where(accountId == null
           ? _db.feedItems.accountId.isNull()
           : _db.feedItems.accountId.equals(accountId));
       for (final row in await query.get()) {
-        result[row.read(_db.feedItems.url)!] = row.read(_db.feedItems.id)!;
+        result[(row.read(_db.feedItems.feedId)!, row.read(_db.feedItems.url)!)] = row.read(_db.feedItems.id)!;
       }
     }
     return result;
@@ -112,10 +111,13 @@ class ArticleLocalDataSource {
   }
 
   /// Gets the item for this URL in [accountId], or in local storage if null.
-  Future<FeedItem?> getByUrl(String url, {int? accountId}) {
+  Future<FeedItem?> getByUrl(String url, {int? accountId, int? feedId}) {
     final query = _db.select(_db.feedItems)
-      ..where((t) => t.url.equals(url))
-      ..where((t) => accountId == null
+      ..orderBy([(t) => OrderingTerm.asc(t.id)])
+      ..limit(1)
+      ..where((t) => t.url.equals(url));
+    if (feedId != null) query.where((t) => t.feedId.equals(feedId));
+    query.where((t) => accountId == null
           ? t.accountId.isNull()
           : t.accountId.equals(accountId));
     return query.getSingleOrNull();
@@ -841,14 +843,15 @@ class ArticleLocalDataSource {
   ///
   /// Uses a single `WHERE url IN (...)` query instead of one query per URL,
   /// avoiding the N+1 pattern during feed refresh deduplication.
-  Future<Set<String>> existingUrls(List<String> urls, {int? accountId}) async {
+  Future<Set<String>> existingUrls(List<String> urls, {int? accountId, int? feedId}) async {
     if (urls.isEmpty) return <String>{};
     final query = _db.selectOnly(_db.feedItems)
       ..addColumns([_db.feedItems.url])
       ..where(_db.feedItems.url.isIn(urls));
-    if (accountId != null) {
-      query.where(_db.feedItems.accountId.equals(accountId));
-    }
+    if (feedId != null) query.where(_db.feedItems.feedId.equals(feedId));
+    query.where(accountId == null
+        ? _db.feedItems.accountId.isNull()
+        : _db.feedItems.accountId.equals(accountId));
     final results = await query.get();
     return results.map((r) => r.read(_db.feedItems.url)!).toSet();
   }

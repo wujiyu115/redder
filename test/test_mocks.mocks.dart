@@ -3021,7 +3021,7 @@ class MockArticleLocalDataSource extends _i1.Mock
       ) as _i12.Future<void>);
 
   @override
-  _i12.Future<Map<String, int>> getIdsByUrl(
+  _i12.Future<Map<(int, String), int>> getIdsByUrl(
     List<String>? urls,
     int? accountId,
   ) =>
@@ -3033,8 +3033,9 @@ class MockArticleLocalDataSource extends _i1.Mock
             accountId,
           ],
         ),
-        returnValue: _i12.Future<Map<String, int>>.value(<String, int>{}),
-      ) as _i12.Future<Map<String, int>>);
+        returnValue:
+            _i12.Future<Map<(int, String), int>>.value(<(int, String), int>{}),
+      ) as _i12.Future<Map<(int, String), int>>);
 
   @override
   _i12.Future<_i4.FeedItem?> getById(
@@ -3054,12 +3055,16 @@ class MockArticleLocalDataSource extends _i1.Mock
   _i12.Future<_i4.FeedItem?> getByUrl(
     String? url, {
     int? accountId,
+    int? feedId,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
           #getByUrl,
           [url],
-          {#accountId: accountId},
+          {
+            #accountId: accountId,
+            #feedId: feedId,
+          },
         ),
         returnValue: _i12.Future<_i4.FeedItem?>.value(),
       ) as _i12.Future<_i4.FeedItem?>);
@@ -3613,12 +3618,16 @@ class MockArticleLocalDataSource extends _i1.Mock
   _i12.Future<Set<String>> existingUrls(
     List<String>? urls, {
     int? accountId,
+    int? feedId,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
           #existingUrls,
           [urls],
-          {#accountId: accountId},
+          {
+            #accountId: accountId,
+            #feedId: feedId,
+          },
         ),
         returnValue: _i12.Future<Set<String>>.value(<String>{}),
       ) as _i12.Future<Set<String>>);

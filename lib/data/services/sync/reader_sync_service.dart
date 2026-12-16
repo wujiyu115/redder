@@ -554,16 +554,16 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           if (article.url.isNotEmpty) article.url,
       }.toList();
       final table = db.feedItems;
-      final existing = <String, (int, bool, bool)>{};
+      final existing = <(int, String), (int, bool, bool)>{};
       const chunkSize = 400;
       for (var start = 0; start < urls.length; start += chunkSize) {
         final chunk = urls.skip(start).take(chunkSize);
         final rows = await (db.selectOnly(table)
-              ..addColumns([table.id, table.url, table.isRead, table.isStarred])
+              ..addColumns([table.id, table.feedId, table.url, table.isRead, table.isStarred])
               ..where(table.accountId.equals(accountId) & table.url.isIn(chunk)))
             .get();
         for (final row in rows) {
-          existing[row.read(table.url)!] = (
+          existing[(row.read(table.feedId)!, row.read(table.url)!)] = (
             row.read(table.id)!,
             row.read(table.isRead)!,
             row.read(table.isStarred)!,
@@ -571,8 +571,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
-      final inserts = <String, FeedItemsCompanion>{};
-      final insertedRemoteIds = <String, String>{};
+      final inserts = <(int,String), FeedItemsCompanion>{};
+      final insertedRemoteIds = <(int,String), String>{};
       final updates = <int, FeedItemsCompanion>{};
       for (final article in remoteArticles) {
         final localFeedId = feedIds['feed/${article.feedRemoteId}'];
@@ -581,7 +581,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           isRead: Value(article.isRead),
           isStarred: Value(article.isStarred),
         );
-        final previous = existing[article.url];
+        final key = (localFeedId, article.url);
+        final previous = existing[key];
         if (previous != null) {
           final (id, isRead, isStarred) = previous;
           if (isRead != article.isRead || isStarred != article.isStarred) {
@@ -591,9 +592,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           }
           continue;
         }
-        final pending = inserts[article.url];
+        final pending = inserts[key];
         if (pending != null) {
-          inserts[article.url] = pending.copyWith(
+          inserts[key] = pending.copyWith(
             isRead: states.isRead,
             isStarred: states.isStarred,
           );
@@ -602,7 +603,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         final (words, minutes) = HtmlParser.readingEstimate(
           article.audioUrl == null && article.videoUrl == null ? article.content : null,
         );
-        inserts[article.url] = FeedItemsCompanion.insert(
+        inserts[key] = FeedItemsCompanion.insert(
           wordCount: Value(words),
           readingTimeMinutes: Value(minutes),
           accountId: Value(accountId),
@@ -623,7 +624,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           isStarred: states.isStarred,
           createdAt: now,
         );
-        insertedRemoteIds[article.url] = article.remoteId;
+        insertedRemoteIds[key] = article.remoteId;
       }
 
       await db.batch((batch) {
@@ -633,7 +634,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       });
       final insertedIds =
-          await _articleLocalDs.getIdsByUrl(inserts.keys.toList(), accountId);
+          await _articleLocalDs.getIdsByUrl(inserts.keys.map((k) => k.$2).toSet().toList(), accountId);
       await _syncLocalDs.upsertMappings([
         for (final entry in insertedRemoteIds.entries)
           RemoteIdMappingsCompanion.insert(

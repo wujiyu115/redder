@@ -151,6 +151,8 @@
   "searchArticles": "搜索文章...",
   "searchYourArticles": "搜索您的文章",
   "searchByTitleContentAuthor": "按标题、摘要或已保存的正文搜索。",
+  "sourceCount": "{count} 个来源",
+  "@sourceCount": {"placeholders":{"count":{"type":"int"}}},
   "smartLists": "智能列表",
   "manageSmartLists": "管理智能列表",
   "deepReads": "深度阅读",

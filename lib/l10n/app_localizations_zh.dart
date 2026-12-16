@@ -466,6 +466,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchByTitleContentAuthor => '按标题、摘要或已保存的正文搜索。';
 
   @override
+  String sourceCount(int count) {
+    return '$count 个来源';
+  }
+
+  @override
   String get smartLists => '智能列表';
 
   @override

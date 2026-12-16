@@ -475,6 +475,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search titles, summaries and saved text.';
 
   @override
+  String sourceCount(int count) {
+    return '$count sources';
+  }
+
+  @override
   String get smartLists => 'Smart Lists';
 
   @override

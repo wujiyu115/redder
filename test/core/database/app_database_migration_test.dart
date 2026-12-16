@@ -526,6 +526,22 @@ void main() {
     expect(await db.customSelect('SELECT * FROM favorite_dates').get(),isEmpty);
   });
 
+  test('v24 same URL may come from two feeds without losing the original state', () async {
+    final file = File('${tempDir.path}/links.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP INDEX idx_feed_items_local_url');
+    await legacy.customStatement('CREATE UNIQUE INDEX idx_feed_items_local_url ON feed_items(url) WHERE account_id IS NULL');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,is_starred,published_at,fetched_at,created_at) VALUES(1,'old','link',1,1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 24');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    const sql = "INSERT INTO feed_items(feed_id,title,url,published_at,fetched_at,created_at) VALUES(2,'new','link',2,2,2)";
+    await db.customStatement(sql);
+    await expectLater(db.customStatement(sql),throwsA(isA<Exception>()));
+    expect((await db.select(db.feedItems).get()).singleWhere((i) => i.isStarred).feedId,1);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

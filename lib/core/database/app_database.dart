@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -309,6 +309,11 @@ class AppDatabase extends _$AppDatabase {
             }
           }
           if (from < 24) await _createFavoriteDates();
+          if (from < 25) {
+            await customStatement('DROP INDEX IF EXISTS idx_feed_items_account_url');
+            await customStatement('DROP INDEX IF EXISTS idx_feed_items_local_url');
+            await _createIndexes();
+          }
         },
       );
 
@@ -421,9 +426,9 @@ class AppDatabase extends _$AppDatabase {
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_feeds_local_feed_url '
           'ON feeds (feed_url) WHERE account_id IS NULL',
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_items_account_url '
-          'ON feed_items (account_id, url) WHERE account_id IS NOT NULL',
+          'ON feed_items (account_id, url, feed_id) WHERE account_id IS NOT NULL',
       'CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_items_local_url '
-          'ON feed_items (url) WHERE account_id IS NULL',
+          'ON feed_items (url, feed_id) WHERE account_id IS NULL',
     ];
     for (final sql in statements) {
       await customStatement(sql);

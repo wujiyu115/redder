@@ -202,6 +202,8 @@
   "searchArticles": "Search articles...",
   "searchYourArticles": "Search your articles",
   "searchByTitleContentAuthor": "Search titles, summaries and saved text.",
+  "sourceCount": "{count} sources",
+  "@sourceCount": {"placeholders":{"count":{"type":"int"}}},
   "smartLists": "Smart Lists",
   "manageSmartLists": "Manage smart lists",
   "deepReads": "Deep reading",

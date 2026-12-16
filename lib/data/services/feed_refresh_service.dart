@@ -139,6 +139,7 @@ class FeedRefreshService {
       final existing = await _articleDs.existingUrls(
         candidateUrls,
         accountId: feed.accountId,
+        feedId: feed.id,
       );
 
       // Process each parsed item (mutable DTO)

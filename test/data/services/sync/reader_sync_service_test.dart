@@ -111,7 +111,11 @@ void main() {
     final first = await reader.fullSync();
     expect(first.errors, isEmpty);
     expect(first.newFeeds, 2);
-    expect(first.newArticles, 1);
+    expect(first.newArticles, 2);
+    final copies = await articleDs.getAll(accountId: primary);
+    expect(copies.map((row) => row.feedId).toSet(), hasLength(2));
+    final second = copies.singleWhere((row) => row.title == 'Duplicate link');
+    expect(await syncDs.getRemoteId(primary, 'article', second.id), '2');
     final feed = (await feedDs.getByUrl(feedUrl, accountId: primary))!;
     final item = (await articleDs.getByUrl(articleUrl, accountId: primary))!;
     expect(feed.unreadCount, 1);

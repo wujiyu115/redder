@@ -938,6 +938,12 @@ abstract class AppLocalizations {
   /// **'Search titles, summaries and saved text.'**
   String get searchByTitleContentAuthor;
 
+  /// No description provided for @sourceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sources'**
+  String sourceCount(int count);
+
   /// No description provided for @smartLists.
   ///
   /// In en, this message translates to:

@@ -30,6 +30,10 @@ import '../source_list/source_list_controller.dart';
 import '../source_list/smart_lists.dart';
 import 'article_list_controller.dart';
 import '../../shared/widgets/feed_icon.dart';
+import 'article_sources.dart';
+import '../../shared/widgets/reeder_button.dart';
+import '../../shared/widgets/reeder_dialog.dart';
+import '../../shared/widgets/reeder_list_tile.dart';
 import 'grouped_items.dart';
 import 'widgets/article_list_item.dart';
 import 'widgets/article_list_item_compact.dart';
@@ -67,6 +71,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   String _positionKey = '';
   Map<int, int> _rowIndices = const {};
   int _rowCount = 0;
+  List<FeedItem>? _loadedItems;
+  late ArticleSources _sources;
 
   /// Cached reference to avoid using ref after dispose.
   late final ScrollPositionService _scrollService;
@@ -434,9 +440,20 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     // "Group by feed" reshapes the loaded window into feed sections. The
     // grouping is computed per build (O(n) over the loaded window) and keeps
     // the incoming sort order, so it never re-sorts behind the user's back.
-    final groupedRows =
-        ref.watch(groupByFeedProvider) ? groupItemsByFeed(state.items) : null;
-    final bodyRowCount = groupedRows?.length ?? state.items.length;
+    if (!identical(state.items, _loadedItems)) {
+      _loadedItems = state.items;
+      _sources = ArticleSources(state.items);
+      if (_sources.copies.isNotEmpty && state.hasMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients && _scrollController.position.extentAfter < 100) {
+            _listController.loadMore();
+          }
+        });
+      }
+    }
+    final visible = _sources.rows;
+    final groupedRows = ref.watch(groupByFeedProvider) ? groupItemsByFeed(visible) : null;
+    final bodyRowCount = groupedRows?.length ?? visible.length;
 
     // Row id -> row index for the current window. Handed to the delegate's
     // `findChildIndexCallback`, which is what lets Flutter keep every surviving
@@ -445,8 +462,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     // window below the gap is rebuilt from scratch.
     final indexById = <int, int>{};
     if (groupedRows == null) {
-      for (var i = 0; i < state.items.length; i++) {
-        indexById[state.items[i].id] = i;
+      for (var i = 0; i < visible.length; i++) {
+        indexById[visible[i].id] = i;
       }
     } else {
       for (var i = 0; i < groupedRows.length; i++) {
@@ -455,7 +472,10 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       }
     }
 
-    _rowIndices = indexById;
+    _rowIndices = {
+      ...indexById,
+      for (final entry in _sources.indices.entries) entry.key: indexById[entry.value]!,
+    };
     _rowCount = bodyRowCount;
     return ListView.custom(
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
@@ -489,7 +509,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           return _buildItemRow(
             context,
             state,
-            state.items[index],
+            visible[index],
             theme,
             isCompact,
           );
@@ -599,11 +619,28 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
     // A stable key per item is what makes `findChildIndexCallback` work: rows
     // keep their Element/State when the window shifts instead of being rebuilt.
+    final copies = _sources.copies[item.id];
+    Widget content = row;
+    if (audio) {
+      content = Column(children: [row, EpisodeActions(item: item, timelineId: widget.timelineId, feedTitle: state.feedTitles[item.feedId])]);
+    } else if (copies != null) {
+      final text = AppLocalizations.of(context)!;
+      final label = text.sourceCount(copies.length);
+      content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row,
+        ReederButton.text(label: label, onPressed: () async {
+          final chosen = await ReederDialog.show<int>(context: context, builder: (dialog) => ReederDialog(
+            title: label, content: SizedBox(height: MediaQuery.sizeOf(dialog).height * .45, width: double.maxFinite,
+              child: ListView.builder(itemCount: copies.length, itemBuilder: (_, index) {
+                final copy = copies[index];
+                return ReederListTile(title: state.feedTitles[copy.feedId] ?? copy.url, subtitle: copy.title, onTap: () => Navigator.pop(dialog, copy.id));
+              })), actions: [ReederDialogAction(label: text.cancel)]));
+          if (context.mounted && chosen != null) context.push('/timeline/${widget.timelineId}/article/$chosen');
+        }),
+      ]);
+    }
     return KeyedSubtree(
       key: ValueKey<int>(item.id),
-      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast,
-        child: audio ? Column(children: [row, EpisodeActions(item: item,
-            timelineId: widget.timelineId, feedTitle: state.feedTitles[item.feedId])]) : row),
+      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast, child: content),
     );
   }
 

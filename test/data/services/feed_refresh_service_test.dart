@@ -92,7 +92,7 @@ void main() {
       when(mockFeedDs.getAll()).thenAnswer((_) async => [feed]);
       when(mockRemoteDs.fetchFeed(feed.feedUrl))
           .thenAnswer((_) async => parseResult);
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed.id))
           .thenAnswer((_) async => <String>{});
       when(mockArticleDs.upsertAll(any, accountId: anyNamed('accountId')))
           .thenAnswer((_) async {});
@@ -130,7 +130,7 @@ void main() {
           .thenAnswer((_) async => parseResult);
       when(mockRemoteDs.fetchFeed(feed2.feedUrl))
           .thenThrow(Exception('Network error'));
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed1.id))
           .thenAnswer((_) async => <String>{});
       when(mockFeedDs.updateLastFetched(any, durationMs: anyNamed('durationMs')))
           .thenAnswer((_) async {});
@@ -161,7 +161,7 @@ void main() {
       when(mockFeedDs.getById(1)).thenAnswer((_) async => feed);
       when(mockRemoteDs.fetchFeed(feed.feedUrl))
           .thenAnswer((_) async => parseResult);
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed.id))
           .thenAnswer((_) async => <String>{});
       when(mockArticleDs.upsertAll(any, accountId: anyNamed('accountId')))
           .thenAnswer((_) async {});
@@ -211,7 +211,7 @@ void main() {
             feed: ParsedFeed()..title = 'Feed 2'..feedUrl = feed2.feedUrl,
             items: [item2],
           ));
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: anyNamed('feedId')))
           .thenAnswer((_) async => <String>{});
       when(mockArticleDs.upsertAll(any, accountId: anyNamed('accountId')))
           .thenAnswer((_) async {});
@@ -241,7 +241,7 @@ void main() {
             feed: ParsedFeed()..title = 'Feed 1'..feedUrl = feed1.feedUrl,
             items: [],
           ));
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed1.id))
           .thenAnswer((_) async => <String>{});
       when(mockFeedDs.updateLastFetched(any, durationMs: anyNamed('durationMs')))
           .thenAnswer((_) async {});
@@ -277,7 +277,7 @@ void main() {
       when(mockFeedDs.getById(1)).thenAnswer((_) async => feed);
       when(mockRemoteDs.fetchFeed(feed.feedUrl))
           .thenAnswer((_) async => parseResult);
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed.id))
           .thenAnswer((_) async => {'https://example.com/existing'});
       when(mockArticleDs.upsertAll(any, accountId: anyNamed('accountId')))
           .thenAnswer((_) async {});
@@ -291,7 +291,7 @@ void main() {
       final result = await service.refreshFeed(1);
 
       expect(result.newItems, equals(1));
-      verify(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      verify(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed.id))
           .called(1);
     });
 
@@ -308,7 +308,7 @@ void main() {
       when(mockFeedDs.getById(1)).thenAnswer((_) async => feed);
       when(mockRemoteDs.fetchFeed(feed.feedUrl))
           .thenAnswer((_) async => parseResult);
-      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId')))
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: feed.id))
           .thenAnswer((_) async => {'https://example.com/existing'});
       when(mockFeedDs.updateLastFetched(any, durationMs: anyNamed('durationMs')))
           .thenAnswer((_) async {});
