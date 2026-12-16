@@ -3,7 +3,6 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-
 import 'dart:async' as _i12;
 
 import 'package:connectivity_plus/connectivity_plus.dart' as _i17;
@@ -4499,6 +4498,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
     String? artworkUrl,
     List<_i7.PodcastChapter>? chapters,
     Duration? startPosition,
+    double? showSpeed,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4511,6 +4511,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
             #artworkUrl: artworkUrl,
             #chapters: chapters,
             #startPosition: startPosition,
+            #showSpeed: showSpeed,
           },
         ),
         returnValue: _i12.Future<void>.value(),
@@ -4582,6 +4583,16 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
         Invocation.method(
           #skipForward,
           [],
+        ),
+        returnValue: _i12.Future<void>.value(),
+        returnValueForMissingStub: _i12.Future<void>.value(),
+      ) as _i12.Future<void>);
+
+  @override
+  _i12.Future<void> setShowSpeed(double? speed) => (super.noSuchMethod(
+        Invocation.method(
+          #setShowSpeed,
+          [speed],
         ),
         returnValue: _i12.Future<void>.value(),
         returnValueForMissingStub: _i12.Future<void>.value(),

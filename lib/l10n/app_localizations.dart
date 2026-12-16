@@ -1982,6 +1982,54 @@ abstract class AppLocalizations {
   /// **'Stop playback'**
   String get stopEpisode;
 
+  /// No description provided for @showSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Show settings'**
+  String get showSettings;
+
+  /// No description provided for @showSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback speed'**
+  String get showSpeed;
+
+  /// No description provided for @showDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Use global speed'**
+  String get showDefault;
+
+  /// No description provided for @skipIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip intro'**
+  String get skipIntro;
+
+  /// No description provided for @skipOutro.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip outro'**
+  String get skipOutro;
+
+  /// No description provided for @resumeRewind.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind on resume'**
+  String get resumeRewind;
+
+  /// No description provided for @autoQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue new episodes automatically'**
+  String get autoQueue;
+
+  /// No description provided for @showSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update show settings'**
+  String get showSaveFailed;
+
   /// No description provided for @sleepTimer.
   ///
   /// In en, this message translates to:

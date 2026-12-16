@@ -12,6 +12,7 @@ import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
 import '../../data/models/home_entry.dart';
+import '../../data/models/podcast_preference.dart';
 import '../../data/models/queued_episode.dart';
 import '../../data/models/listening_position.dart';
 import '../../data/models/reading_history.dart';
@@ -45,6 +46,7 @@ part 'app_database.g.dart';
   ReadingHistory,
   ListeningPositions,
   QueuedEpisodes,
+  PodcastPreferences,
   AppSettingsTable,
   SyncAccounts,
   SyncQueueItems,
@@ -67,7 +69,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 21;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +81,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(_clearHistory);
           await customStatement(_clearListening);
           await customStatement(_clearQueue);
+          await _createPodcastTriggers();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -291,8 +294,31 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(queuedEpisodes);
             await customStatement(_clearQueue);
           }
+          if (from < 21) {
+            await m.createTable(podcastPreferences);
+            await _createPodcastTriggers();
+          }
         },
       );
+
+  Future<void> _createPodcastTriggers() async {
+    await customStatement('''
+      CREATE TRIGGER clear_show_preferences AFTER DELETE ON feeds
+      BEGIN DELETE FROM podcast_preferences WHERE feed_id = OLD.id; END
+    ''');
+    // An update to an old episode must not put it back after manual removal.
+    await customStatement('''
+      CREATE TRIGGER enqueue_new_episode AFTER INSERT ON feed_items
+      WHEN NEW.audio_url <> '' AND EXISTS (
+        SELECT 1 FROM podcast_preferences p JOIN feeds f ON f.id = p.feed_id
+        WHERE p.feed_id = NEW.feed_id AND p.auto_queue = 1 AND f.account_id IS NEW.account_id
+      )
+      BEGIN
+        INSERT INTO queued_episodes (article_id, sort_order)
+        SELECT NEW.id, COALESCE(MAX(sort_order), 0) + 1 FROM queued_episodes;
+      END
+    ''');
+  }
 
   static const _clearQueue = '''
     CREATE TRIGGER IF NOT EXISTS clear_queue AFTER DELETE ON feed_items
@@ -435,6 +461,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(tags).go();
       await delete(folders).go();
       await delete(filters).go();
+      await delete(podcastPreferences).go();
       await delete(queuedEpisodes).go();
       await delete(listeningPositions).go();
       await delete(readingHistory).go();

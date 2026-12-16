@@ -1,0 +1,13 @@
+import 'package:drift/drift.dart';
+
+class PodcastPreferences extends Table {
+  IntColumn get feedId => integer()();
+  RealColumn get speed => real().nullable()();
+  IntColumn get intro => integer().withDefault(const Constant(0))();
+  IntColumn get outro => integer().withDefault(const Constant(0))();
+  IntColumn get rewind => integer().withDefault(const Constant(0))();
+  BoolColumn get autoQueue => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {feedId};
+}

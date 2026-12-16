@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/datasources/local/article_local_ds.dart';
+import 'package:reeder/data/datasources/local/settings_local_ds.dart';
 import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
@@ -37,11 +39,13 @@ class FakeAudio implements PodcastService {
       String? feedTitle,
       String? artworkUrl,
       List<PodcastChapter>? chapters,
+      double? showSpeed,
       Duration? startPosition}) async {
     starts.add(startPosition);
     currentState = PodcastPlayerState(
         audioUrl: audioUrl,
         episodeTitle: episodeTitle,
+        speed: showSpeed ?? 1,
         chapters: chapters ?? const [],
         position: startPosition ?? Duration.zero,
         duration: const Duration(hours: 1),
@@ -57,6 +61,12 @@ class FakeAudio implements PodcastService {
   Future<void> stop() async => emit(PlaybackStatus.idle);
   @override
   Future<void> pause() async => emit(PlaybackStatus.paused);
+  @override
+  Future<void> setShowSpeed(double? speed) async {
+    currentState = currentState.copyWith(speed: speed ?? 1);
+    events.add(currentState);
+  }
+
   @override
   Future<void> resume() async => emit(PlaybackStatus.playing);
   @override
@@ -392,6 +402,128 @@ void main() {
     await handler.play();
     expect(player.currentState.isPlaying, isFalse);
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'per-show speed, intro and outro keep manual seek and resume independent',
+      (tester) async {
+    final controller = container.read(podcastControllerProvider.notifier);
+    final other = await db.into(db.feeds).insert(FeedsCompanion.insert(
+        title: 'Other',
+        feedUrl: 'other',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now()));
+    final b = episodes[1].copyWith(feedId: other);
+    const prefs = PodcastPreference(
+        feedId: 1,
+        speed: 1.5,
+        intro: 45,
+        outro: 30,
+        rewind: 10,
+        autoQueue: true);
+    await controller.savePreferences(prefs, null);
+    await controller.playEpisode(episode: episodes.first);
+    expect(player.starts.single, const Duration(seconds: 45));
+    expect(player.currentState.speed, 1.5);
+    player.advance(point);
+    await controller.playEpisode(episode: b);
+    expect(player.currentState.speed, 1);
+    expect(player.starts.last, Duration.zero);
+    await controller.playEpisode(episode: episodes.first);
+    expect(player.starts.last, point - const Duration(seconds: 10));
+    player.advance(const Duration(minutes: 59, seconds: 31));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(player.currentState.position, const Duration(hours: 1));
+    await controller.stop();
+    await controller.playEpisode(
+        episode: episodes.first, startPosition: const Duration(seconds: 5));
+    expect(player.starts.last, const Duration(seconds: 5));
+    await controller.savePreferences(
+        prefs.copyWith(speed: const Value(null)), null);
+    expect((await controller.preferences(1))!.speed, isNull);
+    expect(player.currentState.speed, 1);
+    await controller.stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'auto queue inserts new audio once and reset keeps the pending queue',
+      (tester) async {
+    final controller = container.read(podcastControllerProvider.notifier);
+    const prefs = PodcastPreference(
+        feedId: 1, intro: 0, outro: 0, rewind: 0, autoQueue: true);
+    await controller.savePreferences(prefs, 2);
+    expect(await controller.preferences(1), isNull);
+    await controller.savePreferences(prefs, null);
+    final source = ArticleLocalDataSource();
+    final now = DateTime.now();
+    FeedItemsCompanion item(String name) => FeedItemsCompanion.insert(
+        feedId: 1,
+        title: name,
+        url: name,
+        audioUrl: Value('$name.mp3'),
+        createdAt: now,
+        publishedAt: now,
+        fetchedAt: now);
+    await source.upsertAll([item('C'), item('D')]);
+    await source.upsertAll([item('C'), item('D')]);
+    final queue = EpisodeQueue(null);
+    final rows = await queue.entries();
+    expect(rows.map((e) => e.title), ['C', 'D']);
+    await queue.remove(rows.first.id);
+    await source.upsert(item('C'));
+    await SettingsLocalDataSource().resetToDefaults();
+    await source.upsert(item('E'));
+    expect(await controller.preferences(1), isNull);
+    expect((await queue.entries()).single.title, 'D');
+  });
+
+  testWidgets('show menu saves and resets preferences', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final podcasts = find.widgetWithText(SourceItem, text.podcasts);
+    await tester.ensureVisible(podcasts);
+    await tester.tap(podcasts);
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      final target = find.text(label).last;
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> show() async {
+      await tester.tap(find
+          .descendant(
+              of: find.byType(EpisodeActions),
+              matching: find.byType(ReederMoreButton))
+          .first);
+      await tester.pumpAndSettle();
+      await tap(text.showSettings);
+    }
+
+    final controller = container.read(podcastControllerProvider.notifier);
+    await show();
+    await tap(text.showSpeed);
+    await tap('1.5×');
+    await tap(text.autoQueue);
+    await tap(text.save);
+    expect((await controller.preferences(1))!.speed, 1.5);
+    expect((await controller.preferences(1))!.autoQueue, isTrue);
+    await show();
+    await tap(text.reset);
+    await tap(text.save);
+    expect((await controller.preferences(1))!.speed, isNull);
+    expect((await controller.preferences(1))!.autoQueue, isFalse);
   });
 
   testWidgets(

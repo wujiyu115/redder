@@ -1036,6 +1036,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopEpisode => 'Stop playback';
 
   @override
+  String get showSettings => 'Show settings';
+
+  @override
+  String get showSpeed => 'Playback speed';
+
+  @override
+  String get showDefault => 'Use global speed';
+
+  @override
+  String get skipIntro => 'Skip intro';
+
+  @override
+  String get skipOutro => 'Skip outro';
+
+  @override
+  String get resumeRewind => 'Rewind on resume';
+
+  @override
+  String get autoQueue => 'Queue new episodes automatically';
+
+  @override
+  String get showSaveFailed => 'Could not update show settings';
+
+  @override
   String get sleepTimer => 'Sleep Timer';
 
   @override

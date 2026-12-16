@@ -180,6 +180,7 @@ class PodcastService {
   final AudioPlayer _player = AudioPlayer();
 
   /// Live-reads the persisted playback speed, applied at play/resume start.
+  double? _showSpeed;
   final double Function()? _getPlaybackSpeed;
 
   /// Live-reads the persisted skip-forward seconds.
@@ -262,7 +263,9 @@ class PodcastService {
     String? artworkUrl,
     List<PodcastChapter>? chapters,
     Duration? startPosition,
+    double? showSpeed,
   }) async {
+    _showSpeed = showSpeed;
     final generation = ++_generation;
     try {
       _state = PodcastPlayerState(
@@ -281,7 +284,7 @@ class PodcastService {
       _state = _state.copyWith(duration: duration ?? Duration.zero);
 
       // Apply persisted playback speed before playback begins.
-      final speed = _getPlaybackSpeed?.call() ?? 1.0;
+      final speed = _showSpeed ?? _getPlaybackSpeed?.call() ?? 1.0;
       await _player.setSpeed(speed.clamp(0.5, 3.0));
       if (generation != _generation) return;
       _state = _state.copyWith(speed: speed.clamp(0.5, 3.0));
@@ -299,7 +302,7 @@ class PodcastService {
   /// Resumes playback.
   Future<void> resume() async {
     // Re-apply persisted playback speed in case it changed while paused.
-    final speed = _getPlaybackSpeed?.call() ?? 1.0;
+    final speed = _showSpeed ?? _getPlaybackSpeed?.call() ?? 1.0;
     final clamped = speed.clamp(0.5, 3.0);
     if (clamped != _player.speed) {
       await _player.setSpeed(clamped);
@@ -349,6 +352,11 @@ class PodcastService {
   Future<void> skipForward() async {
     final seconds = _getSkipForwardSeconds?.call() ?? 30;
     await seekRelative(Duration(seconds: seconds));
+  }
+
+  Future<void> setShowSpeed(double? speed) async {
+    _showSpeed = speed;
+    await setSpeed(speed ?? _getPlaybackSpeed?.call() ?? 1.0);
   }
 
   /// Sets the playback speed.

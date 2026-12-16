@@ -54,6 +54,7 @@ class SettingsLocalDataSource {
 
   /// Resets all settings to defaults.
   Future<AppSettingsTableData> resetToDefaults() => _db.transaction(() async {
+        await _db.delete(_db.podcastPreferences).go();
         await (_db.delete(_db.homeEntries)
               ..where((t) => t.name.like('pin:%').not()))
             .go();

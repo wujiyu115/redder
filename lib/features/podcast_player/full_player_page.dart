@@ -241,12 +241,6 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                       await ref
                           .read(podcastControllerProvider.notifier)
                           .cycleSpeed();
-                      // Persist so the next episode starts at this speed.
-                      final newSpeed =
-                          ref.read(podcastControllerProvider).speed;
-                      await ref
-                          .read(settingsProvider.notifier)
-                          .setPlaybackSpeed(newSpeed);
                     },
                     behavior: HitTestBehavior.opaque,
                     child: Container(

@@ -5404,6 +5404,336 @@ class QueuedEpisodesCompanion extends UpdateCompanion<QueuedEpisode> {
   }
 }
 
+class $PodcastPreferencesTable extends PodcastPreferences
+    with TableInfo<$PodcastPreferencesTable, PodcastPreference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PodcastPreferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _feedIdMeta = const VerificationMeta('feedId');
+  @override
+  late final GeneratedColumn<int> feedId = GeneratedColumn<int>(
+      'feed_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _speedMeta = const VerificationMeta('speed');
+  @override
+  late final GeneratedColumn<double> speed = GeneratedColumn<double>(
+      'speed', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _introMeta = const VerificationMeta('intro');
+  @override
+  late final GeneratedColumn<int> intro = GeneratedColumn<int>(
+      'intro', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _outroMeta = const VerificationMeta('outro');
+  @override
+  late final GeneratedColumn<int> outro = GeneratedColumn<int>(
+      'outro', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _rewindMeta = const VerificationMeta('rewind');
+  @override
+  late final GeneratedColumn<int> rewind = GeneratedColumn<int>(
+      'rewind', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _autoQueueMeta =
+      const VerificationMeta('autoQueue');
+  @override
+  late final GeneratedColumn<bool> autoQueue = GeneratedColumn<bool>(
+      'auto_queue', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("auto_queue" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns =>
+      [feedId, speed, intro, outro, rewind, autoQueue];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'podcast_preferences';
+  @override
+  VerificationContext validateIntegrity(Insertable<PodcastPreference> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('feed_id')) {
+      context.handle(_feedIdMeta,
+          feedId.isAcceptableOrUnknown(data['feed_id']!, _feedIdMeta));
+    }
+    if (data.containsKey('speed')) {
+      context.handle(
+          _speedMeta, speed.isAcceptableOrUnknown(data['speed']!, _speedMeta));
+    }
+    if (data.containsKey('intro')) {
+      context.handle(
+          _introMeta, intro.isAcceptableOrUnknown(data['intro']!, _introMeta));
+    }
+    if (data.containsKey('outro')) {
+      context.handle(
+          _outroMeta, outro.isAcceptableOrUnknown(data['outro']!, _outroMeta));
+    }
+    if (data.containsKey('rewind')) {
+      context.handle(_rewindMeta,
+          rewind.isAcceptableOrUnknown(data['rewind']!, _rewindMeta));
+    }
+    if (data.containsKey('auto_queue')) {
+      context.handle(_autoQueueMeta,
+          autoQueue.isAcceptableOrUnknown(data['auto_queue']!, _autoQueueMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {feedId};
+  @override
+  PodcastPreference map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PodcastPreference(
+      feedId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}feed_id'])!,
+      speed: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}speed']),
+      intro: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}intro'])!,
+      outro: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}outro'])!,
+      rewind: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}rewind'])!,
+      autoQueue: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}auto_queue'])!,
+    );
+  }
+
+  @override
+  $PodcastPreferencesTable createAlias(String alias) {
+    return $PodcastPreferencesTable(attachedDatabase, alias);
+  }
+}
+
+class PodcastPreference extends DataClass
+    implements Insertable<PodcastPreference> {
+  final int feedId;
+  final double? speed;
+  final int intro;
+  final int outro;
+  final int rewind;
+  final bool autoQueue;
+  const PodcastPreference(
+      {required this.feedId,
+      this.speed,
+      required this.intro,
+      required this.outro,
+      required this.rewind,
+      required this.autoQueue});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['feed_id'] = Variable<int>(feedId);
+    if (!nullToAbsent || speed != null) {
+      map['speed'] = Variable<double>(speed);
+    }
+    map['intro'] = Variable<int>(intro);
+    map['outro'] = Variable<int>(outro);
+    map['rewind'] = Variable<int>(rewind);
+    map['auto_queue'] = Variable<bool>(autoQueue);
+    return map;
+  }
+
+  PodcastPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return PodcastPreferencesCompanion(
+      feedId: Value(feedId),
+      speed:
+          speed == null && nullToAbsent ? const Value.absent() : Value(speed),
+      intro: Value(intro),
+      outro: Value(outro),
+      rewind: Value(rewind),
+      autoQueue: Value(autoQueue),
+    );
+  }
+
+  factory PodcastPreference.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PodcastPreference(
+      feedId: serializer.fromJson<int>(json['feedId']),
+      speed: serializer.fromJson<double?>(json['speed']),
+      intro: serializer.fromJson<int>(json['intro']),
+      outro: serializer.fromJson<int>(json['outro']),
+      rewind: serializer.fromJson<int>(json['rewind']),
+      autoQueue: serializer.fromJson<bool>(json['autoQueue']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'feedId': serializer.toJson<int>(feedId),
+      'speed': serializer.toJson<double?>(speed),
+      'intro': serializer.toJson<int>(intro),
+      'outro': serializer.toJson<int>(outro),
+      'rewind': serializer.toJson<int>(rewind),
+      'autoQueue': serializer.toJson<bool>(autoQueue),
+    };
+  }
+
+  PodcastPreference copyWith(
+          {int? feedId,
+          Value<double?> speed = const Value.absent(),
+          int? intro,
+          int? outro,
+          int? rewind,
+          bool? autoQueue}) =>
+      PodcastPreference(
+        feedId: feedId ?? this.feedId,
+        speed: speed.present ? speed.value : this.speed,
+        intro: intro ?? this.intro,
+        outro: outro ?? this.outro,
+        rewind: rewind ?? this.rewind,
+        autoQueue: autoQueue ?? this.autoQueue,
+      );
+  PodcastPreference copyWithCompanion(PodcastPreferencesCompanion data) {
+    return PodcastPreference(
+      feedId: data.feedId.present ? data.feedId.value : this.feedId,
+      speed: data.speed.present ? data.speed.value : this.speed,
+      intro: data.intro.present ? data.intro.value : this.intro,
+      outro: data.outro.present ? data.outro.value : this.outro,
+      rewind: data.rewind.present ? data.rewind.value : this.rewind,
+      autoQueue: data.autoQueue.present ? data.autoQueue.value : this.autoQueue,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PodcastPreference(')
+          ..write('feedId: $feedId, ')
+          ..write('speed: $speed, ')
+          ..write('intro: $intro, ')
+          ..write('outro: $outro, ')
+          ..write('rewind: $rewind, ')
+          ..write('autoQueue: $autoQueue')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(feedId, speed, intro, outro, rewind, autoQueue);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PodcastPreference &&
+          other.feedId == this.feedId &&
+          other.speed == this.speed &&
+          other.intro == this.intro &&
+          other.outro == this.outro &&
+          other.rewind == this.rewind &&
+          other.autoQueue == this.autoQueue);
+}
+
+class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
+  final Value<int> feedId;
+  final Value<double?> speed;
+  final Value<int> intro;
+  final Value<int> outro;
+  final Value<int> rewind;
+  final Value<bool> autoQueue;
+  const PodcastPreferencesCompanion({
+    this.feedId = const Value.absent(),
+    this.speed = const Value.absent(),
+    this.intro = const Value.absent(),
+    this.outro = const Value.absent(),
+    this.rewind = const Value.absent(),
+    this.autoQueue = const Value.absent(),
+  });
+  PodcastPreferencesCompanion.insert({
+    this.feedId = const Value.absent(),
+    this.speed = const Value.absent(),
+    this.intro = const Value.absent(),
+    this.outro = const Value.absent(),
+    this.rewind = const Value.absent(),
+    this.autoQueue = const Value.absent(),
+  });
+  static Insertable<PodcastPreference> custom({
+    Expression<int>? feedId,
+    Expression<double>? speed,
+    Expression<int>? intro,
+    Expression<int>? outro,
+    Expression<int>? rewind,
+    Expression<bool>? autoQueue,
+  }) {
+    return RawValuesInsertable({
+      if (feedId != null) 'feed_id': feedId,
+      if (speed != null) 'speed': speed,
+      if (intro != null) 'intro': intro,
+      if (outro != null) 'outro': outro,
+      if (rewind != null) 'rewind': rewind,
+      if (autoQueue != null) 'auto_queue': autoQueue,
+    });
+  }
+
+  PodcastPreferencesCompanion copyWith(
+      {Value<int>? feedId,
+      Value<double?>? speed,
+      Value<int>? intro,
+      Value<int>? outro,
+      Value<int>? rewind,
+      Value<bool>? autoQueue}) {
+    return PodcastPreferencesCompanion(
+      feedId: feedId ?? this.feedId,
+      speed: speed ?? this.speed,
+      intro: intro ?? this.intro,
+      outro: outro ?? this.outro,
+      rewind: rewind ?? this.rewind,
+      autoQueue: autoQueue ?? this.autoQueue,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (feedId.present) {
+      map['feed_id'] = Variable<int>(feedId.value);
+    }
+    if (speed.present) {
+      map['speed'] = Variable<double>(speed.value);
+    }
+    if (intro.present) {
+      map['intro'] = Variable<int>(intro.value);
+    }
+    if (outro.present) {
+      map['outro'] = Variable<int>(outro.value);
+    }
+    if (rewind.present) {
+      map['rewind'] = Variable<int>(rewind.value);
+    }
+    if (autoQueue.present) {
+      map['auto_queue'] = Variable<bool>(autoQueue.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PodcastPreferencesCompanion(')
+          ..write('feedId: $feedId, ')
+          ..write('speed: $speed, ')
+          ..write('intro: $intro, ')
+          ..write('outro: $outro, ')
+          ..write('rewind: $rewind, ')
+          ..write('autoQueue: $autoQueue')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTableTable extends AppSettingsTable
     with TableInfo<$AppSettingsTableTable, AppSettingsTableData> {
   @override
@@ -7719,6 +8049,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ListeningPositionsTable listeningPositions =
       $ListeningPositionsTable(this);
   late final $QueuedEpisodesTable queuedEpisodes = $QueuedEpisodesTable(this);
+  late final $PodcastPreferencesTable podcastPreferences =
+      $PodcastPreferencesTable(this);
   late final $AppSettingsTableTable appSettingsTable =
       $AppSettingsTableTable(this);
   late final $SyncAccountsTable syncAccounts = $SyncAccountsTable(this);
@@ -7745,6 +8077,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         readingHistory,
         listeningPositions,
         queuedEpisodes,
+        podcastPreferences,
         appSettingsTable,
         syncAccounts,
         syncQueueItems,
@@ -10371,6 +10704,190 @@ typedef $$QueuedEpisodesTableProcessedTableManager = ProcessedTableManager<
     ),
     QueuedEpisode,
     PrefetchHooks Function()>;
+typedef $$PodcastPreferencesTableCreateCompanionBuilder
+    = PodcastPreferencesCompanion Function({
+  Value<int> feedId,
+  Value<double?> speed,
+  Value<int> intro,
+  Value<int> outro,
+  Value<int> rewind,
+  Value<bool> autoQueue,
+});
+typedef $$PodcastPreferencesTableUpdateCompanionBuilder
+    = PodcastPreferencesCompanion Function({
+  Value<int> feedId,
+  Value<double?> speed,
+  Value<int> intro,
+  Value<int> outro,
+  Value<int> rewind,
+  Value<bool> autoQueue,
+});
+
+class $$PodcastPreferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $PodcastPreferencesTable> {
+  $$PodcastPreferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get feedId => $composableBuilder(
+      column: $table.feedId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get speed => $composableBuilder(
+      column: $table.speed, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get intro => $composableBuilder(
+      column: $table.intro, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get outro => $composableBuilder(
+      column: $table.outro, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get rewind => $composableBuilder(
+      column: $table.rewind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get autoQueue => $composableBuilder(
+      column: $table.autoQueue, builder: (column) => ColumnFilters(column));
+}
+
+class $$PodcastPreferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PodcastPreferencesTable> {
+  $$PodcastPreferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get feedId => $composableBuilder(
+      column: $table.feedId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get speed => $composableBuilder(
+      column: $table.speed, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get intro => $composableBuilder(
+      column: $table.intro, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get outro => $composableBuilder(
+      column: $table.outro, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get rewind => $composableBuilder(
+      column: $table.rewind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get autoQueue => $composableBuilder(
+      column: $table.autoQueue, builder: (column) => ColumnOrderings(column));
+}
+
+class $$PodcastPreferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PodcastPreferencesTable> {
+  $$PodcastPreferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get feedId =>
+      $composableBuilder(column: $table.feedId, builder: (column) => column);
+
+  GeneratedColumn<double> get speed =>
+      $composableBuilder(column: $table.speed, builder: (column) => column);
+
+  GeneratedColumn<int> get intro =>
+      $composableBuilder(column: $table.intro, builder: (column) => column);
+
+  GeneratedColumn<int> get outro =>
+      $composableBuilder(column: $table.outro, builder: (column) => column);
+
+  GeneratedColumn<int> get rewind =>
+      $composableBuilder(column: $table.rewind, builder: (column) => column);
+
+  GeneratedColumn<bool> get autoQueue =>
+      $composableBuilder(column: $table.autoQueue, builder: (column) => column);
+}
+
+class $$PodcastPreferencesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $PodcastPreferencesTable,
+    PodcastPreference,
+    $$PodcastPreferencesTableFilterComposer,
+    $$PodcastPreferencesTableOrderingComposer,
+    $$PodcastPreferencesTableAnnotationComposer,
+    $$PodcastPreferencesTableCreateCompanionBuilder,
+    $$PodcastPreferencesTableUpdateCompanionBuilder,
+    (
+      PodcastPreference,
+      BaseReferences<_$AppDatabase, $PodcastPreferencesTable, PodcastPreference>
+    ),
+    PodcastPreference,
+    PrefetchHooks Function()> {
+  $$PodcastPreferencesTableTableManager(
+      _$AppDatabase db, $PodcastPreferencesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PodcastPreferencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PodcastPreferencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PodcastPreferencesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> feedId = const Value.absent(),
+            Value<double?> speed = const Value.absent(),
+            Value<int> intro = const Value.absent(),
+            Value<int> outro = const Value.absent(),
+            Value<int> rewind = const Value.absent(),
+            Value<bool> autoQueue = const Value.absent(),
+          }) =>
+              PodcastPreferencesCompanion(
+            feedId: feedId,
+            speed: speed,
+            intro: intro,
+            outro: outro,
+            rewind: rewind,
+            autoQueue: autoQueue,
+          ),
+          createCompanionCallback: ({
+            Value<int> feedId = const Value.absent(),
+            Value<double?> speed = const Value.absent(),
+            Value<int> intro = const Value.absent(),
+            Value<int> outro = const Value.absent(),
+            Value<int> rewind = const Value.absent(),
+            Value<bool> autoQueue = const Value.absent(),
+          }) =>
+              PodcastPreferencesCompanion.insert(
+            feedId: feedId,
+            speed: speed,
+            intro: intro,
+            outro: outro,
+            rewind: rewind,
+            autoQueue: autoQueue,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$PodcastPreferencesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $PodcastPreferencesTable,
+    PodcastPreference,
+    $$PodcastPreferencesTableFilterComposer,
+    $$PodcastPreferencesTableOrderingComposer,
+    $$PodcastPreferencesTableAnnotationComposer,
+    $$PodcastPreferencesTableCreateCompanionBuilder,
+    $$PodcastPreferencesTableUpdateCompanionBuilder,
+    (
+      PodcastPreference,
+      BaseReferences<_$AppDatabase, $PodcastPreferencesTable, PodcastPreference>
+    ),
+    PodcastPreference,
+    PrefetchHooks Function()>;
 typedef $$AppSettingsTableTableCreateCompanionBuilder
     = AppSettingsTableCompanion Function({
   Value<int> id,
@@ -11463,6 +11980,8 @@ class $AppDatabaseManager {
       $$ListeningPositionsTableTableManager(_db, _db.listeningPositions);
   $$QueuedEpisodesTableTableManager get queuedEpisodes =>
       $$QueuedEpisodesTableTableManager(_db, _db.queuedEpisodes);
+  $$PodcastPreferencesTableTableManager get podcastPreferences =>
+      $$PodcastPreferencesTableTableManager(_db, _db.podcastPreferences);
   $$AppSettingsTableTableTableManager get appSettingsTable =>
       $$AppSettingsTableTableTableManager(_db, _db.appSettingsTable);
   $$SyncAccountsTableTableManager get syncAccounts =>

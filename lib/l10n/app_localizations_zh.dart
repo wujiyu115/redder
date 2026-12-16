@@ -1020,6 +1020,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stopEpisode => '停止播放';
 
   @override
+  String get showSettings => '节目设置';
+
+  @override
+  String get showSpeed => '节目倍速';
+
+  @override
+  String get showDefault => '跟随全局';
+
+  @override
+  String get skipIntro => '跳过片头';
+
+  @override
+  String get skipOutro => '跳过片尾';
+
+  @override
+  String get resumeRewind => '续播回退';
+
+  @override
+  String get autoQueue => '新单集自动加入队尾';
+
+  @override
+  String get showSaveFailed => '无法更新节目设置';
+
+  @override
   String get sleepTimer => '睡眠定时';
 
   @override

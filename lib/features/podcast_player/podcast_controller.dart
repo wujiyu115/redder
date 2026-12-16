@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
+import '../../shared/providers/settings_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
@@ -40,6 +42,43 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   ({int id, int? account, String url})? _episode;
   int _generation = 0;
   bool _started = false;
+  int? _feedId;
+  PodcastPreference? _prefs;
+  bool _skipOutro = false;
+
+  Future<PodcastPreference?> preferences(int feedId) {
+    final db = AppDatabase.instance;
+    return (db.select(db.podcastPreferences)
+          ..where((p) => p.feedId.equals(feedId)))
+        .getSingleOrNull();
+  }
+
+  Future<void> savePreferences(PodcastPreference prefs, int? account) async {
+    final db = AppDatabase.instance;
+    await db.transaction(() async {
+      final feed = await (db.select(db.feeds)
+            ..where((f) => f.id.equals(prefs.feedId)))
+          .getSingleOrNull();
+      if (!mounted ||
+          feed == null ||
+          feed.accountId != account ||
+          _ref.read(accountSwitchProvider) != account) {
+        return;
+      }
+      await db
+          .into(db.podcastPreferences)
+          .insertOnConflictUpdate(prefs.toCompanion(false));
+    });
+    if (mounted &&
+        _episode?.account == account &&
+        _feedId == prefs.feedId &&
+        state.isActive) {
+      _prefs = prefs;
+      _skipOutro = prefs.outro > 0;
+      await _service.setShowSpeed(prefs.speed);
+    }
+  }
+
   Timer? _sleepTimer;
   Duration? _chapterEnd;
 
@@ -164,6 +203,12 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
           state = _service.currentState;
           if (_chapterEnd != null && state.position >= _chapterEnd!) {
             _sleepNow();
+          } else if (_skipOutro && state.duration > Duration.zero) {
+            final outro = Duration(seconds: _prefs!.outro);
+            if (state.duration > outro && state.remaining <= outro) {
+              _skipOutro = false;
+              unawaited(_service.seekTo(state.duration));
+            }
           }
           if (timer.tick % 20 == 0) unawaited(_save());
         });
@@ -241,8 +286,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _started = false;
     _episode = (id: episode.id, account: account, url: audioUrl);
     EpisodeProgress? saved;
+    PodcastPreference? prefs;
     try {
       saved = await _ref.read(episodeProgressProvider(episode.id).future);
+      prefs = await preferences(episode.feedId);
     } catch (error) {
       const AppLogger('Podcast')
           .error('Cannot load listening progress', error: error);
@@ -252,11 +299,21 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         _ref.read(accountSwitchProvider) != account) {
       return;
     }
+    _prefs = prefs;
+    _feedId = episode.feedId;
+    final intro = prefs?.intro ?? 0;
+    final duration = episode.audioDuration ?? 0;
+    final freshStart =
+        Duration(seconds: duration > 0 && intro >= duration ? 0 : intro);
     final resumeAt = startPosition ??
         (saved == null || saved.completed
-            ? Duration.zero
-            : Duration(milliseconds: saved.positionMs));
+            ? freshStart
+            : Duration(
+                milliseconds: (saved.positionMs - (prefs?.rewind ?? 0) * 1000)
+                    .clamp(0, saved.positionMs)));
+    _skipOutro = (prefs?.outro ?? 0) > 0 && startPosition == null;
     await _service.play(
+      showSpeed: prefs?.speed,
       audioUrl: audioUrl,
       episodeTitle: episode.title,
       feedTitle: feedTitle,
@@ -298,6 +355,8 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Seeks to a specific position.
   Future<void> seekTo(Duration position) async {
+    _skipOutro = (_prefs?.outro ?? 0) > 0 &&
+        position < state.duration - Duration(seconds: _prefs!.outro);
     await _service.seekTo(position);
   }
 
@@ -308,7 +367,20 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Cycles to the next playback speed.
   Future<void> cycleSpeed() async {
-    await _service.cycleSpeed();
+    final prefs = _prefs;
+    final episode = _episode;
+    if (episode == null) return;
+    const speeds = PodcastService.availableSpeeds;
+    final next = speeds[(speeds.indexOf(state.speed) + 1) % speeds.length];
+    if (prefs != null && prefs.speed != null) {
+      await savePreferences(
+          prefs.copyWith(speed: Value(next)), episode.account);
+    } else {
+      await _service.setSpeed(next);
+      if (mounted && _episode == episode) {
+        await _ref.read(settingsProvider.notifier).setPlaybackSpeed(next);
+      }
+    }
   }
 
   /// Sets the volume.

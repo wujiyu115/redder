@@ -16,6 +16,7 @@ import '../../shared/widgets/reeder_popup_menu.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/account_provider.dart';
 import 'package:go_router/go_router.dart';
+import 'show_settings.dart';
 import 'episode_queue.dart';
 import 'podcast_controller.dart';
 import 'listening_progress.dart';
@@ -71,23 +72,25 @@ class EpisodeActions extends ConsumerWidget {
                         .copyWith(color: theme.secondaryTextColor))),
             ReederMoreButton(onPressed: (position) async {
               final current = ref.read(podcastControllerProvider);
-              final choice = await ReederPopupMenu.show(
-                  context: context,
-                  position: position,
-                  items: [
-                    if (!current.isActive ||
-                        current.audioUrl != item.audioUrl) ...[
-                      ReederPopupMenuItem(id: 'next', label: text.playNext),
-                      ReederPopupMenuItem(id: 'last', label: text.playLast),
-                    ],
-                    ReederPopupMenuItem(id: 'queue', label: text.episodeQueue),
-                  ]);
+              final choice = await ReederPopupMenu
+                  .show(context: context, position: position, items: [
+                if (!current.isActive || current.audioUrl != item.audioUrl) ...[
+                  ReederPopupMenuItem(id: 'next', label: text.playNext),
+                  ReederPopupMenuItem(id: 'last', label: text.playLast),
+                ],
+                ReederPopupMenuItem(id: 'queue', label: text.episodeQueue),
+                ReederPopupMenuItem(id: 'settings', label: text.showSettings),
+              ]);
               if (!context.mounted || choice == null) return;
               if (choice == 'queue') {
                 context.push('/episode-queue');
                 return;
               }
               if (ref.read(accountSwitchProvider) != item.accountId) return;
+              if (choice == 'settings') {
+                await editShowSettings(context, ref, item);
+                return;
+              }
               try {
                 await EpisodeQueue(item.accountId)
                     .add(item.id, first: choice == 'next');

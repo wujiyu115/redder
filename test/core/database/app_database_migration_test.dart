@@ -197,7 +197,14 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removePodcastPreferences(AppDatabase db) async {
+    await db.customStatement('DROP TRIGGER enqueue_new_episode');
+    await db.customStatement('DROP TRIGGER clear_show_preferences');
+    await db.customStatement('DROP TABLE podcast_preferences');
+  }
+
   Future<void> removeQueueSchema(AppDatabase db) async {
+    await removePodcastPreferences(db);
     await db.customStatement('DROP TRIGGER clear_queue');
     await db.customStatement('DROP TABLE queued_episodes');
   }
@@ -438,6 +445,22 @@ void main() {
     expect(await reopened.customSelect('SELECT article_id FROM queued_episodes ORDER BY sort_order').map((r) => r.read<int>('article_id')).get(), [2, 1]);
     await reopened.delete(reopened.feedItems).go();
     expect(await reopened.select(reopened.queuedEpisodes).get(), isEmpty);
+  });
+
+  test('v20 retains queue and clears podcast preferences on unsubscribe', () async {
+    final file = File('${tempDir.path}/prefs.sqlite');
+    final legacy = openDatabase(file);
+    await removePodcastPreferences(legacy);
+    await legacy.customStatement("INSERT INTO feeds (id,title,feed_url,created_at,updated_at) VALUES (1,'Show','feed',1,1)");
+    await legacy.into(legacy.queuedEpisodes).insert(const QueuedEpisode(articleId: 1, sortOrder: 0));
+    await legacy.customStatement('PRAGMA user_version = 20');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.select(db.queuedEpisodes).getSingle()).articleId, 1);
+    await db.customStatement('INSERT INTO podcast_preferences (feed_id) VALUES (1)');
+    await db.delete(db.feeds).go();
+    expect(await db.select(db.podcastPreferences).get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {
