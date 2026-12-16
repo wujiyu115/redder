@@ -5,6 +5,7 @@ import 'package:reeder/data/datasources/local/feed_local_ds.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
 import 'package:reeder/data/services/sync/reader_sync_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
+import 'package:reeder/data/services/sync/sync_queue.dart';
 
 class _Reader extends ReaderSyncService {
   List<SyncFeed> feeds = [];
@@ -64,6 +65,40 @@ void main() {
     reader.folders = [];
     expect((await reader.fullSync()).hasChanges, isTrue);
     expect(await db.select(db.folders).get(), isEmpty);
+  });
+
+  test('pending writes survive stale subscriptions and read states', () async {
+    final reader = _Reader()..bindAccount(1);
+    final ds = SyncLocalDataSource();
+    final queue = SyncQueue(ds);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/2', title: 'Keep', feedUrl: 'https://example.org/b'),
+    ];
+    reader.articles = [
+      SyncArticle(
+          remoteId: '42',
+          feedRemoteId: '2',
+          title: 'Item',
+          url: 'https://example.org/item',
+          publishedAt: DateTime(2026))
+    ];
+    expect((await reader.fullSync()).hasErrors, isFalse);
+    reader.feeds = [
+      ...reader.feeds,
+      const SyncFeed(
+          remoteId: 'feed/1',
+          title: 'Removed',
+          feedUrl: 'https://example.org/a')
+    ];
+    reader.unread = ['42'];
+    await queue.enqueue(1, SyncQueueAction.removeFeed, ['feed/1']);
+    await queue.enqueue(1, SyncQueueAction.markRead, ['42']);
+    final result = await reader.incrementalSync();
+    expect(result.errors.keys, ['pending']);
+    expect(await FeedLocalDataSource().count(accountId: 1), 1);
+    expect((await ArticleLocalDataSource().getAll(accountId: 1)).single.isRead,
+        isTrue);
   });
 
   test('Reader refresh reconciles feeds and articles under the active account',

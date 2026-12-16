@@ -14,13 +14,8 @@ import 'sync_service_registry.dart';
 
 /// Bridge layer that coordinates local database operations with remote sync.
 ///
-/// All methods follow a "local-first + async remote push" strategy:
-/// 1. Update local database immediately (for fast UI response)
-/// 2. Asynchronously push the change to the remote service
-/// 3. On failure, enqueue the operation for later retry
-///
-/// This ensures the UI is always responsive while maintaining eventual
-/// consistency with the remote service.
+/// State changes and unsubscribes use the account's retry queue. Subscription
+/// creation waits for the remote mapping or a durable queued operation.
 class SyncBridge {
   static const _log = AppLogger('SyncBridge');
 
@@ -66,65 +61,53 @@ class SyncBridge {
   /// Returns the locally saved [Feed].
   Future<Feed> addFeedWithSync(String feedUrl,
       {int? accountId, FeedParseResult? parsed}) async {
-    // 1. Add feed locally
-    final feed =
-        await _feedRepo.addFeed(feedUrl, accountId: accountId, parsed: parsed);
-
-    // 2. Push to remote if active service exists
-    final service = _activeService;
     final activeAccountId = accountId ?? await _getActiveAccountId();
-    if (service != null && activeAccountId != null) {
-      _pushRemoteAsync(() async {
-        try {
-          final syncFeed = await service.addFeed(feedUrl, title: feed.title);
-          // Save remote ID mapping
-          await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
-            accountId: activeAccountId,
-            localType: 'feed',
-            localId: feed.id,
-            remoteId: syncFeed.remoteId,
-          ));
-          _log.info(
-              'addFeedWithSync: remote push succeeded for feed ${feed.id}');
-        } catch (e) {
-          _log.warning('addFeedWithSync: remote push failed, enqueuing');
-          await _syncQueue
-              .enqueue(activeAccountId, SyncQueueAction.addFeed, [feedUrl]);
-        }
-      });
+    final feed = await _feedRepo.addFeed(feedUrl,
+        accountId: activeAccountId, parsed: parsed);
+    if (activeAccountId == null) return feed;
+    try {
+      final service = await _serviceFor(activeAccountId);
+      if (service == null) throw StateError('Sync unavailable');
+      final remote = await service.addFeed(feedUrl, title: feed.title);
+      await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
+        accountId: activeAccountId,
+        localType: 'feed',
+        localId: feed.id,
+        remoteId: remote.remoteId,
+      ));
+    } catch (_) {
+      await _syncQueue.enqueue(activeAccountId, SyncQueueAction.addFeed, [feedUrl]);
     }
-
     return feed;
   }
 
-  /// Removes a feed locally and syncs to remote service.
+  Future<SyncService?> _serviceFor(int accountId) async {
+    if (_activeService == null && !await _syncEngine.ensureActiveService()) {
+      return null;
+    }
+    if (await _getActiveAccountId() != accountId) return null;
+    return _activeService;
+  }
+
+  /// Resolve the mapping before removing any local data. A cold start or
+  /// offline session must keep the unsubscribe queued for the owning account.
   Future<void> removeFeedWithSync(int feedId, {int? accountId}) async {
-    final service = _activeService;
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // Get remote ID before deleting locally
-    String? remoteId;
-    if (service != null && activeAccountId != null) {
-      remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
-    }
-
-    // 1. Delete locally
-    await _feedRepo.deleteFeed(feedId);
-
-    // 2. Push to remote
-    if (service != null && remoteId != null && activeAccountId != null) {
-      _pushRemoteAsync(() async {
-        try {
-          await service.removeFeed(remoteId!);
-          _log.info(
-              'removeFeedWithSync: remote push succeeded for feed $feedId');
-        } catch (e) {
-          _log.warning('removeFeedWithSync: remote push failed, enqueuing');
-          await _syncQueue.enqueue(
-              activeAccountId, SyncQueueAction.removeFeed, [remoteId!]);
+    final owner = accountId ?? await _getActiveAccountId();
+    if (owner != null) {
+      var remoteId = await _getRemoteId(owner, 'feed', feedId);
+      if (remoteId == null) {
+        final account = await _syncLocalDs.getAccountById(owner);
+        if (account?.serviceType == SyncServiceType.reader.index) {
+          final feed = await _feedRepo.getFeedById(feedId, accountId: owner);
+          remoteId = feed?.feedUrl;
         }
-      });
+      }
+      if (remoteId == null) throw StateError('Missing subscription mapping');
+      await _syncEngine.pushStateChange(SyncQueueAction.removeFeed, [remoteId],
+          accountId: owner);
     }
+    await _articleRepo.deleteArticlesByFeed(feedId);
+    await _feedRepo.deleteFeed(feedId);
   }
 
   /// Renames a feed locally and syncs to remote service.

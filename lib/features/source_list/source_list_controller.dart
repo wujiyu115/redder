@@ -298,9 +298,6 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   /// Deletes a feed subscription and all its articles (with remote sync).
   Future<void> deleteFeed(int feedId) async {
     _log.info('deleteFeed: feedId=$feedId');
-    // Delete all articles for this feed first
-    await _articleRepo.deleteArticlesByFeed(feedId);
-    // Remove feed (with remote sync)
     await _syncBridge.removeFeedWithSync(feedId, accountId: _activeAccountId);
     await _loadData();
   }

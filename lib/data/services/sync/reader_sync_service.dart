@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
@@ -10,6 +12,7 @@ import '../../datasources/remote/reader_remote_ds.dart';
 import '../../models/feed_item.dart';
 import '../../datasources/remote/google_reader_api.dart';
 import 'sync_models.dart';
+import 'sync_queue.dart';
 import 'sync_service.dart';
 
 /// Sync service implementation for Reader.
@@ -174,8 +177,19 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       throw StateError('Not authenticated');
     }
 
-    final streamId = _convertFeedIdToStreamId(feedRemoteId);
-    await _remoteDataSource!.removeSubscription(streamId);
+    final remote = _remoteDataSource!;
+    final url = feedRemoteId.startsWith('feed/')
+        ? feedRemoteId.substring(5)
+        : feedRemoteId;
+    var streamId = _convertFeedIdToStreamId(feedRemoteId);
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      // Legacy or not-yet-mapped additions need Miniflux's numeric stream ID.
+      final match = (await remote.getSubscriptions())
+          .where((s) => s.url == url || s.id == streamId).firstOrNull;
+      if (match == null) return;
+      streamId = match.id;
+    }
+    await remote.removeSubscription(streamId);
     _log.info('removeFeed: success');
   }
 
@@ -373,8 +387,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
 
   /// Both sync modes reconcile the current subscription and folder lists.
   Future<(int, int, int, bool)> _syncSubscriptions(
-      int acctId, DateTime now) async {
-    final (remoteFolders, remoteFeeds) = await (getFolders(), getFeeds()).wait;
+      int acctId, DateTime now, Set<String> unsubscribed) async {
+    final (remoteFolders, subscriptions) = await (getFolders(), getFeeds()).wait;
+    final remoteFeeds = subscriptions.where((f) =>
+        !unsubscribed.contains(f.remoteId) && !unsubscribed.contains(f.feedUrl));
     final db = AppDatabase.instance;
     return db.transaction(() async {
       final folders = await (db.select(db.folders)
@@ -534,14 +550,30 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     var newArticles = 0, updatedArticles = 0;
     var foldersChanged = false;
     try {
+      // Failed pushes are still queued. A stale pull must not resurrect an
+      // unsubscribe or overwrite local read/star changes awaiting replay.
+      final pending = await _syncLocalDs.getAllQueueItems(acctId);
+      final unsubscribed = <String>{
+        for (final item in pending)
+          if (item.action == SyncQueueAction.removeFeed.name)
+            ...List<String>.from(jsonDecode(item.itemIds)),
+      };
       (newFeeds, updatedFeeds, removedFeeds, foldersChanged) =
-          await _syncSubscriptions(acctId, startTime);
+          await _syncSubscriptions(acctId, startTime, unsubscribed);
+      if (pending.isNotEmpty) {
+        errors['pending'] = 'Waiting for ${pending.length} local changes';
+      }
 
       final remoteArticles = await getArticles(since: since, limit: 1000);
       _log.info('$operation: syncing ${remoteArticles.length} articles');
-      (newArticles, updatedArticles) =
-          await _syncArticles(acctId, startTime, remoteArticles);
-      updatedArticles += await _syncArticleStates(acctId, errors);
+      final pendingStates = pending.any((item) =>
+          item.action != SyncQueueAction.addFeed.name &&
+          item.action != SyncQueueAction.removeFeed.name);
+      (newArticles, updatedArticles) = await _syncArticles(
+          acctId, startTime, remoteArticles, preserveStates: pendingStates);
+      if (!pendingStates) {
+        updatedArticles += await _syncArticleStates(acctId, errors);
+      }
       await _updateUnreadCounts(acctId);
     } catch (e) {
       _log.error('$operation: failed', error: e);
@@ -566,8 +598,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   Future<(int added, int updated)> _syncArticles(
     int accountId,
     DateTime now,
-    List<SyncArticle> remoteArticles,
-  ) async {
+    List<SyncArticle> remoteArticles, {
+    required bool preserveStates,
+  }) async {
     if (remoteArticles.isEmpty) return (0, 0);
 
     final db = AppDatabase.instance;
@@ -617,6 +650,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         remoteIds[key] = article.remoteId;
         final previous = existing[key];
         if (previous != null) {
+          if (preserveStates) continue;
           final (id, isRead, isStarred) = previous;
           if (isRead != article.isRead || isStarred != article.isStarred) {
             updates[id] = states;

@@ -591,6 +591,20 @@ void main() {
           authService: mockAuthService,
         );
 
+    test('unsubscribe is queued for the correct account when offline', () async {
+      when(mockLocalDataSource.getActiveAccount())
+          .thenAnswer((_) async => readerAccount());
+      when(mockConnectivity.checkConnectivity())
+          .thenAnswer((_) async => [ConnectivityResult.none]);
+      when(mockSyncQueue.enqueue(7, SyncQueueAction.removeFeed, ['feed/42']))
+          .thenAnswer((_) async {});
+      final engine = buildEngine();
+      addTearDown(engine.dispose);
+      await engine.pushStateChange(SyncQueueAction.removeFeed, ['feed/42'], accountId: 7);
+      verify(mockSyncQueue.enqueue(7, SyncQueueAction.removeFeed, ['feed/42'])).called(1);
+      verifyNever(mockSyncService.removeFeed(any));
+    });
+
     test('restores, authenticates and activates the service after a restart',
         () async {
       // A fresh process starts with an empty in-memory registry.

@@ -96,7 +96,7 @@ void main() {
 
       // Assert
       expect(result, equals(testFeed));
-      verify(mockFeedRepo.addFeed(testFeedUrl, accountId: null)).called(1);
+      verify(mockFeedRepo.addFeed(testFeedUrl, accountId: testAccountId)).called(1);
       verify(mockSyncService.addFeed(testFeedUrl, title: 'Test Feed')).called(1);
       verify(mockSyncLocalDs.upsertMapping(any)).called(1);
     });
@@ -123,7 +123,7 @@ void main() {
 
       // Assert
       expect(result, equals(testFeed));
-      verify(mockFeedRepo.addFeed(testFeedUrl, accountId: null)).called(1);
+      verify(mockFeedRepo.addFeed(testFeedUrl, accountId: testAccountId)).called(1);
       verify(mockSyncService.addFeed(testFeedUrl, title: 'Test Feed')).called(1);
       verify(mockSyncQueue.enqueue(testAccountId, SyncQueueAction.addFeed, [testFeedUrl])).called(1);
     });
@@ -133,6 +133,10 @@ void main() {
     const testFeedId = 1;
     const testAccountId = 1;
     const testRemoteId = 'remote-1';
+
+    setUp(() {
+      when(mockArticleRepo.deleteArticlesByFeed(testFeedId)).thenAnswer((_) async {});
+    });
 
     test('should delete feed locally when no active service', () async {
       // Arrange
@@ -148,54 +152,32 @@ void main() {
       verifyNever(mockSyncService.removeFeed(any));
     });
 
-    test('should delete feed locally and push to remote when active service exists', () async {
-      // Arrange
-      when(mockRegistry.activeService).thenReturn(mockSyncService);
-      when(mockSyncLocalDs.getActiveAccount()).thenAnswer((_) async => SyncAccount(
-            id: testAccountId,
-            serviceType: 0,
-            username: 'test',
-            isActive: true,
-            createdAt: DateTime.now(),
-          ));
+    test('unsubscribe uses the account queue even before session restoration', () async {
+      when(mockRegistry.activeService).thenReturn(null);
       when(mockSyncLocalDs.getRemoteId(testAccountId, 'feed', testFeedId))
           .thenAnswer((_) async => testRemoteId);
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.removeFeed, [testRemoteId],
+          accountId: testAccountId)).thenAnswer((_) async {});
       when(mockFeedRepo.deleteFeed(testFeedId)).thenAnswer((_) async {});
-      when(mockSyncService.removeFeed(testRemoteId)).thenAnswer((_) async {});
 
-      // Act
-      await syncBridge.removeFeedWithSync(testFeedId);
-      await Future.value(); // Let microtasks execute
-
-      // Assert
-      verify(mockFeedRepo.deleteFeed(testFeedId)).called(1);
-      verify(mockSyncService.removeFeed(testRemoteId)).called(1);
+      await syncBridge.removeFeedWithSync(testFeedId, accountId: testAccountId);
+      verifyInOrder([
+        mockSyncEngine.pushStateChange(SyncQueueAction.removeFeed, [testRemoteId],
+            accountId: testAccountId),
+        mockArticleRepo.deleteArticlesByFeed(testFeedId),
+        mockFeedRepo.deleteFeed(testFeedId),
+      ]);
     });
 
-    test('should enqueue action when remote push fails', () async {
-      // Arrange
-      when(mockRegistry.activeService).thenReturn(mockSyncService);
-      when(mockSyncLocalDs.getActiveAccount()).thenAnswer((_) async => SyncAccount(
-            id: testAccountId,
-            serviceType: 0,
-            username: 'test',
-            isActive: true,
-            createdAt: DateTime.now(),
-          ));
+    test('keeps articles and feed if the unsubscribe cannot be queued', () async {
       when(mockSyncLocalDs.getRemoteId(testAccountId, 'feed', testFeedId))
           .thenAnswer((_) async => testRemoteId);
-      when(mockFeedRepo.deleteFeed(testFeedId)).thenAnswer((_) async {});
-      when(mockSyncService.removeFeed(testRemoteId)).thenThrow(Exception('Network error'));
-      when(mockSyncQueue.enqueue(any, any, any)).thenAnswer((_) async {});
-
-      // Act
-      await syncBridge.removeFeedWithSync(testFeedId);
-      await Future.value(); // Let microtasks execute
-
-      // Assert
-      verify(mockFeedRepo.deleteFeed(testFeedId)).called(1);
-      verify(mockSyncService.removeFeed(testRemoteId)).called(1);
-      verify(mockSyncQueue.enqueue(testAccountId, SyncQueueAction.removeFeed, [testRemoteId])).called(1);
+      when(mockSyncEngine.pushStateChange(SyncQueueAction.removeFeed, [testRemoteId],
+          accountId: testAccountId)).thenThrow(StateError('queue unavailable'));
+      await expectLater(syncBridge.removeFeedWithSync(testFeedId, accountId: testAccountId),
+          throwsStateError);
+      verifyNever(mockArticleRepo.deleteArticlesByFeed(any));
+      verifyNever(mockFeedRepo.deleteFeed(any));
     });
   });
 
