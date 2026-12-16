@@ -27,6 +27,8 @@ class ListImage extends ConsumerWidget {
       width: width,
       height: height,
       fit: BoxFit.cover,
+      // The bitmap is already decoded at display width. Skip mipmaps while scrolling.
+      filterQuality: FilterQuality.low,
       frameBuilder: fallback == null
           ? null
           : (_, child, frame, __) => frame == null ? fallback! : child,

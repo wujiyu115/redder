@@ -87,6 +87,7 @@ void main() {
         final resize = image.image as ResizeImage;
         expect(resize.width, image.width! * 2);
         expect(image.loadingBuilder, isNull);
+        expect(image.filterQuality, FilterQuality.low);
         if (cached) {
           expect(
               (resize.imageProvider as CachedNetworkImageProvider).cacheManager,
