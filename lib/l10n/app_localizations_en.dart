@@ -472,7 +472,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get searchByTitleContentAuthor =>
-      'Search by title, content, or author.';
+      'Search titles, summaries and saved text.';
+
+  @override
+  String get searchScope => 'Search in';
+
+  @override
+  String get searchTitle => 'Title';
+
+  @override
+  String get searchSummary => 'Summary';
+
+  @override
+  String get searchContent => 'Saved text';
+
+  @override
+  String get searchFolder => 'Folder';
+
+  @override
+  String get searchDates => 'Published within';
+
+  @override
+  String get searchFilters => 'Search filters';
 
   @override
   String get noResultsFound => 'No results found';

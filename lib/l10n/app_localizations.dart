@@ -935,8 +935,50 @@ abstract class AppLocalizations {
   /// No description provided for @searchByTitleContentAuthor.
   ///
   /// In en, this message translates to:
-  /// **'Search by title, content, or author.'**
+  /// **'Search titles, summaries and saved text.'**
   String get searchByTitleContentAuthor;
+
+  /// No description provided for @searchScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in'**
+  String get searchScope;
+
+  /// No description provided for @searchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get searchTitle;
+
+  /// No description provided for @searchSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary'**
+  String get searchSummary;
+
+  /// No description provided for @searchContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved text'**
+  String get searchContent;
+
+  /// No description provided for @searchFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get searchFolder;
+
+  /// No description provided for @searchDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Published within'**
+  String get searchDates;
+
+  /// No description provided for @searchFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Search filters'**
+  String get searchFilters;
 
   /// No description provided for @noResultsFound.
   ///

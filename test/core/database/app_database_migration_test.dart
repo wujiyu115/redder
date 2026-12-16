@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/data/models/search_options.dart';
+import 'package:reeder/data/datasources/local/article_local_ds.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
 import 'package:reeder/data/services/reading_estimates.dart';
@@ -461,6 +463,28 @@ void main() {
     await db.customStatement('INSERT INTO podcast_preferences (feed_id) VALUES (1)');
     await db.delete(db.feeds).go();
     expect(await db.select(db.podcastPreferences).get(), isEmpty);
+  });
+
+  test('v21 keeps title search working while old bodies are indexed', () async {
+    final file = File('${tempDir.path}/search.sqlite');
+    final legacy = openDatabase(file);
+    for (final name in ['search_insert', 'search_update', 'search_delete']) {
+      await legacy.customStatement('DROP TRIGGER $name');
+    }
+    await legacy.customStatement('DROP TABLE article_search');
+    await legacy.customStatement('DROP TABLE search_pending');
+    await legacy.customStatement("INSERT INTO feed_items (feed_id,title,url,content,published_at,fetched_at,created_at) VALUES (1,'Test','post','<p>正文关键字</p>',1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 21');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final source = ArticleLocalDataSource(db: db);
+    expect(await source.search('Test', options: const SearchOptions(field: SearchField.title)), hasLength(1));
+    expect(await db.customSelect('SELECT id FROM search_pending').get(), hasLength(1));
+    expect((await source.search('关键字')).single.summary, contains('正文关键字'));
+    expect(await db.customSelect('SELECT id FROM search_pending').get(), isEmpty);
+    await db.clearAll();
+    expect(await db.customSelect('SELECT rowid FROM article_search').get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {

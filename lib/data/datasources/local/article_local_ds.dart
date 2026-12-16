@@ -4,6 +4,8 @@ import '../../../core/database/app_database.dart';
 import '../../models/feed.dart';
 import '../../models/feed_item.dart';
 import '../../models/filter_matcher.dart';
+import '../../models/search_options.dart';
+import 'article_search.dart';
 import '../../models/tag.dart';
 
 /// Local data source for FeedItem (article) operations using Drift.
@@ -294,20 +296,10 @@ class ArticleLocalDataSource {
     return query.get();
   }
 
-  /// Title search is independent of the timeline's visibility settings.
+  /// Search includes items hidden by timeline expiry.
   Future<List<FeedItem>> search(String query,
-      {int limit = 50, int? accountId}) {
-    final title =
-        query.replaceAll('!', '!!').replaceAll('%', '!%').replaceAll('_', '!_');
-    final items = _db.feedItems;
-    final q = _db.selectOnly(items)
-      ..addColumns(_listColumns)
-      ..where(items.title.like('%$title%', escapeChar: '!'))
-      ..orderBy([OrderingTerm.desc(items.publishedAt)])
-      ..limit(limit);
-    if (accountId != null) q.where(items.accountId.equals(accountId));
-    return q.map(_listItem).get();
-  }
+      {int limit = 50, int? accountId, SearchOptions options = const SearchOptions()}) =>
+      ArticleSearch(_db).find(query, limit, accountId, options);
 
   Iterable<GeneratedColumn> get _listColumns {
     final items = _db.feedItems;

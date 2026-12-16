@@ -14,26 +14,27 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i3;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i14;
 import 'package:reeder/core/database/app_database.dart' as _i4;
-import 'package:reeder/core/network/dio_client.dart' as _i34;
-import 'package:reeder/core/theme/app_theme.dart' as _i25;
-import 'package:reeder/data/datasources/local/article_local_ds.dart' as _i27;
-import 'package:reeder/data/datasources/local/feed_local_ds.dart' as _i28;
-import 'package:reeder/data/datasources/local/settings_local_ds.dart' as _i29;
+import 'package:reeder/core/network/dio_client.dart' as _i35;
+import 'package:reeder/core/theme/app_theme.dart' as _i26;
+import 'package:reeder/data/datasources/local/article_local_ds.dart' as _i28;
+import 'package:reeder/data/datasources/local/feed_local_ds.dart' as _i29;
+import 'package:reeder/data/datasources/local/settings_local_ds.dart' as _i30;
 import 'package:reeder/data/datasources/local/sync_local_ds.dart' as _i11;
 import 'package:reeder/data/datasources/remote/rss_remote_ds.dart' as _i5;
 import 'package:reeder/data/models/feed.dart' as _i20;
 import 'package:reeder/data/models/feed_item.dart' as _i23;
+import 'package:reeder/data/models/search_options.dart' as _i24;
 import 'package:reeder/data/repositories/article_repository.dart' as _i22;
 import 'package:reeder/data/repositories/feed_repository.dart' as _i19;
-import 'package:reeder/data/repositories/settings_repository.dart' as _i24;
-import 'package:reeder/data/repositories/tag_repository.dart' as _i26;
+import 'package:reeder/data/repositories/settings_repository.dart' as _i25;
+import 'package:reeder/data/repositories/tag_repository.dart' as _i27;
 import 'package:reeder/data/services/auth/auth_service.dart' as _i15;
-import 'package:reeder/data/services/feed_discovery_service.dart' as _i31;
+import 'package:reeder/data/services/feed_discovery_service.dart' as _i32;
 import 'package:reeder/data/services/feed_refresh_service.dart' as _i6;
 import 'package:reeder/data/services/podcast_service.dart' as _i7;
-import 'package:reeder/data/services/reader_view_service.dart' as _i33;
-import 'package:reeder/data/services/scroll_position_service.dart' as _i32;
-import 'package:reeder/data/services/sync/sync_bridge.dart' as _i30;
+import 'package:reeder/data/services/reader_view_service.dart' as _i34;
+import 'package:reeder/data/services/scroll_position_service.dart' as _i33;
+import 'package:reeder/data/services/sync/sync_bridge.dart' as _i31;
 import 'package:reeder/data/services/sync/sync_engine.dart' as _i21;
 import 'package:reeder/data/services/sync/sync_models.dart' as _i2;
 import 'package:reeder/data/services/sync/sync_queue.dart' as _i13;
@@ -1900,6 +1901,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     String? query, {
     int? limit = 50,
     int? accountId,
+    _i24.SearchOptions? options = const _i24.SearchOptions(),
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1908,6 +1910,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           {
             #limit: limit,
             #accountId: accountId,
+            #options: options,
           },
         ),
         returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
@@ -2359,7 +2362,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockSettingsRepository extends _i1.Mock
-    implements _i24.SettingsRepository {
+    implements _i25.SettingsRepository {
   MockSettingsRepository() {
     _i1.throwOnMissingStub(this);
   }
@@ -2418,17 +2421,17 @@ class MockSettingsRepository extends _i1.Mock
       ) as _i12.Stream<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Future<_i25.ReederThemeMode> getThemeMode() => (super.noSuchMethod(
+  _i12.Future<_i26.ReederThemeMode> getThemeMode() => (super.noSuchMethod(
         Invocation.method(
           #getThemeMode,
           [],
         ),
         returnValue:
-            _i12.Future<_i25.ReederThemeMode>.value(_i25.ReederThemeMode.light),
-      ) as _i12.Future<_i25.ReederThemeMode>);
+            _i12.Future<_i26.ReederThemeMode>.value(_i26.ReederThemeMode.light),
+      ) as _i12.Future<_i26.ReederThemeMode>);
 
   @override
-  _i12.Future<void> setThemeMode(_i25.ReederThemeMode? mode) =>
+  _i12.Future<void> setThemeMode(_i26.ReederThemeMode? mode) =>
       (super.noSuchMethod(
         Invocation.method(
           #setThemeMode,
@@ -2660,7 +2663,7 @@ class MockSettingsRepository extends _i1.Mock
 /// A class which mocks [TagRepository].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockTagRepository extends _i1.Mock implements _i26.TagRepository {
+class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
   MockTagRepository() {
     _i1.throwOnMissingStub(this);
   }
@@ -2981,7 +2984,7 @@ class MockTagRepository extends _i1.Mock implements _i26.TagRepository {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockArticleLocalDataSource extends _i1.Mock
-    implements _i27.ArticleLocalDataSource {
+    implements _i28.ArticleLocalDataSource {
   MockArticleLocalDataSource() {
     _i1.throwOnMissingStub(this);
   }
@@ -3190,6 +3193,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     String? query, {
     int? limit = 50,
     int? accountId,
+    _i24.SearchOptions? options = const _i24.SearchOptions(),
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3198,6 +3202,7 @@ class MockArticleLocalDataSource extends _i1.Mock
           {
             #limit: limit,
             #accountId: accountId,
+            #options: options,
           },
         ),
         returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
@@ -3619,7 +3624,7 @@ class MockArticleLocalDataSource extends _i1.Mock
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockFeedLocalDataSource extends _i1.Mock
-    implements _i28.FeedLocalDataSource {
+    implements _i29.FeedLocalDataSource {
   MockFeedLocalDataSource() {
     _i1.throwOnMissingStub(this);
   }
@@ -3842,7 +3847,7 @@ class MockFeedLocalDataSource extends _i1.Mock
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockSettingsLocalDataSource extends _i1.Mock
-    implements _i29.SettingsLocalDataSource {
+    implements _i30.SettingsLocalDataSource {
   MockSettingsLocalDataSource() {
     _i1.throwOnMissingStub(this);
   }
@@ -3950,7 +3955,7 @@ class MockRssRemoteDataSource extends _i1.Mock
 /// A class which mocks [SyncBridge].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSyncBridge extends _i1.Mock implements _i30.SyncBridge {
+class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
   MockSyncBridge() {
     _i1.throwOnMissingStub(this);
   }
@@ -4369,28 +4374,28 @@ class MockFeedRefreshService extends _i1.Mock
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockFeedDiscoveryService extends _i1.Mock
-    implements _i31.FeedDiscoveryService {
+    implements _i32.FeedDiscoveryService {
   MockFeedDiscoveryService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i12.Future<List<_i31.DiscoveredFeedInfo>> discover(String? url) =>
+  _i12.Future<List<_i32.DiscoveredFeedInfo>> discover(String? url) =>
       (super.noSuchMethod(
         Invocation.method(
           #discover,
           [url],
         ),
-        returnValue: _i12.Future<List<_i31.DiscoveredFeedInfo>>.value(
-            <_i31.DiscoveredFeedInfo>[]),
-      ) as _i12.Future<List<_i31.DiscoveredFeedInfo>>);
+        returnValue: _i12.Future<List<_i32.DiscoveredFeedInfo>>.value(
+            <_i32.DiscoveredFeedInfo>[]),
+      ) as _i12.Future<List<_i32.DiscoveredFeedInfo>>);
 }
 
 /// A class which mocks [ScrollPositionService].
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockScrollPositionService extends _i1.Mock
-    implements _i32.ScrollPositionService {
+    implements _i33.ScrollPositionService {
   MockScrollPositionService() {
     _i1.throwOnMissingStub(this);
   }
@@ -4433,7 +4438,7 @@ class MockScrollPositionService extends _i1.Mock
 /// A class which mocks [ReaderViewService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockReaderViewService extends _i1.Mock implements _i33.ReaderViewService {
+class MockReaderViewService extends _i1.Mock implements _i34.ReaderViewService {
   MockReaderViewService() {
     _i1.throwOnMissingStub(this);
   }
@@ -4661,7 +4666,7 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
 /// A class which mocks [DioClient].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockDioClient extends _i1.Mock implements _i34.DioClient {
+class MockDioClient extends _i1.Mock implements _i35.DioClient {
   MockDioClient() {
     _i1.throwOnMissingStub(this);
   }

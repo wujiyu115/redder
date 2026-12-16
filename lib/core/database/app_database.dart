@@ -12,6 +12,7 @@ import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
 import '../../data/models/home_entry.dart';
+import '../../data/datasources/local/article_search.dart';
 import '../../data/models/podcast_preference.dart';
 import '../../data/models/queued_episode.dart';
 import '../../data/models/listening_position.dart';
@@ -69,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -82,6 +83,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(_clearListening);
           await customStatement(_clearQueue);
           await _createPodcastTriggers();
+          await ArticleSearch.create(this);
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -298,6 +300,7 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(podcastPreferences);
             await _createPodcastTriggers();
           }
+          if (from < 22) await ArticleSearch.create(this);
         },
       );
 

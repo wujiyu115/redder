@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../app.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../data/services/background_refresh_service.dart';
+import '../../data/datasources/local/article_search.dart';
 import '../../data/services/reading_estimates.dart';
 import '../../data/services/notification_service.dart';
 import '../constants/app_colors.dart';
@@ -55,6 +56,9 @@ class _ReederBootstrapState extends State<ReederBootstrap> {
         _error = null;
         _retrying = false;
       });
+      unawaited(ArticleSearch(AppDatabase.instance).backfill().catchError((Object error) {
+        developer.log('Search indexing will resume next launch', error: error, name: 'Reeder.Startup');
+      }));
       unawaited(backfillReadingEstimates(AppDatabase.instance).catchError((Object error) {
         developer.log('Reading estimates will resume next launch', error: error, name: 'Reeder.Startup');
       }));

@@ -1,4 +1,5 @@
 import '../../core/database/app_database.dart';
+import '../models/search_options.dart';
 import '../datasources/local/article_local_ds.dart';
 import '../models/feed_item.dart';
 
@@ -96,10 +97,10 @@ class ArticleRepository {
         accountId: accountId);
   }
 
-  /// Searches articles by title, optionally filtered by [accountId].
+  /// Search within one account, including local articles hidden by expiry.
   Future<List<FeedItem>> searchArticles(String query,
-      {int limit = 50, int? accountId}) {
-    return _localDs.search(query, limit: limit, accountId: accountId);
+      {int limit = 50, int? accountId, SearchOptions options = const SearchOptions()}) {
+    return _localDs.search(query, limit: limit, accountId: accountId, options: options);
   }
 
   /// Gets the total article count, optionally filtered by [accountId].

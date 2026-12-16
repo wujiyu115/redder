@@ -3,10 +3,16 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import '../../data/models/search_options.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../shared/providers/account_provider.dart';
 import '../source_list/source_list_controller.dart';
+
+final searchOptionsProvider = StateProvider<SearchOptions>((ref) {
+  ref.watch(accountSwitchProvider);
+  return const SearchOptions();
+});
 
 /// Provider for the search controller.
 final searchControllerProvider =
@@ -30,6 +36,7 @@ class SearchController extends StateNotifier<SearchState> {
   SearchController(this._ref) : super(const SearchState.initial()) {
     _articleRepo = _ref.read(articleRepositoryProvider);
     _feedRepo = _ref.read(feedRepositoryProvider);
+    _ref.listen(accountSwitchProvider, (_, __) => clear());
   }
 
   @override
@@ -93,6 +100,7 @@ class SearchController extends StateNotifier<SearchState> {
         query,
         limit: 100,
         accountId: accountId,
+        options: _ref.read(searchOptionsProvider),
       );
 
       if (!mounted || revision != _searchRevision) return;

@@ -463,7 +463,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchYourArticles => '搜索您的文章';
 
   @override
-  String get searchByTitleContentAuthor => '按标题、内容或作者搜索。';
+  String get searchByTitleContentAuthor => '按标题、摘要或已保存的正文搜索。';
+
+  @override
+  String get searchScope => '搜索范围';
+
+  @override
+  String get searchTitle => '标题';
+
+  @override
+  String get searchSummary => '摘要';
+
+  @override
+  String get searchContent => '已保存的正文';
+
+  @override
+  String get searchFolder => '文件夹';
+
+  @override
+  String get searchDates => '发布时间';
+
+  @override
+  String get searchFilters => '搜索筛选';
 
   @override
   String get noResultsFound => '未找到结果';

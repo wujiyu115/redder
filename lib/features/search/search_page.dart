@@ -1,4 +1,8 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
+import '../../shared/providers/account_provider.dart';
+import '../../shared/widgets/reeder_button.dart';
+import '../source_list/source_list_controller.dart';
+import 'search_options_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -33,7 +37,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     super.initState();
     // Auto-focus the search field
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _focusNode.requestFocus();
+      if (mounted) _focusNode.requestFocus();
     });
   }
 
@@ -48,11 +52,37 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final searchState = ref.watch(sc.searchControllerProvider);
+    final options = ref.watch(sc.searchOptionsProvider);
+    ref.listen(accountSwitchProvider, (_, __) => _searchController.clear());
     final l10n = AppLocalizations.of(context)!;
 
     return ReederScaffold(
       navBar: ReederNavBar(
         title: l10n.search,
+        actions: [
+          ReederButton.icon(
+              label: l10n.searchFilters,
+              icon: Icon(options.active
+                  ? CupertinoIcons.line_horizontal_3_decrease_circle_fill
+                  : CupertinoIcons.line_horizontal_3_decrease_circle),
+              onPressed: () async {
+                _focusNode.unfocus();
+                final account = ref.read(accountSwitchProvider);
+                final sources =
+                    ref.read(sourceListControllerProvider).valueOrNull;
+                final selected = await chooseSearchOptions(context, options,
+                    sources?.accountId == account ? sources : null);
+                if (!mounted ||
+                    selected == null ||
+                    ref.read(accountSwitchProvider) != account) {
+                  return;
+                }
+                ref.read(sc.searchOptionsProvider.notifier).state = selected;
+                await ref
+                    .read(sc.searchControllerProvider.notifier)
+                    .search(_searchController.text);
+              })
+        ],
         showBackButton: true,
         onBack: () {
           ref.read(sc.searchControllerProvider.notifier).clear();
@@ -77,9 +107,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     .updateQuery(value);
               },
               onSubmitted: (value) {
-                ref
-                    .read(sc.searchControllerProvider.notifier)
-                    .search(value);
+                ref.read(sc.searchControllerProvider.notifier).search(value);
               },
             ),
           ),
@@ -99,7 +127,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _buildResults(sc.SearchState searchState, ReederThemeData theme, AppLocalizations l10n) {
+  Widget _buildResults(sc.SearchState searchState, ReederThemeData theme,
+      AppLocalizations l10n) {
     if (searchState.isLoading) {
       return const ShimmerLoading(itemCount: 6);
     }
@@ -248,20 +277,19 @@ class _HighlightedArticleItem extends StatelessWidget {
               ),
 
             // Highlighted title
-            _buildHighlightedTitle(),
+            _highlight(
+                item.title,
+                theme.typography.listTitle
+                    .copyWith(color: theme.primaryTextColor)),
 
             // Summary — feed HTML would otherwise leak tags and entities.
             if (_summary.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  _summary,
-                  style: theme.typography.summary.copyWith(
-                    color: theme.secondaryTextColor,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: _highlight(
+                    _summary,
+                    theme.typography.summary
+                        .copyWith(color: theme.secondaryTextColor)),
               ),
 
             // Separator
@@ -278,65 +306,22 @@ class _HighlightedArticleItem extends StatelessWidget {
     );
   }
 
-  /// Builds the title with search query highlighted.
-  Widget _buildHighlightedTitle() {
-    if (query.isEmpty) {
-      return Text(
-        item.title,
-        style: theme.typography.listTitle.copyWith(
-          color: theme.primaryTextColor,
-        ),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      );
-    }
-
-    final title = item.title;
-    final lowerTitle = title.toLowerCase();
-    final lowerQuery = query.toLowerCase();
-
+  Widget _highlight(String value, TextStyle style) {
     final spans = <TextSpan>[];
-    int start = 0;
-
-    while (start < title.length) {
-      final matchIndex = lowerTitle.indexOf(lowerQuery, start);
-      if (matchIndex == -1) {
-        // No more matches, add remaining text
+    int offset = 0;
+    if (query.isNotEmpty) {
+      for (final match in RegExp(RegExp.escape(query), caseSensitive: false)
+          .allMatches(value)) {
+        spans.add(TextSpan(text: value.substring(offset, match.start)));
         spans.add(TextSpan(
-          text: title.substring(start),
-          style: theme.typography.listTitle.copyWith(
-            color: theme.primaryTextColor,
-          ),
-        ));
-        break;
+            text: match.group(0),
+            style: TextStyle(
+                color: theme.accentColor, fontWeight: FontWeight.w700)));
+        offset = match.end;
       }
-
-      // Add text before match
-      if (matchIndex > start) {
-        spans.add(TextSpan(
-          text: title.substring(start, matchIndex),
-          style: theme.typography.listTitle.copyWith(
-            color: theme.primaryTextColor,
-          ),
-        ));
-      }
-
-      // Add highlighted match
-      spans.add(TextSpan(
-        text: title.substring(matchIndex, matchIndex + query.length),
-        style: theme.typography.listTitle.copyWith(
-          color: theme.accentColor,
-          fontWeight: FontWeight.w700,
-        ),
-      ));
-
-      start = matchIndex + query.length;
     }
-
-    return RichText(
-      text: TextSpan(children: spans),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    );
+    spans.add(TextSpan(text: value.substring(offset)));
+    return Text.rich(TextSpan(children: spans),
+        style: style, maxLines: 2, overflow: TextOverflow.ellipsis);
   }
 }

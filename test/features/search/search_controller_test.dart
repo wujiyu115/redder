@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/models/search_options.dart';
 import 'package:reeder/data/repositories/article_repository.dart';
 import 'package:reeder/features/search/search_controller.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
@@ -14,7 +15,7 @@ class _DelayedArticleRepository extends ArticleRepository {
 
   @override
   Future<List<FeedItem>> searchArticles(String query,
-      {int limit = 50, int? accountId}) {
+      {int limit = 50, int? accountId, SearchOptions options = const SearchOptions()}) {
     started.complete();
     return response.future;
   }

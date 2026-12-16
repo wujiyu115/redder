@@ -1,0 +1,151 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/extensions/string_ext.dart';
+import '../../models/search_options.dart';
+
+/// Keep search text separate so list queries never fetch full articles.
+class ArticleSearch {
+  final AppDatabase db;
+  ArticleSearch(this.db);
+
+  static Future<void> create(AppDatabase db) async {
+    // Older system SQLite builds may not include the trigram tokenizer.
+    try {
+      await db.customStatement(
+          "CREATE VIRTUAL TABLE IF NOT EXISTS article_search USING fts5(title,summary,content,tokenize='trigram')");
+    } on Exception catch (error) {
+      if (!error.toString().contains('no such module') &&
+          !error.toString().contains('no such tokenizer')) {
+        rethrow;
+      }
+      await db.customStatement(
+          'CREATE TABLE IF NOT EXISTS article_search(rowid INTEGER PRIMARY KEY,title TEXT,summary TEXT,content TEXT)');
+    }
+    await db.customStatement(
+        'CREATE TABLE IF NOT EXISTS search_pending(id INTEGER PRIMARY KEY)');
+    await db.customStatement(
+        'INSERT OR IGNORE INTO search_pending SELECT id FROM feed_items');
+    await db.customStatement(
+        '''CREATE TRIGGER IF NOT EXISTS search_insert AFTER INSERT ON feed_items
+      BEGIN INSERT OR IGNORE INTO search_pending VALUES(NEW.id); END''');
+    await db.customStatement(
+        '''CREATE TRIGGER IF NOT EXISTS search_update AFTER UPDATE OF title,summary,content ON feed_items
+      WHEN OLD.title IS NOT NEW.title OR OLD.summary IS NOT NEW.summary OR OLD.content IS NOT NEW.content
+      BEGIN DELETE FROM article_search WHERE rowid=OLD.id;
+        INSERT OR IGNORE INTO search_pending VALUES(NEW.id); END''');
+    await db.customStatement(
+        '''CREATE TRIGGER IF NOT EXISTS search_delete AFTER DELETE ON feed_items
+      BEGIN DELETE FROM article_search WHERE rowid=OLD.id;
+        DELETE FROM search_pending WHERE id=OLD.id; END''');
+  }
+
+  Future<bool> indexBatch() => db.transaction(() async {
+        final rows = await db
+            .customSelect('''SELECT id,title,summary,content FROM feed_items
+        WHERE id IN (SELECT id FROM search_pending ORDER BY id DESC LIMIT 32)''').get();
+        if (rows.isEmpty) return false;
+        await db.batch((batch) {
+          for (final row in rows) {
+            final id = row.read<int>('id');
+            batch.customStatement(
+                'INSERT OR REPLACE INTO article_search(rowid,title,summary,content) VALUES(?,?,?,?)',
+                [
+                  id,
+                  row.read<String>('title'),
+                  row.readNullable<String>('summary')?.plainText,
+                  row.readNullable<String>('content')?.plainText
+                ]);
+            batch
+                .customStatement('DELETE FROM search_pending WHERE id=?', [id]);
+          }
+        });
+        return rows.length == 32;
+      });
+
+  Future<void> backfill() async {
+    while (await indexBatch()) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
+  Future<List<FeedItem>> find(
+      String text, int limit, int? accountId, SearchOptions options) async {
+    if (text.isEmpty || limit < 1) return [];
+    final titleOnly = options.field == SearchField.title;
+    if (!titleOnly) await indexBatch();
+    final fields = options.field == SearchField.all
+        ? ['title', 'summary', 'content']
+        : [options.field.name];
+    final variables = <Variable>[];
+    String bindInt(int value) {
+      variables.add(Variable<int>(value));
+      return '?${variables.length}';
+    }
+
+    final conditions = [
+      accountId == null
+          ? 'a.account_id IS NULL'
+          : 'a.account_id = ${bindInt(accountId)}',
+      if (options.feedId != null) 'a.feed_id = ${bindInt(options.feedId!)}',
+      if (options.folderId != null)
+        'a.feed_id IN (SELECT id FROM feeds WHERE folder_id = ${bindInt(options.folderId!)})',
+      if (options.tagId != null)
+        'a.id IN (SELECT item_id FROM tagged_items WHERE tag_id = ${bindInt(options.tagId!)})',
+      if (options.starred) 'a.is_starred = 1',
+      if (options.unread) 'a.is_read = 0',
+      if (options.days > 0)
+        'a.published_at >= ${bindInt(DateTime.now().subtract(Duration(days: options.days)).millisecondsSinceEpoch ~/ 1000)}',
+    ];
+    variables.add(Variable<String>(text));
+    final term = '?${variables.length}';
+    String hit(String column) => 'instr(lower($column),lower($term))';
+    String snippet(String column) =>
+        'substr($column,max(1,${hit(column)}-24),140)';
+    final columns = db.feedItems.$columns
+        .where((c) =>
+            c != db.feedItems.content &&
+            c != db.feedItems.imageUrls &&
+            c != db.feedItems.summary)
+        .map((c) => 'a.${c.name}')
+        .join(',');
+    var join = '';
+    var summary = 'a.summary';
+    if (titleOnly) {
+      conditions.add('${hit('a.title')}>0');
+    } else {
+      join = 'LEFT JOIN article_search s ON s.rowid=a.id';
+      final indexed = text.runes.length >= 3 &&
+          (await db
+                  .customSelect(
+                      "SELECT sql FROM sqlite_master WHERE name='article_search'")
+                  .getSingle())
+              .read<String>('sql')
+              .contains('fts5');
+      final String match;
+      if (indexed) {
+        final phrase = text.replaceAll('"', '""');
+        variables.add(Variable<String>('{${fields.join(' ')}} : "$phrase"'));
+        match = 'article_search MATCH ?${variables.length}';
+      } else {
+        match = fields.map((f) => '${hit(f)}>0').join(' OR ');
+      }
+      final pending = fields.map((f) => '${hit('p.$f')}>0').join(' OR ');
+      conditions.add('''a.id IN (
+        SELECT rowid FROM article_search WHERE $match
+        UNION ALL SELECT p.id FROM feed_items p WHERE p.id IN (SELECT id FROM search_pending) AND ($pending)
+      )''');
+      const body = 'coalesce(s.content,a.content)';
+      const preview = 'coalesce(s.summary,a.summary)';
+      summary =
+          'CASE ${fields.contains('summary') ? 'WHEN ${hit(preview)}>0 THEN ${snippet(preview)}' : ''} '
+          '${fields.contains('content') ? 'WHEN ${hit(body)}>0 THEN ${snippet(body)}' : ''} ELSE $preview END';
+    }
+    final sql =
+        'SELECT $columns,$summary AS summary FROM feed_items a $join WHERE ${conditions.join(' AND ')} ORDER BY a.published_at DESC,a.id DESC LIMIT ${bindInt(limit)}';
+    return db
+        .customSelect(sql, variables: variables)
+        .map((r) => db.feedItems.map(r.data))
+        .get();
+  }
+}
