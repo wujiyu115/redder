@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 enum ReadingLength { short, long }
 
 enum SmartList {
-  short, deep, resume, commute, weekend, favorites;
+  short, deep, resume, commute, weekend, favorites, offline;
 
   String get timeline => 'smart_$name';
   static SmartList? from(String timeline) => timeline.startsWith('smart_')

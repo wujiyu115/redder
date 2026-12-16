@@ -484,7 +484,7 @@ class ArticleLocalDataSource {
       ])
       ..limit(limit, offset: after == null ? offset : 0);
     if (includeContent) query.addColumns([items.content]);
-    if (since != null) {
+    if (since != null && smartList != SmartList.offline) {
       query.where(items.publishedAt.isBiggerOrEqualValue(since));
     }
     // Read rows can leave the result set between pages. Seek from the last
@@ -513,6 +513,9 @@ class ArticleLocalDataSource {
         case SmartList.weekend:
           readingLength = ReadingLength.long;
           query.where(const CustomExpression<bool>("id IN (SELECT item_id FROM tagged_items JOIN tags ON tags.id=tag_id WHERE is_built_in=1 AND name='Later')"));
+        case SmartList.offline:
+          query.where(const CustomExpression<bool>('''(id IN (SELECT article_id FROM article_cache)
+            OR EXISTS (SELECT 1 FROM episode_downloads d WHERE d.article_id=feed_items.id AND d.bytes>0 AND d.url=feed_items.audio_url))'''));
         case SmartList.favorites:
           query.where(items.isStarred.equals(true) & const CustomExpression<bool>("id IN (SELECT article_id FROM favorite_dates WHERE saved_at >= strftime('%s','now','-7 days'))"));
       }

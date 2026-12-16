@@ -21,6 +21,7 @@ extension SmartListLabel on SmartList {
         SmartList.commute => text.commuteList,
         SmartList.weekend => text.weekendList,
         SmartList.favorites => text.recentFavorites,
+        SmartList.offline => text.offlineAvailable,
       };
 }
 

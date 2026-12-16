@@ -576,6 +576,23 @@ void main() {
     expect(await db.customSelect('SELECT * FROM episode_downloads').get(), isEmpty);
   });
 
+  test('v27 preserves show settings and keeps automatic downloads off', () async {
+    final file = File('${tempDir.path}/automatic.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TABLE podcast_preferences');
+    await legacy.customStatement('CREATE TABLE podcast_preferences(feed_id INTEGER PRIMARY KEY, speed REAL, intro INTEGER, outro INTEGER, rewind INTEGER, auto_queue INTEGER)');
+    await legacy.customStatement('INSERT INTO podcast_preferences VALUES(1,1.5,45,0,0,1)');
+    await legacy.customStatement('PRAGMA user_version = 27');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final show = await db.select(db.podcastPreferences).getSingle();
+    expect(show.speed, 1.5);
+    expect(show.autoQueue, isTrue);
+    expect(show.downloadLimit, 0);
+    expect(show.cleanPlayed, isFalse);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

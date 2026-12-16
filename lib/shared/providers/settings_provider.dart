@@ -6,6 +6,7 @@ import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings_helpers.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../features/podcast_player/auto_downloads.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/background_refresh_service.dart';
 import '../../data/services/image_cache_manager.dart';
@@ -213,6 +214,7 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
   Future<void> resetToDefaults() async {
     final defaults = await _repository.resetToDefaults();
     if (!mounted) return;
+    _ref.invalidate(autoDownloadsProvider);
     _ref.invalidate(prefetchLimitProvider);
     _ref.invalidate(homeLayoutProvider);
     state = AsyncData(defaults);

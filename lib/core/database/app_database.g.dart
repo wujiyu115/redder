@@ -5492,9 +5492,35 @@ class $PodcastPreferencesTable extends PodcastPreferences
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("auto_queue" IN (0, 1))'),
       defaultValue: const Constant(false));
+  static const VerificationMeta _downloadLimitMeta =
+      const VerificationMeta('downloadLimit');
   @override
-  List<GeneratedColumn> get $columns =>
-      [feedId, speed, intro, outro, rewind, autoQueue];
+  late final GeneratedColumn<int> downloadLimit = GeneratedColumn<int>(
+      'download_limit', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(0));
+  static const VerificationMeta _cleanPlayedMeta =
+      const VerificationMeta('cleanPlayed');
+  @override
+  late final GeneratedColumn<bool> cleanPlayed = GeneratedColumn<bool>(
+      'clean_played', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("clean_played" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  List<GeneratedColumn> get $columns => [
+        feedId,
+        speed,
+        intro,
+        outro,
+        rewind,
+        autoQueue,
+        downloadLimit,
+        cleanPlayed
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -5529,6 +5555,18 @@ class $PodcastPreferencesTable extends PodcastPreferences
       context.handle(_autoQueueMeta,
           autoQueue.isAcceptableOrUnknown(data['auto_queue']!, _autoQueueMeta));
     }
+    if (data.containsKey('download_limit')) {
+      context.handle(
+          _downloadLimitMeta,
+          downloadLimit.isAcceptableOrUnknown(
+              data['download_limit']!, _downloadLimitMeta));
+    }
+    if (data.containsKey('clean_played')) {
+      context.handle(
+          _cleanPlayedMeta,
+          cleanPlayed.isAcceptableOrUnknown(
+              data['clean_played']!, _cleanPlayedMeta));
+    }
     return context;
   }
 
@@ -5550,6 +5588,10 @@ class $PodcastPreferencesTable extends PodcastPreferences
           .read(DriftSqlType.int, data['${effectivePrefix}rewind'])!,
       autoQueue: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}auto_queue'])!,
+      downloadLimit: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}download_limit'])!,
+      cleanPlayed: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}clean_played'])!,
     );
   }
 
@@ -5567,13 +5609,17 @@ class PodcastPreference extends DataClass
   final int outro;
   final int rewind;
   final bool autoQueue;
+  final int downloadLimit;
+  final bool cleanPlayed;
   const PodcastPreference(
       {required this.feedId,
       this.speed,
       required this.intro,
       required this.outro,
       required this.rewind,
-      required this.autoQueue});
+      required this.autoQueue,
+      required this.downloadLimit,
+      required this.cleanPlayed});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
@@ -5585,6 +5631,8 @@ class PodcastPreference extends DataClass
     map['outro'] = Variable<int>(outro);
     map['rewind'] = Variable<int>(rewind);
     map['auto_queue'] = Variable<bool>(autoQueue);
+    map['download_limit'] = Variable<int>(downloadLimit);
+    map['clean_played'] = Variable<bool>(cleanPlayed);
     return map;
   }
 
@@ -5597,6 +5645,8 @@ class PodcastPreference extends DataClass
       outro: Value(outro),
       rewind: Value(rewind),
       autoQueue: Value(autoQueue),
+      downloadLimit: Value(downloadLimit),
+      cleanPlayed: Value(cleanPlayed),
     );
   }
 
@@ -5610,6 +5660,8 @@ class PodcastPreference extends DataClass
       outro: serializer.fromJson<int>(json['outro']),
       rewind: serializer.fromJson<int>(json['rewind']),
       autoQueue: serializer.fromJson<bool>(json['autoQueue']),
+      downloadLimit: serializer.fromJson<int>(json['downloadLimit']),
+      cleanPlayed: serializer.fromJson<bool>(json['cleanPlayed']),
     );
   }
   @override
@@ -5622,6 +5674,8 @@ class PodcastPreference extends DataClass
       'outro': serializer.toJson<int>(outro),
       'rewind': serializer.toJson<int>(rewind),
       'autoQueue': serializer.toJson<bool>(autoQueue),
+      'downloadLimit': serializer.toJson<int>(downloadLimit),
+      'cleanPlayed': serializer.toJson<bool>(cleanPlayed),
     };
   }
 
@@ -5631,7 +5685,9 @@ class PodcastPreference extends DataClass
           int? intro,
           int? outro,
           int? rewind,
-          bool? autoQueue}) =>
+          bool? autoQueue,
+          int? downloadLimit,
+          bool? cleanPlayed}) =>
       PodcastPreference(
         feedId: feedId ?? this.feedId,
         speed: speed.present ? speed.value : this.speed,
@@ -5639,6 +5695,8 @@ class PodcastPreference extends DataClass
         outro: outro ?? this.outro,
         rewind: rewind ?? this.rewind,
         autoQueue: autoQueue ?? this.autoQueue,
+        downloadLimit: downloadLimit ?? this.downloadLimit,
+        cleanPlayed: cleanPlayed ?? this.cleanPlayed,
       );
   PodcastPreference copyWithCompanion(PodcastPreferencesCompanion data) {
     return PodcastPreference(
@@ -5648,6 +5706,11 @@ class PodcastPreference extends DataClass
       outro: data.outro.present ? data.outro.value : this.outro,
       rewind: data.rewind.present ? data.rewind.value : this.rewind,
       autoQueue: data.autoQueue.present ? data.autoQueue.value : this.autoQueue,
+      downloadLimit: data.downloadLimit.present
+          ? data.downloadLimit.value
+          : this.downloadLimit,
+      cleanPlayed:
+          data.cleanPlayed.present ? data.cleanPlayed.value : this.cleanPlayed,
     );
   }
 
@@ -5659,14 +5722,16 @@ class PodcastPreference extends DataClass
           ..write('intro: $intro, ')
           ..write('outro: $outro, ')
           ..write('rewind: $rewind, ')
-          ..write('autoQueue: $autoQueue')
+          ..write('autoQueue: $autoQueue, ')
+          ..write('downloadLimit: $downloadLimit, ')
+          ..write('cleanPlayed: $cleanPlayed')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(feedId, speed, intro, outro, rewind, autoQueue);
+  int get hashCode => Object.hash(feedId, speed, intro, outro, rewind,
+      autoQueue, downloadLimit, cleanPlayed);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5676,7 +5741,9 @@ class PodcastPreference extends DataClass
           other.intro == this.intro &&
           other.outro == this.outro &&
           other.rewind == this.rewind &&
-          other.autoQueue == this.autoQueue);
+          other.autoQueue == this.autoQueue &&
+          other.downloadLimit == this.downloadLimit &&
+          other.cleanPlayed == this.cleanPlayed);
 }
 
 class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
@@ -5686,6 +5753,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
   final Value<int> outro;
   final Value<int> rewind;
   final Value<bool> autoQueue;
+  final Value<int> downloadLimit;
+  final Value<bool> cleanPlayed;
   const PodcastPreferencesCompanion({
     this.feedId = const Value.absent(),
     this.speed = const Value.absent(),
@@ -5693,6 +5762,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     this.outro = const Value.absent(),
     this.rewind = const Value.absent(),
     this.autoQueue = const Value.absent(),
+    this.downloadLimit = const Value.absent(),
+    this.cleanPlayed = const Value.absent(),
   });
   PodcastPreferencesCompanion.insert({
     this.feedId = const Value.absent(),
@@ -5701,6 +5772,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     this.outro = const Value.absent(),
     this.rewind = const Value.absent(),
     this.autoQueue = const Value.absent(),
+    this.downloadLimit = const Value.absent(),
+    this.cleanPlayed = const Value.absent(),
   });
   static Insertable<PodcastPreference> custom({
     Expression<int>? feedId,
@@ -5709,6 +5782,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     Expression<int>? outro,
     Expression<int>? rewind,
     Expression<bool>? autoQueue,
+    Expression<int>? downloadLimit,
+    Expression<bool>? cleanPlayed,
   }) {
     return RawValuesInsertable({
       if (feedId != null) 'feed_id': feedId,
@@ -5717,6 +5792,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       if (outro != null) 'outro': outro,
       if (rewind != null) 'rewind': rewind,
       if (autoQueue != null) 'auto_queue': autoQueue,
+      if (downloadLimit != null) 'download_limit': downloadLimit,
+      if (cleanPlayed != null) 'clean_played': cleanPlayed,
     });
   }
 
@@ -5726,7 +5803,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       Value<int>? intro,
       Value<int>? outro,
       Value<int>? rewind,
-      Value<bool>? autoQueue}) {
+      Value<bool>? autoQueue,
+      Value<int>? downloadLimit,
+      Value<bool>? cleanPlayed}) {
     return PodcastPreferencesCompanion(
       feedId: feedId ?? this.feedId,
       speed: speed ?? this.speed,
@@ -5734,6 +5813,8 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
       outro: outro ?? this.outro,
       rewind: rewind ?? this.rewind,
       autoQueue: autoQueue ?? this.autoQueue,
+      downloadLimit: downloadLimit ?? this.downloadLimit,
+      cleanPlayed: cleanPlayed ?? this.cleanPlayed,
     );
   }
 
@@ -5758,6 +5839,12 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
     if (autoQueue.present) {
       map['auto_queue'] = Variable<bool>(autoQueue.value);
     }
+    if (downloadLimit.present) {
+      map['download_limit'] = Variable<int>(downloadLimit.value);
+    }
+    if (cleanPlayed.present) {
+      map['clean_played'] = Variable<bool>(cleanPlayed.value);
+    }
     return map;
   }
 
@@ -5769,7 +5856,9 @@ class PodcastPreferencesCompanion extends UpdateCompanion<PodcastPreference> {
           ..write('intro: $intro, ')
           ..write('outro: $outro, ')
           ..write('rewind: $rewind, ')
-          ..write('autoQueue: $autoQueue')
+          ..write('autoQueue: $autoQueue, ')
+          ..write('downloadLimit: $downloadLimit, ')
+          ..write('cleanPlayed: $cleanPlayed')
           ..write(')'))
         .toString();
   }
@@ -10768,6 +10857,8 @@ typedef $$PodcastPreferencesTableCreateCompanionBuilder
   Value<int> outro,
   Value<int> rewind,
   Value<bool> autoQueue,
+  Value<int> downloadLimit,
+  Value<bool> cleanPlayed,
 });
 typedef $$PodcastPreferencesTableUpdateCompanionBuilder
     = PodcastPreferencesCompanion Function({
@@ -10777,6 +10868,8 @@ typedef $$PodcastPreferencesTableUpdateCompanionBuilder
   Value<int> outro,
   Value<int> rewind,
   Value<bool> autoQueue,
+  Value<int> downloadLimit,
+  Value<bool> cleanPlayed,
 });
 
 class $$PodcastPreferencesTableFilterComposer
@@ -10805,6 +10898,12 @@ class $$PodcastPreferencesTableFilterComposer
 
   ColumnFilters<bool> get autoQueue => $composableBuilder(
       column: $table.autoQueue, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get downloadLimit => $composableBuilder(
+      column: $table.downloadLimit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get cleanPlayed => $composableBuilder(
+      column: $table.cleanPlayed, builder: (column) => ColumnFilters(column));
 }
 
 class $$PodcastPreferencesTableOrderingComposer
@@ -10833,6 +10932,13 @@ class $$PodcastPreferencesTableOrderingComposer
 
   ColumnOrderings<bool> get autoQueue => $composableBuilder(
       column: $table.autoQueue, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get downloadLimit => $composableBuilder(
+      column: $table.downloadLimit,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get cleanPlayed => $composableBuilder(
+      column: $table.cleanPlayed, builder: (column) => ColumnOrderings(column));
 }
 
 class $$PodcastPreferencesTableAnnotationComposer
@@ -10861,6 +10967,12 @@ class $$PodcastPreferencesTableAnnotationComposer
 
   GeneratedColumn<bool> get autoQueue =>
       $composableBuilder(column: $table.autoQueue, builder: (column) => column);
+
+  GeneratedColumn<int> get downloadLimit => $composableBuilder(
+      column: $table.downloadLimit, builder: (column) => column);
+
+  GeneratedColumn<bool> get cleanPlayed => $composableBuilder(
+      column: $table.cleanPlayed, builder: (column) => column);
 }
 
 class $$PodcastPreferencesTableTableManager extends RootTableManager<
@@ -10897,6 +11009,8 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             Value<int> outro = const Value.absent(),
             Value<int> rewind = const Value.absent(),
             Value<bool> autoQueue = const Value.absent(),
+            Value<int> downloadLimit = const Value.absent(),
+            Value<bool> cleanPlayed = const Value.absent(),
           }) =>
               PodcastPreferencesCompanion(
             feedId: feedId,
@@ -10905,6 +11019,8 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             outro: outro,
             rewind: rewind,
             autoQueue: autoQueue,
+            downloadLimit: downloadLimit,
+            cleanPlayed: cleanPlayed,
           ),
           createCompanionCallback: ({
             Value<int> feedId = const Value.absent(),
@@ -10913,6 +11029,8 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             Value<int> outro = const Value.absent(),
             Value<int> rewind = const Value.absent(),
             Value<bool> autoQueue = const Value.absent(),
+            Value<int> downloadLimit = const Value.absent(),
+            Value<bool> cleanPlayed = const Value.absent(),
           }) =>
               PodcastPreferencesCompanion.insert(
             feedId: feedId,
@@ -10921,6 +11039,8 @@ class $$PodcastPreferencesTableTableManager extends RootTableManager<
             outro: outro,
             rewind: rewind,
             autoQueue: autoQueue,
+            downloadLimit: downloadLimit,
+            cleanPlayed: cleanPlayed,
           ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

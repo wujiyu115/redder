@@ -1196,6 +1196,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playedEpisode => 'Played';
 
   @override
+  String get autoDownload => 'Auto-download on Wi-Fi';
+
+  @override
+  String keepLatest(int count) {
+    return 'Latest $count episodes';
+  }
+
+  @override
+  String get cleanPlayed => 'Remove auto-downloads after playback';
+
+  @override
+  String get keepDownload => 'Keep this download';
+
+  @override
   String get offlineAvailable => 'Available offline';
 
   @override

@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/database/app_database.dart';
+import '../../features/article_list/article_list_controller.dart';
 import '../../shared/providers/account_provider.dart';
 
 enum DownloadStatus { absent, downloading, paused, failed, full, ready }
@@ -16,7 +17,10 @@ final Provider<EpisodeDownloads> episodeDownloadsProvider =
   final manager = EpisodeDownloads(
     directory: () async => Directory(
         p.join((await getApplicationSupportDirectory()).path, 'podcasts')),
-    changed: (id) => ref.invalidate(downloadStatusProvider(id)),
+    changed: (id) {
+      ref.invalidate(downloadStatusProvider(id));
+      ref.invalidate(articleListControllerProvider('smart_offline'));
+    },
     current: () => ref.read(accountSwitchProvider),
   );
   unawaited(manager.prune());
@@ -44,7 +48,8 @@ class _Transfer {
   final int? account;
   final done = Completer<void>();
   bool stopped = false;
-  _Transfer(this.account);
+  final bool manual;
+  _Transfer(this.account, this.manual);
   void stop() {
     stopped = true;
     client.close(force: true);
@@ -119,7 +124,7 @@ class EpisodeDownloads {
         _jobs.containsKey(id)) {
       return;
     }
-    final job = _jobs[id] = _Transfer(item.accountId);
+    final job = _jobs[id] = _Transfer(item.accountId, manual);
     _errors.remove(id);
     changed(id);
     bool active() => !job.stopped && !_disposed && current() == item.accountId;
@@ -254,6 +259,15 @@ class EpisodeDownloads {
     }
     _errors.remove(id);
     if (!_disposed) changed(id);
+  }
+
+  Future<void> keep(int id) => _db.customStatement(
+      'UPDATE episode_downloads SET manual=1 WHERE article_id=?', [id]);
+
+  void stopAutomatic() {
+    for (final job in _jobs.values) {
+      if (!job.manual) job.stop();
+    }
   }
 
   void pauseOthers(int? account) {

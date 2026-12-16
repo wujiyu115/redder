@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
+import 'auto_downloads.dart';
 import 'episode_queue.dart';
 import '../../core/utils/app_logger.dart';
 import '../../shared/providers/account_provider.dart';
@@ -70,6 +71,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
           .into(db.podcastPreferences)
           .insertOnConflictUpdate(prefs.toCompanion(false));
     });
+    if (mounted && _ref.exists(autoDownloadsProvider) &&
+        _ref.read(accountSwitchProvider) == account) {
+      _ref.invalidate(autoDownloadsProvider);
+    }
     if (mounted &&
         _episode?.account == account &&
         _feedId == prefs.feedId &&
@@ -180,6 +185,9 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
           ),
           episode.account);
       if (mounted) {
+        if (completed && _ref.exists(autoDownloadsProvider)) {
+          _ref.invalidate(autoDownloadsProvider);
+        }
         _ref.invalidate(episodeProgressProvider(episode.id));
         _ref.invalidate(continueListeningProvider);
       }

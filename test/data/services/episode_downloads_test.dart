@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/models/feed_item.dart';
+import 'package:reeder/data/datasources/local/article_local_ds.dart';
+import 'package:reeder/features/podcast_player/auto_downloads.dart';
 import 'package:reeder/data/services/episode_downloads.dart';
 import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
@@ -157,6 +159,60 @@ void main() {
     await db.delete(db.feedItems).go();
     await downloads.prune();
     expect(await file.exists(), isFalse);
+  });
+
+  test(
+      'automatic downloads respect Wi-Fi, retention, playback, manual saves and progress',
+      () async {
+    var wifi = false;
+    String? playing;
+    Future<void> run() => manageDownloads(downloads, null,
+        active: () => true,
+        wifi: () async => wifi,
+        playing: (url) => playing == url);
+    Future<List<int>> offline() async =>
+        (await ArticleLocalDataSource().getTimelinePage(
+                offset: 0,
+                limit: 50,
+                oldestFirst: true,
+                unreadOnly: true,
+                smartList: SmartList.offline,
+                since: DateTime.now().add(const Duration(days: 1))))
+            .map((e) => e.id)
+            .toList();
+    for (var i = 2; i <= 6; i++) {
+      await db.into(db.feedItems).insert(item.copyWith(
+          id: i,
+          url: 'post$i',
+          audioUrl: Value('${item.audioUrl}?id=$i'),
+          isStarred: i == 2,
+          isRead: true));
+    }
+    await db.customStatement(
+        'INSERT INTO podcast_preferences(feed_id,download_limit,clean_played) VALUES(1,10,1)');
+    await run();
+    expect(ranges, isEmpty);
+    wifi = true;
+    await run();
+    expect(await offline(), [1, 2, 3, 4, 5, 6]);
+    expect(ranges, hasLength(6));
+    await downloads.keep(1);
+    playing = '${item.audioUrl}?id=3';
+    await db.customStatement('UPDATE podcast_preferences SET download_limit=2');
+    await db.customStatement(
+        'INSERT INTO listening_positions(article_id,position_ms,duration_ms,completed,updated_ms) VALUES(5,500,500,1,1)');
+    await run();
+    expect(await offline(), [1, 2, 3, 6]);
+    expect(
+        (await db.select(db.listeningPositions).getSingle()).completed, isTrue);
+    playing = null;
+    await run();
+    expect(await offline(), [1, 2, 6]);
+    await downloads.start(item.copyWith(
+        id: 5, url: 'post5', audioUrl: Value('${item.audioUrl}?id=5')));
+    await run();
+    expect(await offline(), [1, 2, 5, 6]);
+    expect(ranges, hasLength(7));
   });
 
   test('no space is distinguished from other failures', () async {

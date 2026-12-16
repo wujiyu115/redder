@@ -91,7 +91,8 @@ class ArticleDetailController
 
       // Check if auto reader view is enabled for this feed
       final saved = await cachedArticle(article);
-      var isAutoReader = feed?.autoReaderView ?? false;
+      var isAutoReader = (feed?.autoReaderView ?? false) ||
+          (saved != null && timelineId == 'smart_offline');
       if (saved != null && !isAutoReader) {
         try {
           isAutoReader = (await Connectivity().checkConnectivity()).contains(ConnectivityResult.none);

@@ -71,7 +71,11 @@ class EpisodeActions extends ConsumerWidget {
     Future<void> download() async {
       final manager = ref.read(episodeDownloadsProvider);
       if (ref.read(accountSwitchProvider) != item.accountId) return;
-      if (status == DownloadStatus.downloading) return manager.pause(item.id);
+      if (status == DownloadStatus.downloading) {
+        await manager.pause(item.id);
+        await manager.keep(item.id);
+        return;
+      }
       if (status == DownloadStatus.ready) return;
       await manager.start(item);
       if (!context.mounted) return;
@@ -134,6 +138,8 @@ class EpisodeActions extends ConsumerWidget {
                     ReederPopupMenuItem(
                         id: 'cancel', label: text.deleteDownload),
                 ],
+                if (status == DownloadStatus.ready)
+                  ReederPopupMenuItem(id: 'keep', label: text.keepDownload),
                 if (status != DownloadStatus.absent &&
                     status != DownloadStatus.ready)
                   ReederPopupMenuItem(id: 'cancel', label: text.cancelDownload),
@@ -146,6 +152,10 @@ class EpisodeActions extends ConsumerWidget {
                 return;
               }
               if (ref.read(accountSwitchProvider) != item.accountId) return;
+              if (choice == 'keep') {
+                await ref.read(episodeDownloadsProvider).keep(item.id);
+                return;
+              }
               if (choice == 'cancel') {
                 await ref.read(episodeDownloadsProvider).remove(item.id);
                 return;

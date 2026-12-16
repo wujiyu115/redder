@@ -2288,6 +2288,30 @@ abstract class AppLocalizations {
   /// **'Played'**
   String get playedEpisode;
 
+  /// No description provided for @autoDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-download on Wi-Fi'**
+  String get autoDownload;
+
+  /// No description provided for @keepLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest {count} episodes'**
+  String keepLatest(int count);
+
+  /// No description provided for @cleanPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove auto-downloads after playback'**
+  String get cleanPlayed;
+
+  /// No description provided for @keepDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this download'**
+  String get keepDownload;
+
   /// No description provided for @offlineAvailable.
   ///
   /// In en, this message translates to:

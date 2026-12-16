@@ -18,7 +18,13 @@ Future<void> editShowSettings(
   final text = AppLocalizations.of(context)!;
   final controller = ref.read(podcastControllerProvider.notifier);
   final defaults = PodcastPreference(
-      feedId: item.feedId, intro: 0, outro: 0, rewind: 0, autoQueue: false);
+      feedId: item.feedId,
+      intro: 0,
+      outro: 0,
+      rewind: 0,
+      autoQueue: false,
+      downloadLimit: 0,
+      cleanPlayed: false);
   try {
     var prefs = await controller.preferences(item.feedId) ?? defaults;
     if (!context.mounted || ref.read(accountSwitchProvider) != item.accountId) {
@@ -69,6 +75,21 @@ Future<void> editShowSettings(
                         value: prefs.autoQueue,
                         onChanged: (v) =>
                             update(() => prefs = prefs.copyWith(autoQueue: v))),
+                    SettingsPicker<int>(
+                      title: text.autoDownload,
+                      value: prefs.downloadLimit,
+                      options: const [0, 1, 3, 5, 10, 20],
+                      label: (n) => n == 0 ? text.never : text.keepLatest(n),
+                      onChanged: (n) => update(
+                          () => prefs = prefs.copyWith(downloadLimit: n)),
+                    ),
+                    if (prefs.downloadLimit > 0)
+                      SettingsToggle(
+                        title: text.cleanPlayed,
+                        value: prefs.cleanPlayed,
+                        onChanged: (value) => update(
+                            () => prefs = prefs.copyWith(cleanPlayed: value)),
+                      ),
                     ReederOptionTile(
                         label: text.reset,
                         isSelected: false,

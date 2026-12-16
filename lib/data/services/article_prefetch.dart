@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html;
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/html_parser.dart';
+import '../../features/article_list/article_list_controller.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../models/feed_item.dart';
@@ -73,6 +74,7 @@ final articlePrefetchProvider = FutureProvider<void>((ref) async {
               }
             }
           : null);
+  if (!stopped) ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
   if (!stopped && settings.$1!) {
     await ReederImageCacheManager.instance
         .enforceSizeCap(settings.$2! * 1024 * 1024);

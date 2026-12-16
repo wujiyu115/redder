@@ -423,6 +423,8 @@ void main() {
         intro: 45,
         outro: 30,
         rewind: 10,
+        downloadLimit: 0,
+        cleanPlayed: false,
         autoQueue: true);
     await controller.savePreferences(prefs, null);
     await controller.playEpisode(episode: episodes.first);
@@ -454,7 +456,13 @@ void main() {
       (tester) async {
     final controller = container.read(podcastControllerProvider.notifier);
     const prefs = PodcastPreference(
-        feedId: 1, intro: 0, outro: 0, rewind: 0, autoQueue: true);
+        feedId: 1,
+        intro: 0,
+        outro: 0,
+        rewind: 0,
+        autoQueue: true,
+        downloadLimit: 0,
+        cleanPlayed: false);
     await controller.savePreferences(prefs, 2);
     expect(await controller.preferences(1), isNull);
     await controller.savePreferences(prefs, null);
@@ -519,7 +527,12 @@ void main() {
     await tap(text.showSpeed);
     await tap('1.5×');
     await tap(text.autoQueue);
+    await tap(text.autoDownload);
+    await tap(text.keepLatest(3));
+    await tap(text.cleanPlayed);
     await tap(text.save);
+    expect((await controller.preferences(1))!.downloadLimit, 3);
+    expect((await controller.preferences(1))!.cleanPlayed, isTrue);
     expect((await controller.preferences(1))!.speed, 1.5);
     expect((await controller.preferences(1))!.autoQueue, isTrue);
     await show();
@@ -527,6 +540,8 @@ void main() {
     await tap(text.save);
     expect((await controller.preferences(1))!.speed, isNull);
     expect((await controller.preferences(1))!.autoQueue, isFalse);
+    expect((await controller.preferences(1))!.downloadLimit, 0);
+    expect((await controller.preferences(1))!.cleanPlayed, isFalse);
   });
 
   testWidgets(

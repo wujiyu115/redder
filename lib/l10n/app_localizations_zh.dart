@@ -1177,6 +1177,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playedEpisode => '已听完';
 
   @override
+  String get autoDownload => 'Wi-Fi 自动下载';
+
+  @override
+  String keepLatest(int count) {
+    return '最近 $count 集';
+  }
+
+  @override
+  String get cleanPlayed => '听完后清理自动下载';
+
+  @override
+  String get keepDownload => '保留此下载';
+
+  @override
   String get offlineAvailable => '离线可用';
 
   @override
