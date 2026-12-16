@@ -470,6 +470,60 @@ abstract class AppLocalizations {
   /// **'{count} articles'**
   String prefetchCount(int count);
 
+  /// No description provided for @storageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage usage'**
+  String get storageUsage;
+
+  /// No description provided for @imageStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared image cache'**
+  String get imageStorage;
+
+  /// No description provided for @articleStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Preloaded text'**
+  String get articleStorage;
+
+  /// No description provided for @databaseStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Database, including preloaded text'**
+  String get databaseStorage;
+
+  /// No description provided for @compactDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact database'**
+  String get compactDatabase;
+
+  /// No description provided for @clearPodcastFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this account’s automatic downloads? Keep manual downloads, saved and starred episodes, active transfers, the current episode and listening progress. Automatic downloads may resume on Wi-Fi.'**
+  String get clearPodcastFiles;
+
+  /// No description provided for @clearImageFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cached images for all accounts on this device? They can be downloaded again. Articles and podcast downloads will stay.'**
+  String get clearImageFiles;
+
+  /// No description provided for @clearArticleFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this account’s preloaded text? RSS content, notes, favorites and reading positions will stay. Preloading may resume on Wi-Fi.'**
+  String get clearArticleFiles;
+
+  /// No description provided for @compactDatabaseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.'**
+  String get compactDatabaseHint;
+
   /// No description provided for @cacheImages.
   ///
   /// In en, this message translates to:

@@ -213,6 +213,15 @@ void main() {
     await run();
     expect(await offline(), [1, 2, 5, 6]);
     expect(ranges, hasLength(7));
+    expect(await downloads.sizeBytes(null), data.length * 4);
+    expect(await downloads.sizeBytes(7), 0);
+    await downloads.clearAutomatic(null, (url) => url.endsWith('id=6'));
+    expect(await offline(), [1, 2, 5, 6]);
+    await downloads.clearAutomatic(null, (_) => false);
+    expect(await offline(), [1, 2, 5]);
+    expect(await downloads.sizeBytes(null), data.length * 3);
+    expect(
+        (await db.select(db.listeningPositions).getSingle()).completed, isTrue);
   });
 
   test('no space is distinguished from other failures', () async {

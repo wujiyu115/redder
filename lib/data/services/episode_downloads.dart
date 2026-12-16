@@ -300,6 +300,35 @@ class EpisodeDownloads {
     }
   }
 
+  Future<int> sizeBytes(int? account) async {
+    final rows = await _db.customSelect(
+        '''SELECT d.article_id, d.url FROM episode_downloads d
+        JOIN feed_items a ON a.id=d.article_id WHERE a.account_id IS ?''',
+        variables: [Variable<int>(account)]).get();
+    var bytes = 0;
+    for (final row in rows) {
+      final file =
+          await _file(row.read<int>('article_id'), row.read<String>('url'));
+      final stat = await file.stat();
+      if (stat.type == FileSystemEntityType.file) bytes += stat.size;
+    }
+    return bytes;
+  }
+
+  Future<void> clearAutomatic(
+      int? account, bool Function(String) playing) async {
+    final rows = await _db.customSelect(
+        '''SELECT d.article_id, d.url FROM episode_downloads d
+        JOIN feed_items a ON a.id=d.article_id WHERE a.account_id IS ? AND d.manual=0 AND a.is_starred=0''',
+        variables: [Variable<int>(account)]).get();
+    for (final row in rows) {
+      if (_disposed || current() != account) return;
+      final id = row.read<int>('article_id');
+      if (playing(row.read<String>('url')) || _jobs.containsKey(id)) continue;
+      await remove(id);
+    }
+  }
+
   Future<void> clear() async {
     await Future.wait(_jobs.keys.toList().map(pause));
     final rows = await _db

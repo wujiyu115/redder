@@ -200,6 +200,36 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get storageUsage => '存储占用';
+
+  @override
+  String get imageStorage => '共享图片缓存';
+
+  @override
+  String get articleStorage => '预取正文';
+
+  @override
+  String get databaseStorage => '数据库（含预取正文）';
+
+  @override
+  String get compactDatabase => '压缩数据库';
+
+  @override
+  String get clearPodcastFiles =>
+      '清理当前账户的自动下载？手动下载、明确保留、已收藏、正在播放或下载的单集以及收听进度都会保留。连接 Wi-Fi 后可能再次自动下载。';
+
+  @override
+  String get clearImageFiles => '清理本机所有账户共用的图片缓存？图片可重新下载，文章和播客下载都会保留。';
+
+  @override
+  String get clearArticleFiles =>
+      '清理当前账户预取的正文？RSS 原文、笔记、收藏和阅读位置都会保留。连接 Wi-Fi 后可能再次预取。';
+
+  @override
+  String get compactDatabaseHint =>
+      '回收本机所有账户共用数据库中的空闲空间，保留全部记录。压缩过程中可能临时占用额外空间。';
+
+  @override
   String get cacheImages => '缓存图片';
 
   @override

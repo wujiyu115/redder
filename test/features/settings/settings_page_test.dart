@@ -130,7 +130,8 @@ void main() {
         isTrue);
   });
 
-  testWidgets('Wi-Fi prefetch is opt-in and changes can be reversed', (tester) async {
+  testWidgets('Wi-Fi prefetch is opt-in and changes can be reversed',
+      (tester) async {
     final t = await showSettings(tester);
     await tap(tester, t.dataAndStorage);
     await tap(tester, t.wifiPrefetch);
@@ -139,6 +140,37 @@ void main() {
     await tap(tester, t.wifiPrefetch);
     await tap(tester, t.never);
     expect(find.text(t.prefetchCount(25)), findsNothing);
+  });
+
+  testWidgets(
+      'cached text cleanup is scoped and compaction preserves original content',
+      (tester) async {
+    final t = await showSettings(tester);
+    final db = AppDatabase.instance;
+    await db.customStatement(
+        "INSERT INTO feed_items(id,feed_id,title,url,content,is_starred,account_id,published_at,fetched_at,created_at) VALUES(1,1,'A','a','original',1,NULL,1,1,1),(2,2,'B','b','private',0,7,1,1,1)");
+    await db.customStatement(
+        "INSERT INTO article_cache VALUES(1,'测试!'),(2,'other')");
+    await tap(tester, t.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(t.articleStorage), 250);
+    await tester.pumpAndSettle();
+    expect(find.text('7 B'), findsOneWidget);
+    await tap(tester, t.articleStorage);
+    expect(find.text(t.clearArticleFiles), findsOneWidget);
+    await tap(tester, t.cancel);
+    expect(find.text('7 B'), findsOneWidget);
+    await tap(tester, t.articleStorage);
+    await tap(tester, t.clear);
+    expect(find.text('7 B'), findsNothing);
+    await tap(tester, t.databaseStorage);
+    await tap(tester, t.compactDatabase);
+    expect(
+        (await db.customSelect('SELECT * FROM article_cache').getSingle())
+            .read<String>('html'),
+        'other');
+    final first = (await db.select(db.feedItems).get()).first;
+    expect(first.content, 'original');
+    expect(first.isStarred, isTrue);
   });
 
   testWidgets('only the active account offers sync and logout', (tester) async {

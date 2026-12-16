@@ -29,6 +29,7 @@ import '../filter/filter_controller.dart';
 import '../search/search_controller.dart' show searchControllerProvider;
 import '../source_list/source_list_controller.dart';
 import 'settings_list.dart';
+import 'storage_section.dart';
 
 class DataSettingsPage extends ConsumerWidget {
   const DataSettingsPage({super.key});
@@ -114,6 +115,8 @@ class DataSettingsPage extends ConsumerWidget {
                   last: true,
                 ),
               ]),
+              if (ref.watch(activeAccountIdProvider) case AsyncData(value: final account))
+                StorageSection(key: ValueKey(account), account: account),
               SettingsSection(title: l10n.importExport, children: [
                 ReederListTile(
                   title: l10n.importOpml,

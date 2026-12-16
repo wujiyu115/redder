@@ -206,6 +206,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get storageUsage => 'Storage usage';
+
+  @override
+  String get imageStorage => 'Shared image cache';
+
+  @override
+  String get articleStorage => 'Preloaded text';
+
+  @override
+  String get databaseStorage => 'Database, including preloaded text';
+
+  @override
+  String get compactDatabase => 'Compact database';
+
+  @override
+  String get clearPodcastFiles =>
+      'Remove this account’s automatic downloads? Keep manual downloads, saved and starred episodes, active transfers, the current episode and listening progress. Automatic downloads may resume on Wi-Fi.';
+
+  @override
+  String get clearImageFiles =>
+      'Remove cached images for all accounts on this device? They can be downloaded again. Articles and podcast downloads will stay.';
+
+  @override
+  String get clearArticleFiles =>
+      'Remove this account’s preloaded text? RSS content, notes, favorites and reading positions will stay. Preloading may resume on Wi-Fi.';
+
+  @override
+  String get compactDatabaseHint =>
+      'Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.';
+
+  @override
   String get cacheImages => 'Cache Images';
 
   @override

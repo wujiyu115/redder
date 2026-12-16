@@ -97,7 +97,17 @@ class ReederImageCacheManager extends CacheManager {
     }
   }
 
-  Future<Directory> _cacheDirectory() async {
+  static Future<int> sizeBytes() async {
+    final dir = await _cacheDirectory();
+    if (!await dir.exists()) return 0;
+    var bytes = 0;
+    await for (final file in dir.list(followLinks: false)) {
+      if (file is File) bytes += (await file.stat()).size;
+    }
+    return bytes;
+  }
+
+  static Future<Directory> _cacheDirectory() async {
     final base = await getTemporaryDirectory();
     return Directory(p.join(base.path, _kCacheKey));
   }
