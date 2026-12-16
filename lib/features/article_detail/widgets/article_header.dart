@@ -1,12 +1,13 @@
 import 'package:flutter/widgets.dart';
 import 'package:reeder/l10n/app_localizations.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/extensions/datetime_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/feed_icon.dart';
+import '../../../shared/widgets/reeder_image_provider.dart';
 import '../../../shared/widgets/reeder_button.dart';
 
 /// Article header widget displayed at the top of the detail page.
@@ -15,7 +16,7 @@ import '../../../shared/widgets/reeder_button.dart';
 /// - Hero image (if available, full-width)
 /// - Article title
 /// - Feed icon + feed name + publish date + reading time
-class ArticleHeader extends StatelessWidget {
+class ArticleHeader extends ConsumerWidget {
   /// The article data.
   final FeedItem article;
   final TextSpan? markedTitle;
@@ -37,7 +38,7 @@ class ArticleHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = ReederTheme.of(context);
 
     return Column(
@@ -45,7 +46,7 @@ class ArticleHeader extends StatelessWidget {
       children: [
         // Hero image
         if (article.imageUrl != null && article.imageUrl!.isNotEmpty)
-          _buildHeroImage(theme),
+          _buildHeroImage(theme, reederImageProvider(ref, article.imageUrl!)),
 
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -88,7 +89,7 @@ class ArticleHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroImage(ReederThemeData theme) {
+  Widget _buildHeroImage(ReederThemeData theme, ImageProvider provider) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final decodeWidth =
@@ -96,8 +97,7 @@ class ArticleHeader extends StatelessWidget {
                 .ceil()
                 .clamp(1, 1200);
         return Image(
-          image: ResizeImage(CachedNetworkImageProvider(article.imageUrl!),
-              width: decodeWidth),
+          image: ResizeImage(provider, width: decodeWidth),
           fit: BoxFit.cover,
           frameBuilder: (context, child, frame, _) => AspectRatio(
             aspectRatio: AppDimensions.imageAspectRatio,

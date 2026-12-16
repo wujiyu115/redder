@@ -1,9 +1,7 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/services/image_cache_manager.dart';
-import '../providers/settings_provider.dart';
+import 'reeder_image_provider.dart';
 
 /// Fixed-size list images need only the decoded frame, not download progress.
 class ListImage extends ConsumerWidget {
@@ -22,13 +20,7 @@ class ListImage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ImageProvider provider;
-    if (ref.watch(cacheImagesProvider)) {
-      provider = CachedNetworkImageProvider(url,
-          cacheManager: ref.read(reederImageCacheManagerProvider));
-    } else {
-      provider = NetworkImage(url);
-    }
+    final provider = reederImageProvider(ref, url);
     final pixels = (width * MediaQuery.devicePixelRatioOf(context)).round();
     return Image(
       image: ResizeImage(provider, width: pixels),

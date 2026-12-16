@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/bionic_reading.dart';
-import '../../../data/services/image_cache_manager.dart';
+import '../../../shared/widgets/reeder_image_provider.dart';
 import '../../../shared/providers/settings_provider.dart';
 
 /// Widget that renders HTML article content.
@@ -389,8 +388,7 @@ class _ArticleWidgetFactory extends WidgetFactory {
 ///   so a 12 MP photo never becomes a 48 MB bitmap.
 /// - Space is reserved with a static placeholder of the theme background, so
 ///   no animated spinner repaints the article while the bytes arrive.
-/// - Honours the `cacheImages` setting and shares [ReederImageCacheManager]
-///   with the rest of the app (so the size cap / offline toggle apply here too).
+/// - Shares the same disk-cache setting and size cap as list thumbnails.
 class _ArticleImage extends ConsumerWidget {
   const _ArticleImage({
     required this.url,
@@ -410,16 +408,7 @@ class _ArticleImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ReederTheme.of(context);
-    final cacheImages = ref.watch(cacheImagesProvider);
-    final ImageProvider<Object> imageProvider;
-    if (cacheImages) {
-      imageProvider = CachedNetworkImageProvider(
-        url,
-        cacheManager: ref.watch(reederImageCacheManagerProvider),
-      );
-    } else {
-      imageProvider = NetworkImage(url);
-    }
+    final imageProvider = reederImageProvider(ref, url);
     final maxContentWidth = ref.watch(maxContentWidthProvider);
 
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -446,7 +435,7 @@ class _ArticleImage extends ConsumerWidget {
       image: ResizeImage(imageProvider, width: decodeWidth),
       width: double.infinity,
       fit: BoxFit.fitWidth,
-      filterQuality: cacheImages ? FilterQuality.low : FilterQuality.medium,
+      filterQuality: imageProvider is NetworkImage ? FilterQuality.medium : FilterQuality.low,
       excludeFromSemantics: true,
       frameBuilder: (context, child, frame, _) =>
           frame == null ? placeholder : child,
