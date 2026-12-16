@@ -83,10 +83,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
-    // Watch only isActive here so per-tick position updates don't rebuild
-    // the whole page; the progress slider watches position separately below.
-    final isActive =
-        ref.watch(podcastControllerProvider.select((s) => s.isActive));
+    final hasEpisode =
+        ref.watch(podcastControllerProvider.select((s) => s.hasEpisode));
     final mediaQuery = MediaQuery.of(context);
     final l10n = AppLocalizations.of(context)!;
 
@@ -94,7 +92,7 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
       navBar: ReederNavBar(
         title: l10n.nowPlaying,
         actions: [
-          if (isActive)
+          if (hasEpisode)
             ReederButton.icon(
               icon: const Icon(CupertinoIcons.bookmark),
               label: l10n.addTimestamp,
@@ -110,7 +108,7 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             label: l10n.collapsePlayer,
             onPressed: () => context.pop()),
       ),
-      body: isActive
+      body: hasEpisode
           ? NotificationListener<ScrollNotification>(
               onNotification: _handlePull,
               child: _buildPlayer(context, theme, mediaQuery, l10n))
@@ -452,6 +450,7 @@ class _ProgressSlider extends StatelessWidget {
         // Slider
         ReederSlider(
           value: progress.clamp(0.0, 1.0),
+          disabled: duration <= Duration.zero,
           min: 0.0,
           max: 1.0,
           onChangeEnd: (value) {

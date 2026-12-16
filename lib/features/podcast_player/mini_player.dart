@@ -5,6 +5,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/services/podcast_service.dart';
 import 'podcast_controller.dart';
 
 /// Mini player widget displayed at the bottom of the screen.
@@ -28,7 +29,8 @@ class MiniPlayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final playerState = ref.watch(podcastControllerProvider.select((s) => (
-          isActive: s.isActive,
+          hasEpisode: s.hasEpisode,
+          isLoading: s.status == PlaybackStatus.loading,
           isPlaying: s.isPlaying,
           episodeTitle: s.episodeTitle,
           feedTitle: s.feedTitle,
@@ -37,8 +39,7 @@ class MiniPlayer extends ConsumerWidget {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
-    // Don't show if nothing is playing
-    if (!playerState.isActive) {
+    if (!playerState.hasEpisode) {
       return const SizedBox.shrink();
     }
 
@@ -123,16 +124,18 @@ class MiniPlayer extends ConsumerWidget {
                         width: 44,
                         height: 44,
                         child: Center(
-                          child: Icon(
-                            playerState.isPlaying
-                                ? CupertinoIcons.pause_fill
-                                : CupertinoIcons.play_fill,
-                            semanticLabel: playerState.isPlaying
-                                ? l10n.pauseEpisode
-                                : l10n.playEpisode,
-                            size: 22,
-                            color: theme.primaryTextColor,
-                          ),
+                          child: playerState.isLoading
+                              ? const CupertinoActivityIndicator()
+                              : Icon(
+                                  playerState.isPlaying
+                                      ? CupertinoIcons.pause_fill
+                                      : CupertinoIcons.play_fill,
+                                  semanticLabel: playerState.isPlaying
+                                      ? l10n.pauseEpisode
+                                      : l10n.playEpisode,
+                                  size: 22,
+                                  color: theme.primaryTextColor,
+                                ),
                         ),
                       ),
                     ),

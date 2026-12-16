@@ -13,6 +13,7 @@ import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/mini_player.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/widgets/reeder_slider.dart';
 
 /// Fake that bypasses the real [PodcastController] constructor (which would
 /// create a platform [AudioPlayer]). Uses `implements` + noSuchMethod so no
@@ -23,6 +24,13 @@ class _FakeController extends StateNotifier<PodcastPlayerState>
 
   void advance() =>
       state = state.copyWith(position: const Duration(seconds: 20));
+
+  void emit(PlaybackStatus status) => state = state.copyWith(status: status);
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    state = state.copyWith(status: PlaybackStatus.loading, position: position);
+  }
 
   int toggleCalls = 0;
   int stopCalls = 0;
@@ -74,6 +82,54 @@ void main() {
     await tester.tap(find.text('Episode One'));
     await tester.pumpAndSettle();
     expect(find.byType(FullPlayerPage), findsOneWidget);
+  });
+
+  testWidgets('pause and seek buffering preserve the mounted player',
+      (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final fake = _FakeController(const PodcastPlayerState(
+      status: PlaybackStatus.playing,
+      audioUrl: 'https://example.org/episode.mp3',
+      episodeTitle: 'Episode One',
+      duration: Duration(hours: 1),
+    ));
+    final container = containerWith(fake);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final title = find.text('Episode One');
+    final mini = tester.element(title);
+    fake.emit(PlaybackStatus.loading);
+    await tester.pump();
+    expect(tester.element(title), same(mini));
+    fake.emit(PlaybackStatus.playing);
+    await tester.pumpAndSettle();
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    final full = tester.element(title);
+    final empty = AppLocalizations.of(full)!.noEpisodePlaying;
+    final slider = find.byType(ReederSlider).first;
+    await tester.drag(slider, const Offset(90, 0));
+    await tester.pump();
+    expect(container.read(podcastControllerProvider).status,
+        PlaybackStatus.loading);
+    for (final status in [
+      PlaybackStatus.loading,
+      PlaybackStatus.paused,
+      PlaybackStatus.loading,
+      PlaybackStatus.playing
+    ]) {
+      fake.emit(status);
+      await tester.pump();
+      expect(find.text(empty), findsNothing);
+      expect(tester.element(title), same(full));
+      expect(slider, findsOneWidget);
+    }
+    fake.emit(PlaybackStatus.idle);
+    await tester.pumpAndSettle();
+    expect(find.text(empty), findsOneWidget);
   });
 
   for (final locale in ['zh', 'en']) {

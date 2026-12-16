@@ -31,7 +31,7 @@ class ReederApp extends ConsumerWidget {
     final theme = ref.watch(currentThemeProvider);
     ref.watch(systemPlaybackProvider);
     final showMiniPlayer =
-        ref.watch(podcastControllerProvider.select((state) => state.isActive));
+        ref.watch(podcastControllerProvider.select((state) => state.hasEpisode));
 
     return _AnimatedThemeSwitcher(
       theme: theme,

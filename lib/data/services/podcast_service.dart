@@ -128,6 +128,10 @@ class PodcastPlayerState {
   bool get isActive =>
       status == PlaybackStatus.playing || status == PlaybackStatus.paused;
 
+  /// Keep the player mounted during initial loading and seek buffering.
+  bool get hasEpisode =>
+      isActive || (status == PlaybackStatus.loading && audioUrl != null);
+
   /// Progress as a value between 0.0 and 1.0.
   double get progress {
     if (duration.inMilliseconds == 0) return 0.0;
@@ -285,7 +289,7 @@ class PodcastService {
       _state = _state.copyWith(
         status: status,
         position: _player.position,
-        duration: _player.duration ?? Duration.zero,
+        duration: _player.duration ?? _state.duration,
         bufferedPosition: _player.bufferedPosition,
         speed: _player.speed,
         volume: _player.volume,

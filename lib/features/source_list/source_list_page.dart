@@ -161,7 +161,7 @@ class SourceListPage extends ConsumerWidget {
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
     final resume = ref.watch(continueReadingProvider(state.accountId)).asData?.value;
-    final playing = ref.watch(podcastControllerProvider.select((s) => s.isActive ? s.audioUrl : null));
+    final playing = ref.watch(podcastControllerProvider.select((s) => s.hasEpisode ? s.audioUrl : null));
     final listening = ref.watch(continueListeningProvider(state.accountId)).asData?.value;
     final shortcuts = <_SourceRow>[
       if (listening != null && listening.url != playing)
