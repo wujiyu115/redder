@@ -12,6 +12,7 @@ import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
 import '../../data/models/home_entry.dart';
+import '../../data/models/queued_episode.dart';
 import '../../data/models/listening_position.dart';
 import '../../data/models/reading_history.dart';
 import '../../data/models/reading_position.dart';
@@ -43,6 +44,7 @@ part 'app_database.g.dart';
   ReadingPositions,
   ReadingHistory,
   ListeningPositions,
+  QueuedEpisodes,
   AppSettingsTable,
   SyncAccounts,
   SyncQueueItems,
@@ -65,7 +67,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 19;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -76,6 +78,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(_clearReadingPosition);
           await customStatement(_clearHistory);
           await customStatement(_clearListening);
+          await customStatement(_clearQueue);
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -284,8 +287,17 @@ class AppDatabase extends _$AppDatabase {
             // Reader previously stored audio enclosures with the default article type.
             await customStatement("UPDATE feed_items SET content_type = 1 WHERE content_type = 0 AND audio_url <> ''");
           }
+          if (from < 20) {
+            await m.createTable(queuedEpisodes);
+            await customStatement(_clearQueue);
+          }
         },
       );
+
+  static const _clearQueue = '''
+    CREATE TRIGGER IF NOT EXISTS clear_queue AFTER DELETE ON feed_items
+    BEGIN DELETE FROM queued_episodes WHERE article_id = OLD.id; END
+  ''';
 
   static const _clearListening = '''
     CREATE TRIGGER IF NOT EXISTS clear_listening AFTER DELETE ON feed_items
@@ -423,6 +435,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(tags).go();
       await delete(folders).go();
       await delete(filters).go();
+      await delete(queuedEpisodes).go();
       await delete(listeningPositions).go();
       await delete(readingHistory).go();
       await delete(readingPositions).go();

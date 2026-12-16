@@ -11,6 +11,8 @@ import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/features/podcast_player/listening_progress.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/podcast_player/episode_queue.dart';
+import 'package:reeder/shared/widgets/reeder_more_button.dart';
 import 'package:reeder/features/podcast_player/episode_actions.dart';
 import 'package:reeder/features/source_list/widgets/source_item.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -168,6 +170,95 @@ void main() {
     final rows = await db.select(db.feedItems).get();
     expect(rows.where((row) => !row.isRead).single.title, 'Private');
     expect(await db.select(db.listeningPositions).get(), isEmpty);
+  });
+
+  testWidgets('queue moves existing episodes and auto-plays A C B exactly once',
+      (tester) async {
+    final now = DateTime.now();
+    final c = await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+        feedId: 1,
+        title: 'C',
+        url: 'https://test/c',
+        audioUrl: const Value('https://test/c.mp3'),
+        contentType: const Value(ContentType.audio),
+        publishedAt: now,
+        fetchedAt: now,
+        createdAt: now));
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first);
+    final queue = EpisodeQueue(null);
+    await queue.add(2, first: false);
+    await queue.add(c, first: true);
+    await queue.add(2, first: false);
+    await EpisodeQueue(2).add(3, first: true);
+    expect((await queue.entries()).map((e) => e.title), ['C', 'B']);
+    await queue.move(c, 1);
+    expect((await queue.entries()).map((e) => e.title), ['B', 'C']);
+    await queue.remove(c);
+    expect(player.currentState.episodeTitle, 'A');
+    await queue.add(c, first: true);
+    for (final title in ['C', 'B']) {
+      player.advance(const Duration(hours: 1));
+      player.emit(PlaybackStatus.completed);
+      player.emit(PlaybackStatus.completed);
+      await tester.pumpAndSettle();
+      expect(player.currentState.episodeTitle, title);
+    }
+    player.emit(PlaybackStatus.completed);
+    await tester.pumpAndSettle();
+    expect(player.starts, hasLength(3));
+    expect(await queue.entries(), isEmpty);
+    expect((await EpisodeQueue(2).entries()).single.id, 3);
+    await controller.stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'episode menu adds to queue, reorder and clear are account scoped',
+      (tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.widgetWithText(SourceItem, text.podcasts));
+    await tester.pumpAndSettle();
+    final more = find.descendant(
+        of: find.byType(EpisodeActions),
+        matching: find.byType(ReederMoreButton));
+    Future<void> choose(int i, String action) async {
+      await tester.tap(more.at(i));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    await choose(0, text.playLast);
+    await choose(1, text.playNext);
+    await choose(1, text.episodeQueue);
+    final queue = EpisodeQueue(null);
+    expect((await queue.entries()).map((e) => e.title), ['A', 'B']);
+    final handles = find.byType(ReorderableDragStartListener);
+    final start = tester.getCenter(handles.first);
+    final end = tester.getCenter(handles.last);
+    final drag = await tester.startGesture(start);
+    await tester.pump();
+    await drag.moveBy(const Offset(0, 25));
+    await tester.pump(const Duration(milliseconds: 200));
+    await drag.moveTo(end + const Offset(0, 20));
+    await drag.moveTo(end + const Offset(0, 70));
+    await tester.pump(const Duration(milliseconds: 300));
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect((await queue.entries()).map((e) => e.title), ['B', 'A']);
+    await EpisodeQueue(2).add(3, first: true);
+    await tester.tap(find.bySemanticsLabel(text.clearQueue));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.clear));
+    await tester.pumpAndSettle();
+    expect(find.text(text.queueEmpty), findsOneWidget);
+    expect((await EpisodeQueue(2).entries()).single.id, 3);
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets(

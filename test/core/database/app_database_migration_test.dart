@@ -197,7 +197,13 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeQueueSchema(AppDatabase db) async {
+    await db.customStatement('DROP TRIGGER clear_queue');
+    await db.customStatement('DROP TABLE queued_episodes');
+  }
+
   Future<void> removeListeningSchema(AppDatabase db) async {
+    await removeQueueSchema(db);
     await db.customStatement('DROP TRIGGER clear_listening');
     await db.customStatement('DROP TABLE listening_positions');
   }
@@ -405,6 +411,7 @@ void main() {
     final file = File('${tempDir.path}/enclosures.sqlite');
     final legacy = openDatabase(file);
     await legacy.customStatement("INSERT INTO feed_items (feed_id, title, url, audio_url, published_at, fetched_at, created_at, is_read) VALUES (1, 'Show', 'show', 'audio.mp3', 1, 1, 1, 1)");
+    await removeQueueSchema(legacy);
     await legacy.customStatement('PRAGMA user_version = 18');
     await legacy.close();
     final upgraded = openDatabase(file);
@@ -412,6 +419,25 @@ void main() {
     final audio = await upgraded.select(upgraded.feedItems).getSingle();
     expect(audio.contentType.name, 'audio');
     expect(audio.isRead, isTrue);
+  });
+
+  test('v19 queue order survives reopening and deletion removes queued entries', () async {
+    final file = File('${tempDir.path}/queue.sqlite');
+    final legacy = openDatabase(file);
+    await removeQueueSchema(legacy);
+    await legacy.customStatement('PRAGMA user_version = 19');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    for (final id in [1, 2]) {
+      await upgraded.customStatement("INSERT INTO feed_items (id,feed_id,title,url,published_at,fetched_at,created_at) VALUES (?,1,'audio',?,1,1,1)", [id,'url$id']);
+      await upgraded.into(upgraded.queuedEpisodes).insert(QueuedEpisode(articleId: id, sortOrder: -id));
+    }
+    await upgraded.close();
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    expect(await reopened.customSelect('SELECT article_id FROM queued_episodes ORDER BY sort_order').map((r) => r.read<int>('article_id')).get(), [2, 1]);
+    await reopened.delete(reopened.feedItems).go();
+    expect(await reopened.select(reopened.queuedEpisodes).get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {

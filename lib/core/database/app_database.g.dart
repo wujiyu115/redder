@@ -5225,6 +5225,185 @@ class ListeningPositionsCompanion extends UpdateCompanion<EpisodeProgress> {
   }
 }
 
+class $QueuedEpisodesTable extends QueuedEpisodes
+    with TableInfo<$QueuedEpisodesTable, QueuedEpisode> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $QueuedEpisodesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _articleIdMeta =
+      const VerificationMeta('articleId');
+  @override
+  late final GeneratedColumn<int> articleId = GeneratedColumn<int>(
+      'article_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _sortOrderMeta =
+      const VerificationMeta('sortOrder');
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+      'sort_order', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [articleId, sortOrder];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'queued_episodes';
+  @override
+  VerificationContext validateIntegrity(Insertable<QueuedEpisode> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('article_id')) {
+      context.handle(_articleIdMeta,
+          articleId.isAcceptableOrUnknown(data['article_id']!, _articleIdMeta));
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(_sortOrderMeta,
+          sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta));
+    } else if (isInserting) {
+      context.missing(_sortOrderMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {articleId};
+  @override
+  QueuedEpisode map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return QueuedEpisode(
+      articleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}article_id'])!,
+      sortOrder: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}sort_order'])!,
+    );
+  }
+
+  @override
+  $QueuedEpisodesTable createAlias(String alias) {
+    return $QueuedEpisodesTable(attachedDatabase, alias);
+  }
+}
+
+class QueuedEpisode extends DataClass implements Insertable<QueuedEpisode> {
+  final int articleId;
+  final int sortOrder;
+  const QueuedEpisode({required this.articleId, required this.sortOrder});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['article_id'] = Variable<int>(articleId);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  QueuedEpisodesCompanion toCompanion(bool nullToAbsent) {
+    return QueuedEpisodesCompanion(
+      articleId: Value(articleId),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory QueuedEpisode.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return QueuedEpisode(
+      articleId: serializer.fromJson<int>(json['articleId']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'articleId': serializer.toJson<int>(articleId),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  QueuedEpisode copyWith({int? articleId, int? sortOrder}) => QueuedEpisode(
+        articleId: articleId ?? this.articleId,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+  QueuedEpisode copyWithCompanion(QueuedEpisodesCompanion data) {
+    return QueuedEpisode(
+      articleId: data.articleId.present ? data.articleId.value : this.articleId,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QueuedEpisode(')
+          ..write('articleId: $articleId, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(articleId, sortOrder);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is QueuedEpisode &&
+          other.articleId == this.articleId &&
+          other.sortOrder == this.sortOrder);
+}
+
+class QueuedEpisodesCompanion extends UpdateCompanion<QueuedEpisode> {
+  final Value<int> articleId;
+  final Value<int> sortOrder;
+  const QueuedEpisodesCompanion({
+    this.articleId = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+  });
+  QueuedEpisodesCompanion.insert({
+    this.articleId = const Value.absent(),
+    required int sortOrder,
+  }) : sortOrder = Value(sortOrder);
+  static Insertable<QueuedEpisode> custom({
+    Expression<int>? articleId,
+    Expression<int>? sortOrder,
+  }) {
+    return RawValuesInsertable({
+      if (articleId != null) 'article_id': articleId,
+      if (sortOrder != null) 'sort_order': sortOrder,
+    });
+  }
+
+  QueuedEpisodesCompanion copyWith(
+      {Value<int>? articleId, Value<int>? sortOrder}) {
+    return QueuedEpisodesCompanion(
+      articleId: articleId ?? this.articleId,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (articleId.present) {
+      map['article_id'] = Variable<int>(articleId.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('QueuedEpisodesCompanion(')
+          ..write('articleId: $articleId, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTableTable extends AppSettingsTable
     with TableInfo<$AppSettingsTableTable, AppSettingsTableData> {
   @override
@@ -7539,6 +7718,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReadingHistoryTable readingHistory = $ReadingHistoryTable(this);
   late final $ListeningPositionsTable listeningPositions =
       $ListeningPositionsTable(this);
+  late final $QueuedEpisodesTable queuedEpisodes = $QueuedEpisodesTable(this);
   late final $AppSettingsTableTable appSettingsTable =
       $AppSettingsTableTable(this);
   late final $SyncAccountsTable syncAccounts = $SyncAccountsTable(this);
@@ -7564,6 +7744,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         readingPositions,
         readingHistory,
         listeningPositions,
+        queuedEpisodes,
         appSettingsTable,
         syncAccounts,
         syncQueueItems,
@@ -10067,6 +10248,129 @@ typedef $$ListeningPositionsTableProcessedTableManager = ProcessedTableManager<
     ),
     EpisodeProgress,
     PrefetchHooks Function()>;
+typedef $$QueuedEpisodesTableCreateCompanionBuilder = QueuedEpisodesCompanion
+    Function({
+  Value<int> articleId,
+  required int sortOrder,
+});
+typedef $$QueuedEpisodesTableUpdateCompanionBuilder = QueuedEpisodesCompanion
+    Function({
+  Value<int> articleId,
+  Value<int> sortOrder,
+});
+
+class $$QueuedEpisodesTableFilterComposer
+    extends Composer<_$AppDatabase, $QueuedEpisodesTable> {
+  $$QueuedEpisodesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnFilters(column));
+}
+
+class $$QueuedEpisodesTableOrderingComposer
+    extends Composer<_$AppDatabase, $QueuedEpisodesTable> {
+  $$QueuedEpisodesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+      column: $table.sortOrder, builder: (column) => ColumnOrderings(column));
+}
+
+class $$QueuedEpisodesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $QueuedEpisodesTable> {
+  $$QueuedEpisodesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get articleId =>
+      $composableBuilder(column: $table.articleId, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+}
+
+class $$QueuedEpisodesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $QueuedEpisodesTable,
+    QueuedEpisode,
+    $$QueuedEpisodesTableFilterComposer,
+    $$QueuedEpisodesTableOrderingComposer,
+    $$QueuedEpisodesTableAnnotationComposer,
+    $$QueuedEpisodesTableCreateCompanionBuilder,
+    $$QueuedEpisodesTableUpdateCompanionBuilder,
+    (
+      QueuedEpisode,
+      BaseReferences<_$AppDatabase, $QueuedEpisodesTable, QueuedEpisode>
+    ),
+    QueuedEpisode,
+    PrefetchHooks Function()> {
+  $$QueuedEpisodesTableTableManager(
+      _$AppDatabase db, $QueuedEpisodesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$QueuedEpisodesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$QueuedEpisodesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$QueuedEpisodesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            Value<int> sortOrder = const Value.absent(),
+          }) =>
+              QueuedEpisodesCompanion(
+            articleId: articleId,
+            sortOrder: sortOrder,
+          ),
+          createCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            required int sortOrder,
+          }) =>
+              QueuedEpisodesCompanion.insert(
+            articleId: articleId,
+            sortOrder: sortOrder,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$QueuedEpisodesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $QueuedEpisodesTable,
+    QueuedEpisode,
+    $$QueuedEpisodesTableFilterComposer,
+    $$QueuedEpisodesTableOrderingComposer,
+    $$QueuedEpisodesTableAnnotationComposer,
+    $$QueuedEpisodesTableCreateCompanionBuilder,
+    $$QueuedEpisodesTableUpdateCompanionBuilder,
+    (
+      QueuedEpisode,
+      BaseReferences<_$AppDatabase, $QueuedEpisodesTable, QueuedEpisode>
+    ),
+    QueuedEpisode,
+    PrefetchHooks Function()>;
 typedef $$AppSettingsTableTableCreateCompanionBuilder
     = AppSettingsTableCompanion Function({
   Value<int> id,
@@ -11157,6 +11461,8 @@ class $AppDatabaseManager {
       $$ReadingHistoryTableTableManager(_db, _db.readingHistory);
   $$ListeningPositionsTableTableManager get listeningPositions =>
       $$ListeningPositionsTableTableManager(_db, _db.listeningPositions);
+  $$QueuedEpisodesTableTableManager get queuedEpisodes =>
+      $$QueuedEpisodesTableTableManager(_db, _db.queuedEpisodes);
   $$AppSettingsTableTableTableManager get appSettingsTable =>
       $$AppSettingsTableTableTableManager(_db, _db.appSettingsTable);
   $$SyncAccountsTableTableManager get syncAccounts =>

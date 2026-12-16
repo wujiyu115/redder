@@ -237,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, reading history, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -1025,6 +1025,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String confirmReadRange(String title, int count) {
     return 'Mark $count unread items as read, excluding the current item “$title”?';
   }
+
+  @override
+  String get episodeQueue => 'Play Queue';
+
+  @override
+  String get playNext => 'Play next';
+
+  @override
+  String get playLast => 'Add to end';
+
+  @override
+  String get queueEmpty => 'No episodes queued';
+
+  @override
+  String get clearQueue => 'Clear queue';
+
+  @override
+  String get clearQueueConfirm =>
+      'Clear the queue? The current episode will keep playing.';
+
+  @override
+  String get removeQueued => 'Remove from queue';
+
+  @override
+  String get reorderEpisode => 'Drag to reorder';
+
+  @override
+  String get queueFailed => 'Could not update the queue';
+
+  @override
+  String get queued => 'Added to queue';
 
   @override
   String get playedEpisode => 'Played';

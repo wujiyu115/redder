@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
+import '../../shared/widgets/reeder_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
@@ -47,6 +48,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
     return ReederScaffold(
       navBar: ReederNavBar(
         title: l10n.nowPlaying,
+        actions: [ReederButton.icon(icon: const Icon(CupertinoIcons.list_bullet),
+            label: l10n.episodeQueue, onPressed: () => context.push('/episode-queue'))],
         showBackButton: true,
         onBack: () => context.pop(),
       ),

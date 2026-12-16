@@ -232,7 +232,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -1009,6 +1009,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String confirmReadRange(String title, int count) {
     return '以「$title」为界，将 $count 篇未读内容标为已读，不含当前条目。';
   }
+
+  @override
+  String get episodeQueue => '播放队列';
+
+  @override
+  String get playNext => '下一集播放';
+
+  @override
+  String get playLast => '添加到末尾';
+
+  @override
+  String get queueEmpty => '没有待播单集';
+
+  @override
+  String get clearQueue => '清空待播';
+
+  @override
+  String get clearQueueConfirm => '清空待播列表？当前单集将继续播放。';
+
+  @override
+  String get removeQueued => '移出队列';
+
+  @override
+  String get reorderEpisode => '拖动排序';
+
+  @override
+  String get queueFailed => '无法更新播放队列';
+
+  @override
+  String get queued => '已加入播放队列';
 
   @override
   String get playedEpisode => '已听完';

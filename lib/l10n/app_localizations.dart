@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, reading history, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, reading history, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.
@@ -1963,6 +1963,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mark {count} unread items as read, excluding the current item “{title}”?'**
   String confirmReadRange(String title, int count);
+
+  /// No description provided for @episodeQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Queue'**
+  String get episodeQueue;
+
+  /// No description provided for @playNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Play next'**
+  String get playNext;
+
+  /// No description provided for @playLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to end'**
+  String get playLast;
+
+  /// No description provided for @queueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No episodes queued'**
+  String get queueEmpty;
+
+  /// No description provided for @clearQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear queue'**
+  String get clearQueue;
+
+  /// No description provided for @clearQueueConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the queue? The current episode will keep playing.'**
+  String get clearQueueConfirm;
+
+  /// No description provided for @removeQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get removeQueued;
+
+  /// No description provided for @reorderEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get reorderEpisode;
+
+  /// No description provided for @queueFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the queue'**
+  String get queueFailed;
+
+  /// No description provided for @queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to queue'**
+  String get queued;
 
   /// No description provided for @playedEpisode.
   ///

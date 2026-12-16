@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/utils/podcast_chapters.dart';
+import 'episode_queue.dart';
 import '../../core/utils/app_logger.dart';
 import '../../shared/providers/account_provider.dart';
 import 'listening_progress.dart';
@@ -32,6 +34,38 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   Timer? _ticker;
   ({int id, int? account, String url})? _episode;
   int _generation = 0;
+  bool _started = false;
+
+  Future<void> _removeStarted(int id, int? account) async {
+    try {
+      await EpisodeQueue(account).remove(id);
+      if (mounted) _ref.invalidate(episodeQueueProvider);
+    } catch (error) {
+      const AppLogger('Podcast')
+          .error('Cannot remove started episode', error: error);
+    }
+  }
+
+  Future<void> _advance() async {
+    final finished = _episode;
+    final generation = _generation;
+    if (finished == null) return;
+    try {
+      final next = await EpisodeQueue(finished.account).next();
+      if (!mounted ||
+          generation != _generation ||
+          next == null ||
+          next.id == finished.id ||
+          state.status != PlaybackStatus.completed) {
+        return;
+      }
+      await playEpisode(
+          episode: next,
+          chapters: chaptersFromShowNotes(next.content ?? next.summary));
+    } catch (error) {
+      const AppLogger('Podcast').error('Unable to advance queue', error: error);
+    }
+  }
 
   PodcastController(this._ref) : super(const PodcastPlayerState()) {
     _service = _ref.read(podcastServiceProvider);
@@ -79,9 +113,14 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   void _listenToState() {
     _stateSubscription = _service.stateStream.listen((playerState) {
       if (!mounted || playerState.audioUrl != _episode?.url) return;
+      final previous = state.status;
       final playing = state.isPlaying;
       state = playerState;
       if (state.isPlaying) {
+        if (!_started && _episode != null) {
+          _started = true;
+          unawaited(_removeStarted(_episode!.id, _episode!.account));
+        }
         _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (timer) {
           state = _service.currentState;
           if (timer.tick % 20 == 0) unawaited(_save());
@@ -92,6 +131,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         if ((playing && state.status == PlaybackStatus.paused) ||
             state.status == PlaybackStatus.completed) {
           unawaited(_save());
+        }
+        if (state.status == PlaybackStatus.completed &&
+            previous != PlaybackStatus.completed) {
+          unawaited(_advance());
         }
       }
     });
@@ -121,7 +164,9 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     }
     if (_episode?.id == episode.id && state.isActive) {
       if (startPosition != null) await seekTo(startPosition);
-      if (mounted && generation == _generation && !state.isPlaying) await resume();
+      if (mounted && generation == _generation && !state.isPlaying) {
+        await resume();
+      }
       return;
     }
     if (_episode != null) {
@@ -132,15 +177,23 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       _ticker = null;
       await _service.stop();
     }
-    if (!mounted || generation != _generation || _ref.read(accountSwitchProvider) != account) return;
+    if (!mounted ||
+        generation != _generation ||
+        _ref.read(accountSwitchProvider) != account) {
+      return;
+    }
+    _started = false;
     _episode = (id: episode.id, account: account, url: audioUrl);
     EpisodeProgress? saved;
     try {
       saved = await _ref.read(episodeProgressProvider(episode.id).future);
     } catch (error) {
-      const AppLogger('Podcast').error('Cannot load listening progress', error: error);
+      const AppLogger('Podcast')
+          .error('Cannot load listening progress', error: error);
     }
-    if (!mounted || generation != _generation || _ref.read(accountSwitchProvider) != account) {
+    if (!mounted ||
+        generation != _generation ||
+        _ref.read(accountSwitchProvider) != account) {
       return;
     }
     final resumeAt = startPosition ??

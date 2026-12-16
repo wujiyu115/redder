@@ -11,6 +11,13 @@ import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../../shared/widgets/reeder_section_header.dart';
 import '../media/media_launcher.dart';
+import '../../shared/widgets/reeder_more_button.dart';
+import '../../shared/widgets/reeder_popup_menu.dart';
+import '../../shared/widgets/reeder_toast.dart';
+import '../../shared/providers/account_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'episode_queue.dart';
+import 'podcast_controller.dart';
 import 'listening_progress.dart';
 
 /// Separate controls keep opening the notes independent of playback.
@@ -62,6 +69,37 @@ class EpisodeActions extends ConsumerWidget {
                 child: Text(label ?? text.playEpisode,
                     style: theme.typography.caption
                         .copyWith(color: theme.secondaryTextColor))),
+            ReederMoreButton(onPressed: (position) async {
+              final current = ref.read(podcastControllerProvider);
+              final choice = await ReederPopupMenu.show(
+                  context: context,
+                  position: position,
+                  items: [
+                    if (!current.isActive ||
+                        current.audioUrl != item.audioUrl) ...[
+                      ReederPopupMenuItem(id: 'next', label: text.playNext),
+                      ReederPopupMenuItem(id: 'last', label: text.playLast),
+                    ],
+                    ReederPopupMenuItem(id: 'queue', label: text.episodeQueue),
+                  ]);
+              if (!context.mounted || choice == null) return;
+              if (choice == 'queue') {
+                context.push('/episode-queue');
+                return;
+              }
+              if (ref.read(accountSwitchProvider) != item.accountId) return;
+              try {
+                await EpisodeQueue(item.accountId)
+                    .add(item.id, first: choice == 'next');
+                if (!context.mounted) return;
+                ref.invalidate(episodeQueueProvider);
+                ReederToast.show(context, text.queued);
+              } catch (_) {
+                if (context.mounted) {
+                  ReederToast.show(context, text.queueFailed, isError: true);
+                }
+              }
+            }),
           ])),
       if (chapters != null && chapters.isNotEmpty) ...[
         ReederSectionHeader(title: text.chapters),

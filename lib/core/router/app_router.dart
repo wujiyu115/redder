@@ -22,6 +22,7 @@ import '../../features/history/history_page.dart';
 import '../../features/search/search_page.dart';
 import '../../features/filter/filter_editor_page.dart';
 import '../../features/image_viewer/image_viewer_page.dart';
+import '../../features/podcast_player/queue_page.dart';
 import '../../features/podcast_player/full_player_page.dart';
 import '../../features/video_player/video_player_page.dart';
 import '../../features/browser/in_app_browser_page.dart';
@@ -242,6 +243,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ),
               );
             },
+          ),
+          GoRoute(
+            path: 'episode-queue',
+            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const QueuePage()),
           ),
           GoRoute(
             path: 'podcast-player',
