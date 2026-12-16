@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 
+enum ReadingLength { short, long }
+
 /// The type of content an item contains.
 enum ContentType {
   /// Standard text article.

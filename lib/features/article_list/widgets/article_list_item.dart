@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/extensions/datetime_ext.dart';
+import 'article_time_label.dart';
 import '../../../core/extensions/string_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
@@ -147,6 +147,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     // Feed summaries arrive as HTML; render them as plain text so markup such
     // as `<p>` / `<a href="…">查看全文</a>` / `&nbsp;` never leaks into the row.
     final summary = _summary;
+    final timeLabel = articleTimeLabel(context, widget.item);
 
     final row = GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
@@ -179,7 +180,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Feed info row
-                          _buildFeedInfoRow(theme, dpr),
+                          _buildFeedInfoRow(theme, dpr, timeLabel),
                           const SizedBox(height: AppDimensions.spacingXS),
 
                           // Title
@@ -272,7 +273,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     final fade = _fadeAnimation;
     return Semantics(
       label:
-          '${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, ${widget.item.publishedAt.timeAgoCompact}',
+          '${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, $timeLabel',
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -285,7 +286,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     );
   }
 
-  Widget _buildFeedInfoRow(ReederThemeData theme, double dpr) {
+  Widget _buildFeedInfoRow(ReederThemeData theme, double dpr, String timeLabel) {
     final showAvatars = ref.watch(showAvatarsProvider);
     final cacheImages = ref.watch(cacheImagesProvider);
     final cacheManager = ref.read(reederImageCacheManagerProvider);
@@ -353,11 +354,10 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
             ),
           ),
 
-        // Relative time
-        Text(
-          widget.item.publishedAt.timeAgoCompact,
-          style: theme.typography.caption.copyWith(
-            color: _fade(theme.tertiaryTextColor),
+        Flexible(
+          flex: 3,
+          child: Text(timeLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: _fade(theme.tertiaryTextColor)),
           ),
         ),
 

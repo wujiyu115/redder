@@ -19,6 +19,11 @@ import '../../shared/providers/sync_provider.dart';
 import '../source_list/source_list_controller.dart';
 import 'scroll_read_buffer.dart';
 
+final readingLengthProvider = StateProvider.family<ReadingLength?, String>((ref, _) {
+  ref.watch(accountSwitchProvider);
+  return null;
+});
+
 /// Provider family for article list controllers, keyed by timeline ID.
 final articleListControllerProvider = StateNotifierProvider.family<
     ArticleListController, AsyncValue<ArticleListState>, String>(
@@ -27,7 +32,7 @@ final articleListControllerProvider = StateNotifierProvider.family<
     ref.watch(timelineSinceProvider);
     ref.watch(hideReadArticlesProvider);
     ref.watch(accountSwitchProvider);
-    return ArticleListController(ref, timelineId);
+    return ArticleListController(ref, timelineId, ref.watch(readingLengthProvider(timelineId)));
   },
 );
 
@@ -41,6 +46,7 @@ class ArticleListController
 
   final Ref _ref;
   final String timelineId;
+  final ReadingLength? readingLength;
 
   late final ArticleRepository _articleRepo;
   late final FeedRepository _feedRepo;
@@ -94,7 +100,7 @@ class ArticleListController
   /// after a switch.
   final Map<int, Map<int, Feed>> _feedMetaCacheByAccount = {};
 
-  ArticleListController(this._ref, this.timelineId)
+  ArticleListController(this._ref, this.timelineId, this.readingLength)
       : super(const AsyncValue.loading()) {
     _articleRepo = _ref.read(articleRepositoryProvider);
     _feedRepo = _ref.read(feedRepositoryProvider);
@@ -312,7 +318,7 @@ class ArticleListController
         accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
       if (!mounted) return false;
-      if (timelineId == 'recent' ||
+      if (readingLength != null || timelineId == 'recent' ||
           _ref.read(timelineSinceProvider) != null ||
           timelineId.startsWith('filter_')) {
         // Limit remote read updates to IDs inside the visible scope.
@@ -462,6 +468,7 @@ class ArticleListController
       after: after,
       since: since,
       recentAsOf: _recentAsOf,
+      readingLength: readingLength,
       limit: limit,
       offset: offset,
       oldestFirst: oldestFirst,
@@ -515,6 +522,7 @@ class ArticleListController
       final rows = await _articleRepo.getTimelinePage(
         since: since,
         includeContent: matcher.needsContent,
+        readingLength: readingLength,
         unreadOnly: false,
         limit: _filterScanStep,
         after: _filterCursor,

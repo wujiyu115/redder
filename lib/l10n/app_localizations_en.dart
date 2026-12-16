@@ -992,6 +992,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get last24Hours => 'Last 24 Hours';
 
   @override
+  String get shortReads => '5 min or less';
+
+  @override
+  String get longReads => '15 min or more';
+
+  @override
+  String get anyReadLength => 'Any read time';
+
+  @override
   String get unread => 'Unread';
 
   @override

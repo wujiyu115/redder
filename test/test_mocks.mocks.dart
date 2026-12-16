@@ -2061,6 +2061,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     _i4.FeedItem? after,
     DateTime? since,
     DateTime? recentAsOf,
+    _i23.ReadingLength? readingLength,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -2079,6 +2080,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #after: after,
             #since: since,
             #recentAsOf: recentAsOf,
+            #readingLength: readingLength,
             #includeContent: includeContent,
           },
         ),
@@ -2094,6 +2096,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     bool? unreadOnly = false,
     DateTime? since,
     DateTime? recentAsOf,
+    _i23.ReadingLength? readingLength,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -2106,6 +2109,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #unreadOnly: unreadOnly,
             #since: since,
             #recentAsOf: recentAsOf,
+            #readingLength: readingLength,
           },
         ),
         returnValue: _i12.Future<int?>.value(),
@@ -3323,6 +3327,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     _i4.FeedItem? after,
     DateTime? since,
     DateTime? recentAsOf,
+    _i23.ReadingLength? readingLength,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -3341,6 +3346,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #after: after,
             #since: since,
             #recentAsOf: recentAsOf,
+            #readingLength: readingLength,
             #includeContent: includeContent,
           },
         ),
@@ -3451,6 +3457,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     bool? unreadOnly = false,
     DateTime? since,
     DateTime? recentAsOf,
+    _i23.ReadingLength? readingLength,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3463,6 +3470,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #unreadOnly: unreadOnly,
             #since: since,
             #recentAsOf: recentAsOf,
+            #readingLength: readingLength,
           },
         ),
         returnValue: _i12.Future<int?>.value(),

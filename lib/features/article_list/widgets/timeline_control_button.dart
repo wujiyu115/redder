@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
+import '../../../data/models/feed_item.dart';
 import '../../../shared/widgets/reeder_dialog.dart';
 import '../../../shared/widgets/reeder_more_button.dart';
 import '../../../shared/widgets/reeder_popup_menu.dart';
@@ -23,12 +24,26 @@ class TimelineControlButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final length = ref.watch(readingLengthProvider(timelineId));
+    final lengths = {
+      ReadingLength.short: l10n.shortReads,
+      ReadingLength.long: l10n.longReads
+    };
     return ReederMoreButton(onPressed: (position) async {
       final selected = await ReederPopupMenu.show(
         context: context,
         position: position,
         items: [
           ReederPopupMenuItem(id: 'top', label: l10n.scrollToTop),
+          if (timelineId != 'podcasts' && timelineId != 'videos') ...[
+            for (final entry in lengths.entries)
+              ReederPopupMenuItem(
+                  id: entry.key.name,
+                  label: entry.value,
+                  isDisabled: length == entry.key),
+            if (length != null)
+              ReederPopupMenuItem(id: 'any', label: l10n.anyReadLength),
+          ],
           ReederPopupMenuItem(
             id: 'read',
             label: l10n.markAllAsRead,
@@ -36,7 +51,7 @@ class TimelineControlButton extends ConsumerWidget {
           ),
         ],
       );
-      if (!context.mounted) return;
+      if (!context.mounted || selected == null) return;
       if (selected == 'top') {
         onScrollToTop();
       } else if (selected == 'read') {
@@ -44,7 +59,8 @@ class TimelineControlButton extends ConsumerWidget {
           context: context,
           builder: (_) => ReederDialog(
             title: l10n.markAllAsRead,
-            message: l10n.markAsReadInTimeline(title),
+            message: l10n.markAsReadInTimeline(
+                length == null ? title : '$title · ${lengths[length]}'),
             actions: [
               ReederDialogAction(label: l10n.cancel, isDefault: true),
               ReederDialogAction(
@@ -71,6 +87,9 @@ class TimelineControlButton extends ConsumerWidget {
             ],
           ),
         );
+      } else {
+        ref.read(readingLengthProvider(timelineId).notifier).state =
+            selected == 'any' ? null : ReadingLength.values.byName(selected);
       }
     });
   }

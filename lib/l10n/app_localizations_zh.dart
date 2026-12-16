@@ -977,6 +977,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get last24Hours => '最近 24 小时';
 
   @override
+  String get shortReads => '5 分钟内';
+
+  @override
+  String get longReads => '15 分钟以上';
+
+  @override
+  String get anyReadLength => '不限阅读时长';
+
+  @override
   String get unread => '未读';
 
   @override

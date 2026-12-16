@@ -180,12 +180,14 @@ class ArticleRepository {
     FeedItem? after,
     DateTime? since,
     DateTime? recentAsOf,
+    ReadingLength? readingLength,
     bool includeContent = false,
   }) {
     return _localDs.getTimelinePage(
       after: after,
       since: since,
       recentAsOf: recentAsOf,
+      readingLength: readingLength,
       includeContent: includeContent,
       offset: offset,
       limit: limit,
@@ -207,6 +209,7 @@ class ArticleRepository {
     bool unreadOnly = false,
     DateTime? since,
     DateTime? recentAsOf,
+    ReadingLength? readingLength,
   }) {
     return _localDs.getNextArticleId(
       currentId,
@@ -214,6 +217,7 @@ class ArticleRepository {
       unreadOnly: unreadOnly,
       since: since,
       recentAsOf: recentAsOf,
+      readingLength: readingLength,
       timelineId: timelineId,
       accountId: accountId,
     );

@@ -59,13 +59,14 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
           await _createIndexes();
+          await customStatement(_pendingEstimates);
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -247,6 +248,13 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(homeEntries);
             await _createPinCleanupTriggers();
           }
+          if (from < 14) {
+            // Legacy whitespace counts misclassified unspaced Chinese as one word.
+            await customStatement('UPDATE feed_items SET word_count = NULL, '
+                'reading_time_minutes = NULL WHERE word_count IS NOT NULL '
+                'OR reading_time_minutes IS NOT NULL');
+            await customStatement(_pendingEstimates);
+          }
         },
       );
 
@@ -261,6 +269,10 @@ class AppDatabase extends _$AppDatabase {
       ''');
     }
   }
+
+  static const _pendingEstimates = 'CREATE INDEX IF NOT EXISTS idx_pending_estimates '
+      'ON feed_items(id) WHERE word_count IS NULL AND content IS NOT NULL '
+      'AND content_type = 0 AND audio_url IS NULL AND video_url IS NULL';
 
   // Cover the home badge query without loading article bodies or sorting.
   static const _unreadIndex = 'CREATE INDEX IF NOT EXISTS idx_feed_items_unread_summary '

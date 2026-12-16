@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/html_parser.dart';
 import '../../datasources/local/feed_local_ds.dart';
 import '../../datasources/local/article_local_ds.dart';
 import '../../datasources/local/sync_local_ds.dart';
@@ -597,7 +598,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           );
           continue;
         }
+        final (words, minutes) = HtmlParser.readingEstimate(
+          article.audioUrl == null && article.videoUrl == null ? article.content : null,
+        );
         inserts[article.url] = FeedItemsCompanion.insert(
+          wordCount: Value(words),
+          readingTimeMinutes: Value(minutes),
           accountId: Value(accountId),
           feedId: localFeedId,
           title: article.title,

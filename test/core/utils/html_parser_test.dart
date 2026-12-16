@@ -56,6 +56,24 @@ void main() {
   });
 
   group('wordCount', () {
+    test('reading estimates count mixed scripts, not markup or hidden text',
+        () {
+      expect(HtmlParser.readingEstimate('<p>${'中' * 1000}</p>'), (1000, 5));
+      expect(HtmlParser.readingEstimate('word ' * 3000), (3000, 15));
+      expect(
+          HtmlParser.readingEstimate(
+              '<p>${'中English' * 500}</p><div>word</div>'),
+          (1001, 6));
+      expect(HtmlParser.wordCount('<p>one</p><p>two<br>three</p>'), 3);
+      expect(
+          HtmlParser.readingEstimate(
+              '<script>${'text ' * 300}</script><img alt="photo">'),
+          (0, null));
+      expect(HtmlParser.readingEstimate('中' * 19), (19, null));
+      expect(HtmlParser.readingEstimate('中' * 20), (20, 1));
+      expect(HtmlParser.readingEstimate(null), (0, null));
+    });
+
     test('counts words in text', () {
       expect(HtmlParser.wordCount('<p>one two three</p>'), 3);
     });
@@ -104,8 +122,7 @@ void main() {
     });
 
     test('ignores non-feed types and empty href', () {
-      const html =
-          '<link rel="alternate" type="application/rss+xml" href="">';
+      const html = '<link rel="alternate" type="application/rss+xml" href="">';
       expect(HtmlParser.discoverFeeds(html), isEmpty);
     });
   });

@@ -294,6 +294,7 @@ class ArticleDetailController
     return _articleRepo.getNextArticleId(
       articleId,
       recentAsOf: recentAsOf,
+      readingLength: _ref.read(readingLengthProvider(timelineId)),
       oldestFirst: _ref.read(sortOrderProvider) == SortOrder.oldest,
       unreadOnly: _ref.read(hideReadArticlesProvider),
       since: _ref.read(timelineSinceProvider),

@@ -7,6 +7,7 @@ import '../datasources/local/feed_local_ds.dart';
 import '../datasources/local/article_local_ds.dart';
 import '../datasources/remote/rss_remote_ds.dart';
 import '../../core/utils/html_parser.dart';
+import '../models/feed_item.dart';
 import '../repositories/settings_repository.dart';
 import 'notification_service.dart';
 
@@ -168,11 +169,10 @@ class FeedRefreshService {
           item.imageUrls = jsonEncode(HtmlParser.extractImageUrls(item.content!));
         }
 
-        // Calculate reading time
-        if (item.content != null) {
-          final words = HtmlParser.wordCount(item.content!);
+        if (item.contentType == ContentType.article) {
+          final (words, minutes) = HtmlParser.readingEstimate(item.content);
           item.wordCount = words;
-          item.readingTimeMinutes = (words / 200).ceil();
+          item.readingTimeMinutes = minutes;
         }
 
         // Generate summary if not provided

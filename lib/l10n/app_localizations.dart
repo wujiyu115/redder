@@ -1904,6 +1904,24 @@ abstract class AppLocalizations {
   /// **'Last 24 Hours'**
   String get last24Hours;
 
+  /// No description provided for @shortReads.
+  ///
+  /// In en, this message translates to:
+  /// **'5 min or less'**
+  String get shortReads;
+
+  /// No description provided for @longReads.
+  ///
+  /// In en, this message translates to:
+  /// **'15 min or more'**
+  String get longReads;
+
+  /// No description provided for @anyReadLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Any read time'**
+  String get anyReadLength;
+
   /// No description provided for @unread.
   ///
   /// In en, this message translates to:

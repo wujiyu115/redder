@@ -1,3 +1,4 @@
+import 'package:html/dom.dart' show Text;
 import 'package:html/parser.dart' as html_parser;
 
 /// Utility class for parsing and processing HTML content.
@@ -46,11 +47,29 @@ class HtmlParser {
     return urls.isNotEmpty ? urls.first : null;
   }
 
-  /// Counts the number of words in HTML content.
+  // Count Han characters individually, including in mixed-language text.
+  static final _words = RegExp(
+    r"\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{M}\p{N}])+(?:['’](?:(?!\p{Script=Han})[\p{L}\p{M}\p{N}])+)*",
+    unicode: true,
+  );
+
   static int wordCount(String html) {
-    final text = stripTags(html).trim();
-    if (text.isEmpty) return 0;
-    return text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final body = html_parser.parseFragment(html);
+    for (final element
+        in body.querySelectorAll('script,style,noscript,template,[hidden]')) {
+      element.remove();
+    }
+    for (final block
+        in body.querySelectorAll('p,div,li,br,h1,h2,h3,h4,h5,h6,tr,td')) {
+      block.append(Text(' '));
+    }
+    return _words.allMatches(body.text ?? '').length;
+  }
+
+  static (int, int?) readingEstimate(String? html) {
+    final words = html == null || html.isEmpty ? 0 : wordCount(html);
+    // Ignore teaser fragments and image captions.
+    return (words, words < 20 ? null : (words / 200).ceil());
   }
 
   /// Extracts all links from HTML content.

@@ -20,6 +20,7 @@ import '../../shared/widgets/reeder_popup_menu.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../../data/services/scroll_position_service.dart';
+import '../../data/models/feed_item.dart';
 import '../../data/models/tag.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
@@ -203,6 +204,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       if (unreadOnly) return;
       if (globalUnread) await ref.read(settingsProvider.notifier).toggleHideReadArticles();
       if (mounted) {
+        ref.read(readingLengthProvider('all').notifier).state = ref.read(readingLengthProvider('unread'));
         ref.invalidate(articleListControllerProvider('all'));
         context.pushReplacement('/timeline/all');
       }
@@ -216,6 +218,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final listState = ref.watch(articleListControllerProvider(widget.timelineId));
+    final length = ref.watch(readingLengthProvider(widget.timelineId));
     final isCompact = ref.watch(compactModeProvider);
     final syncStatus = ref.watch(syncStatusProvider);
     final markReadOnScroll = ref.watch(markReadOnScrollProvider);
@@ -268,6 +271,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                   if (value != null) _setUnreadOnly(value);
                 },
               ),
+            ),
+          if (length != null)
+            CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () => ref.read(readingLengthProvider(widget.timelineId).notifier).state = null,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(length == ReadingLength.short ? l10n.shortReads : l10n.longReads),
+                const SizedBox(width: 6),
+                Icon(CupertinoIcons.clear_circled, size: 18, semanticLabel: l10n.anyReadLength),
+              ]),
             ),
           Expanded(
             child: listState.when(

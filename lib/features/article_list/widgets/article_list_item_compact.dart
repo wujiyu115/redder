@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/database/app_database.dart';
-import '../../../core/extensions/datetime_ext.dart';
+import 'article_time_label.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
 
@@ -58,9 +58,10 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final isRead = widget.item.isRead;
+    final timeLabel = articleTimeLabel(context, widget.item);
 
     return Semantics(
-      label: '${widget.feedTitle ?? ""}, ${widget.item.title}, ${widget.item.publishedAt.timeAgoCompact}',
+      label: '${widget.feedTitle ?? ""}, ${widget.item.title}, $timeLabel',
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -147,10 +148,10 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
                                   ),
                                 ),
                               ],
-                              Text(
-                                widget.item.publishedAt.timeAgoCompact,
-                                style: theme.typography.caption.copyWith(
-                                  color: _fade(theme.tertiaryTextColor),
+                              Flexible(
+                                flex: 3,
+                                child: Text(timeLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.caption.copyWith(color: _fade(theme.tertiaryTextColor)),
                                 ),
                               ),
 

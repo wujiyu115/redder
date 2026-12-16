@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
@@ -10,6 +11,7 @@ import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
 import 'package:reeder/features/source_list/widgets/source_item.dart';
 import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/widgets/reeder_more_button.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 
 void main() {
@@ -46,6 +48,7 @@ void main() {
   Future<int> add(String title, DateTime date,
           {bool read = false,
           int? account,
+          int? minutes,
           ContentType type = ContentType.article}) =>
       db.into(db.feedItems).insert(FeedItemsCompanion.insert(
             feedId: (account ?? 0) + 1,
@@ -56,6 +59,7 @@ void main() {
             fetchedAt: now,
             createdAt: now,
             isRead: Value(read),
+            readingTimeMinutes: Value(minutes),
             contentType: Value(type),
           ));
 
@@ -107,6 +111,74 @@ void main() {
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
     expect(titles(), ['Read', 'Latest', 'Future']);
+  });
+
+  testWidgets('length filters constrain both layouts, next and bulk read',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final first = await add('Short', now, minutes: 5);
+    await add('Unknown', now);
+    await add('Medium', now, minutes: 6);
+    await add('Almost long', now, minutes: 14);
+    await add('Audio', now, minutes: 5, type: ContentType.audio);
+    await add('Long', now, minutes: 15);
+    final last = await add('Quick', now, minutes: 1);
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.widgetWithText(SourceItem, text.last24Hours));
+    await tester.pumpAndSettle();
+    Future<void> filter(String name) async {
+      await tester.tap(find.byType(ReederMoreButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
+    await filter(text.shortReads);
+    expect(titles(), ['Quick', 'Short']);
+    expect(find.textContaining(text.readingMinutes(5)), findsOneWidget);
+    expect(
+        await container
+            .read(articleDetailControllerProvider((last, 'recent')).notifier)
+            .loadNextArticle(),
+        first);
+    await container.read(settingsProvider.notifier).toggleCompactMode();
+    await tester.pumpAndSettle();
+    expect(find.textContaining(text.readingMinutes(5)), findsOneWidget);
+    await filter(text.longReads);
+    expect(titles(), ['Long']);
+    await container.read(recent.notifier).markAllAsRead();
+    await tester.pumpAndSettle();
+    expect(titles(), isEmpty);
+    await tester.tap(find.text(text.longReads));
+    await tester.pumpAndSettle();
+    expect(titles(),
+        ['Quick', 'Audio', 'Almost long', 'Medium', 'Unknown', 'Short']);
+  });
+
+  testWidgets('length is applied before pagination on an unrestricted timeline',
+      (tester) async {
+    for (var i = 0; i < 62; i++) {
+      await add('Item $i', now, minutes: i.isEven ? 5 : 6);
+    }
+    await add('Other', now, account: 1, minutes: 5);
+    await openHome(tester);
+    final all = articleListControllerProvider('all');
+    container.read(readingLengthProvider('all').notifier).state =
+        ReadingLength.short;
+    container.listen(all, (_, __) {});
+    await tester.pumpAndSettle();
+    final controller = container.read(all.notifier);
+    await controller.loadMore();
+    expect(container.read(all).requireValue.items.map((item) => item.title),
+        [for (var i = 60; i >= 0; i -= 2) 'Item $i']);
+    await controller.markAllAsRead();
+    expect((await db.select(db.feedItems).get()).where((row) => !row.isRead),
+        hasLength(32));
   });
 
   testWidgets('paging holds its snapshot over midnight and reload advances it',

@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
+import 'package:reeder/data/services/reading_estimates.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// Regression tests for the v7 -> v8 migration (notifications_enabled).
@@ -264,6 +265,32 @@ void main() {
     final details = plan.map((r) => r.read<String>('detail')).join();
     expect(details, contains('COVERING INDEX idx_feed_items_unread_summary'));
     expect(details, isNot(contains('TEMP B-TREE')));
+  });
+
+  test('v13 recalculates old Chinese and missing Reader estimates once', () async {
+    final file = File('${tempDir.path}/estimates.sqlite');
+    final legacy = openDatabase(file);
+    for (final (id, body) in ['中' * 1000, 'word ' * 3000, '<img>', '短'].indexed) {
+      await legacy.customStatement('''
+        INSERT INTO feed_items(id, feed_id, url, title, content, published_at, fetched_at,
+          created_at, word_count, reading_time_minutes, is_starred, account_id)
+        VALUES (?, 1, ?, 'Title', ?, 1, 1, 1, ?, ?, 1, ?)
+      ''', [id + 1, 'url$id', body, id == 0 ? 1 : null, id == 0 ? 1 : null, id == 1 ? 8 : null]);
+    }
+    await legacy.customStatement('DROP INDEX idx_pending_estimates');
+    await legacy.customStatement('PRAGMA user_version = 13');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    await backfillReadingEstimates(upgraded);
+    await upgraded.close();
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    await backfillReadingEstimates(reopened);
+    final rows = await reopened.select(reopened.feedItems).get();
+    expect(rows.map((row) => row.readingTimeMinutes), [5, 15, null, null]);
+    expect(rows.map((row) => row.wordCount), [1000, 3000, 0, 1]);
+    expect(rows[1].accountId, 8);
+    expect(rows.every((row) => row.isStarred), isTrue);
   });
 
   test('a fresh database ships with the same indexes', () async {

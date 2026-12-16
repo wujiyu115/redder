@@ -82,6 +82,8 @@ void main() {
         title: 'Article 2',
         url: 'https://example.com/article2',
       );
+      item1.content = '<p>${'短' * 1000}</p>';
+      item2.content = '<img src="photo.jpg">';
       final parseResult = FeedParseResult(
         feed: ParsedFeed()..title = 'Test Feed'..feedUrl = feed.feedUrl,
         items: [item1, item2],
@@ -108,6 +110,8 @@ void main() {
       expect(result.failedFeeds, equals(0));
       expect(result.newItems, equals(2));
       expect(result.hasNewItems, isTrue);
+      expect(item1.toCompanion().readingTimeMinutes.value, 5);
+      expect(item2.toCompanion().readingTimeMinutes.value, isNull);
       verify(mockRemoteDs.fetchFeed(feed.feedUrl)).called(1);
       verify(mockArticleDs.upsertAll(any, accountId: anyNamed('accountId')))
           .called(1);

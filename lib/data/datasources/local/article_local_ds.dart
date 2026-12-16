@@ -473,6 +473,7 @@ class ArticleLocalDataSource {
     FeedItem? after,
     DateTime? since,
     DateTime? recentAsOf,
+    ReadingLength? readingLength,
     bool includeContent = false,
   }) async {
     final items = _db.feedItems;
@@ -503,6 +504,15 @@ class ArticleLocalDataSource {
       query.where(range & (date.isNotValue(after.publishedAt) | nextId));
     }
     if (unreadOnly) query.where(items.isRead.equals(false));
+    if (readingLength != null) {
+      final minutes = items.readingTimeMinutes;
+      query.where(items.contentType.equalsValue(ContentType.article) &
+          items.audioUrl.isNull() & items.videoUrl.isNull());
+      query.where(readingLength == ReadingLength.short
+          ? minutes.isBetweenValues(1, 5)
+          : minutes.isBiggerOrEqualValue(15));
+      if (accountId == null && tagId == null) query.where(items.accountId.isNull());
+    }
     if (recentAsOf != null) {
       query.where(_recentScope(recentAsOf, accountId));
     } else if (accountId != null) {
@@ -644,6 +654,7 @@ class ArticleLocalDataSource {
     bool unreadOnly = false,
     DateTime? since,
     DateTime? recentAsOf,
+    ReadingLength? readingLength,
   }) async {
     FeedItem? cursor = await getById(currentId, accountId: accountId);
     if (cursor == null) return null;
@@ -686,6 +697,7 @@ class ArticleLocalDataSource {
         offset: 0,
         limit: limit,
         since: since,
+        readingLength: readingLength,
         recentAsOf: timelineId == 'recent' ? recentAsOf ?? DateTime.now() : null,
         oldestFirst: oldestFirst,
         accountId: accountId,

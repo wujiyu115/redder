@@ -91,13 +91,14 @@ void main() {
           folderId: 'a'),
       SyncFeed(remoteId: 'feed/2', title: 'Will remove', feedUrl: removedUrl),
     ];
+    final content = '<p>${'Original body ' * 1500}</p>';
     reader.articles = [
       SyncArticle(
           remoteId: '1',
           feedRemoteId: '1',
           title: 'First',
           url: articleUrl,
-          content: '<p>Original body</p>',
+          content: content,
           publishedAt: now),
       SyncArticle(
           remoteId: '2',
@@ -140,7 +141,8 @@ void main() {
     expect(moved.unreadCount, 0);
     expect(updated.isRead, isTrue);
     expect(updated.isStarred, isTrue);
-    expect(updated.content, '<p>Original body</p>');
+    expect(updated.content, content);
+    expect(updated.readingTimeMinutes, 15);
     expect(await feedDs.getByUrl(removedUrl, accountId: primary), isNull);
     expect((await feedDs.getByUrl(feedUrl, accountId: other))!.title,
         'Other account');
