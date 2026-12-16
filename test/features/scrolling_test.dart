@@ -257,8 +257,80 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 500));
     final saved = await db.select(db.scrollPositions).getSingle();
-    expect(saved.timelineId, 'feed_1');
+    expect(saved.timelineId, startsWith('$accountId/feed_1/'));
+    expect(saved.accountId, accountId);
+    expect(saved.lastItemId, isNotNull);
+    expect(saved.itemOffset, lessThanOrEqualTo(0));
     expect(saved.scrollOffset, closeTo(position.pixels, 0.01));
+  });
+
+  testWidgets('third-page anchor survives 23 updates, reopening and deletion', (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final db = AppDatabase.instance;
+    final now = DateTime(2026);
+    Future<void> insert(int start, int end, {int feed = 1}) => db.batch((batch) {
+      batch.insertAll(db.feedItems, [
+        for (var i = start; i < end; i++)
+          FeedItemsCompanion.insert(feedId: feed, title: 'Story $i', url: 'https://example.org/$i',
+            publishedAt: now.add(Duration(minutes: i)), fetchedAt: now, createdAt: now),
+      ]);
+    });
+    await insert(0, 120);
+    const page = ArticleListPage(timelineId: 'feed_1');
+    await tester.pumpWidget(_wrap(page));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(ArticleListPage));
+    final container = ProviderScope.containerOf(context);
+    final l10n = AppLocalizations.of(context)!;
+    final provider = articleListControllerProvider('feed_1');
+    final controller = container.read(provider.notifier);
+    final pos = tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    for (var i = 0; i < 2; i++) {
+      pos.jumpTo(pos.maxScrollExtent - 20);
+      await tester.pumpAndSettle();
+    }
+    pos.jumpTo(pos.maxScrollExtent * .8);
+    await tester.pumpAndSettle();
+    final saved = await db.select(db.scrollPositions).getSingle();
+    final id = saved.lastItemId!;
+    expect(id, inInclusiveRange(31, 60));
+    double offset(int item) => tester.getTopLeft(find.byKey(ValueKey<int>(item))).dy - tester.getTopLeft(find.byType(Scrollable)).dy;
+    expect(offset(id), closeTo(saved.itemOffset!, 1));
+    if (!container.read(markReadOnScrollProvider)) {
+      await container.read(settingsProvider.notifier).toggleMarkReadOnScroll();
+    }
+    await insert(120, 143);
+    await insert(143, 147, feed: 2);
+    await controller.reload();
+    await tester.pumpAndSettle();
+    final updates = find.text(l10n.timelineUpdates(23));
+    expect(updates, findsOneWidget);
+    expect(offset(id), closeTo(saved.itemOffset!, 1));
+    await tester.tap(updates);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.keepPosition));
+    await tester.pumpAndSettle();
+    expect(offset(id), closeTo(saved.itemOffset!, 1));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_wrap(page));
+    await tester.pumpAndSettle();
+    expect(offset(id), closeTo(saved.itemOffset!, 1));
+    await (db.delete(db.feedItems)..where((a) => a.id.equals(id))).go();
+    final reopened = ProviderScope.containerOf(tester.element(find.byType(ArticleListPage)));
+    await reopened.read(provider.notifier).reload();
+    await tester.pumpAndSettle();
+    expect(offset(id - 1), closeTo(saved.itemOffset!, 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect((await db.select(db.feedItems).get()).where((a) => a.isRead), isEmpty);
+    await insert(147, 149);
+    await reopened.read(provider.notifier).reload();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.timelineUpdates(2)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.jumpToLatest));
+    await tester.pumpAndSettle();
+    expect(offset(149), closeTo(0, 1));
   });
 
   testWidgets('Long articles lay out nearby blocks and scroll to later blocks',

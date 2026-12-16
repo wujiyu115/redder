@@ -3942,6 +3942,18 @@ class $ScrollPositionsTable extends ScrollPositions
   late final GeneratedColumn<int> lastItemId = GeneratedColumn<int>(
       'last_item_id', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _itemOffsetMeta =
+      const VerificationMeta('itemOffset');
+  @override
+  late final GeneratedColumn<double> itemOffset = GeneratedColumn<double>(
+      'item_offset', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _itemDateMeta =
+      const VerificationMeta('itemDate');
+  @override
+  late final GeneratedColumn<DateTime> itemDate = GeneratedColumn<DateTime>(
+      'item_date', aliasedName, true,
+      type: DriftSqlType.dateTime, requiredDuringInsert: false);
   static const VerificationMeta _scrollOffsetMeta =
       const VerificationMeta('scrollOffset');
   @override
@@ -3957,8 +3969,16 @@ class $ScrollPositionsTable extends ScrollPositions
       'saved_at', aliasedName, false,
       type: DriftSqlType.dateTime, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, timelineId, accountId, lastItemId, scrollOffset, savedAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        timelineId,
+        accountId,
+        lastItemId,
+        itemOffset,
+        itemDate,
+        scrollOffset,
+        savedAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -3990,6 +4010,16 @@ class $ScrollPositionsTable extends ScrollPositions
           lastItemId.isAcceptableOrUnknown(
               data['last_item_id']!, _lastItemIdMeta));
     }
+    if (data.containsKey('item_offset')) {
+      context.handle(
+          _itemOffsetMeta,
+          itemOffset.isAcceptableOrUnknown(
+              data['item_offset']!, _itemOffsetMeta));
+    }
+    if (data.containsKey('item_date')) {
+      context.handle(_itemDateMeta,
+          itemDate.isAcceptableOrUnknown(data['item_date']!, _itemDateMeta));
+    }
     if (data.containsKey('scroll_offset')) {
       context.handle(
           _scrollOffsetMeta,
@@ -4019,6 +4049,10 @@ class $ScrollPositionsTable extends ScrollPositions
           .read(DriftSqlType.int, data['${effectivePrefix}account_id']),
       lastItemId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}last_item_id']),
+      itemOffset: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}item_offset']),
+      itemDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}item_date']),
       scrollOffset: attachedDatabase.typeMapping
           .read(DriftSqlType.double, data['${effectivePrefix}scroll_offset'])!,
       savedAt: attachedDatabase.typeMapping
@@ -4037,6 +4071,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
   final String timelineId;
   final int? accountId;
   final int? lastItemId;
+  final double? itemOffset;
+  final DateTime? itemDate;
   final double scrollOffset;
   final DateTime savedAt;
   const ScrollPosition(
@@ -4044,6 +4080,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
       required this.timelineId,
       this.accountId,
       this.lastItemId,
+      this.itemOffset,
+      this.itemDate,
       required this.scrollOffset,
       required this.savedAt});
   @override
@@ -4056,6 +4094,12 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
     }
     if (!nullToAbsent || lastItemId != null) {
       map['last_item_id'] = Variable<int>(lastItemId);
+    }
+    if (!nullToAbsent || itemOffset != null) {
+      map['item_offset'] = Variable<double>(itemOffset);
+    }
+    if (!nullToAbsent || itemDate != null) {
+      map['item_date'] = Variable<DateTime>(itemDate);
     }
     map['scroll_offset'] = Variable<double>(scrollOffset);
     map['saved_at'] = Variable<DateTime>(savedAt);
@@ -4072,6 +4116,12 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
       lastItemId: lastItemId == null && nullToAbsent
           ? const Value.absent()
           : Value(lastItemId),
+      itemOffset: itemOffset == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemOffset),
+      itemDate: itemDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(itemDate),
       scrollOffset: Value(scrollOffset),
       savedAt: Value(savedAt),
     );
@@ -4085,6 +4135,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
       timelineId: serializer.fromJson<String>(json['timelineId']),
       accountId: serializer.fromJson<int?>(json['accountId']),
       lastItemId: serializer.fromJson<int?>(json['lastItemId']),
+      itemOffset: serializer.fromJson<double?>(json['itemOffset']),
+      itemDate: serializer.fromJson<DateTime?>(json['itemDate']),
       scrollOffset: serializer.fromJson<double>(json['scrollOffset']),
       savedAt: serializer.fromJson<DateTime>(json['savedAt']),
     );
@@ -4097,6 +4149,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
       'timelineId': serializer.toJson<String>(timelineId),
       'accountId': serializer.toJson<int?>(accountId),
       'lastItemId': serializer.toJson<int?>(lastItemId),
+      'itemOffset': serializer.toJson<double?>(itemOffset),
+      'itemDate': serializer.toJson<DateTime?>(itemDate),
       'scrollOffset': serializer.toJson<double>(scrollOffset),
       'savedAt': serializer.toJson<DateTime>(savedAt),
     };
@@ -4107,6 +4161,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
           String? timelineId,
           Value<int?> accountId = const Value.absent(),
           Value<int?> lastItemId = const Value.absent(),
+          Value<double?> itemOffset = const Value.absent(),
+          Value<DateTime?> itemDate = const Value.absent(),
           double? scrollOffset,
           DateTime? savedAt}) =>
       ScrollPosition(
@@ -4114,6 +4170,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
         timelineId: timelineId ?? this.timelineId,
         accountId: accountId.present ? accountId.value : this.accountId,
         lastItemId: lastItemId.present ? lastItemId.value : this.lastItemId,
+        itemOffset: itemOffset.present ? itemOffset.value : this.itemOffset,
+        itemDate: itemDate.present ? itemDate.value : this.itemDate,
         scrollOffset: scrollOffset ?? this.scrollOffset,
         savedAt: savedAt ?? this.savedAt,
       );
@@ -4125,6 +4183,9 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
       lastItemId:
           data.lastItemId.present ? data.lastItemId.value : this.lastItemId,
+      itemOffset:
+          data.itemOffset.present ? data.itemOffset.value : this.itemOffset,
+      itemDate: data.itemDate.present ? data.itemDate.value : this.itemDate,
       scrollOffset: data.scrollOffset.present
           ? data.scrollOffset.value
           : this.scrollOffset,
@@ -4139,6 +4200,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
           ..write('timelineId: $timelineId, ')
           ..write('accountId: $accountId, ')
           ..write('lastItemId: $lastItemId, ')
+          ..write('itemOffset: $itemOffset, ')
+          ..write('itemDate: $itemDate, ')
           ..write('scrollOffset: $scrollOffset, ')
           ..write('savedAt: $savedAt')
           ..write(')'))
@@ -4146,8 +4209,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, timelineId, accountId, lastItemId, scrollOffset, savedAt);
+  int get hashCode => Object.hash(id, timelineId, accountId, lastItemId,
+      itemOffset, itemDate, scrollOffset, savedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4156,6 +4219,8 @@ class ScrollPosition extends DataClass implements Insertable<ScrollPosition> {
           other.timelineId == this.timelineId &&
           other.accountId == this.accountId &&
           other.lastItemId == this.lastItemId &&
+          other.itemOffset == this.itemOffset &&
+          other.itemDate == this.itemDate &&
           other.scrollOffset == this.scrollOffset &&
           other.savedAt == this.savedAt);
 }
@@ -4165,6 +4230,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
   final Value<String> timelineId;
   final Value<int?> accountId;
   final Value<int?> lastItemId;
+  final Value<double?> itemOffset;
+  final Value<DateTime?> itemDate;
   final Value<double> scrollOffset;
   final Value<DateTime> savedAt;
   const ScrollPositionsCompanion({
@@ -4172,6 +4239,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
     this.timelineId = const Value.absent(),
     this.accountId = const Value.absent(),
     this.lastItemId = const Value.absent(),
+    this.itemOffset = const Value.absent(),
+    this.itemDate = const Value.absent(),
     this.scrollOffset = const Value.absent(),
     this.savedAt = const Value.absent(),
   });
@@ -4180,6 +4249,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
     required String timelineId,
     this.accountId = const Value.absent(),
     this.lastItemId = const Value.absent(),
+    this.itemOffset = const Value.absent(),
+    this.itemDate = const Value.absent(),
     this.scrollOffset = const Value.absent(),
     required DateTime savedAt,
   })  : timelineId = Value(timelineId),
@@ -4189,6 +4260,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
     Expression<String>? timelineId,
     Expression<int>? accountId,
     Expression<int>? lastItemId,
+    Expression<double>? itemOffset,
+    Expression<DateTime>? itemDate,
     Expression<double>? scrollOffset,
     Expression<DateTime>? savedAt,
   }) {
@@ -4197,6 +4270,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
       if (timelineId != null) 'timeline_id': timelineId,
       if (accountId != null) 'account_id': accountId,
       if (lastItemId != null) 'last_item_id': lastItemId,
+      if (itemOffset != null) 'item_offset': itemOffset,
+      if (itemDate != null) 'item_date': itemDate,
       if (scrollOffset != null) 'scroll_offset': scrollOffset,
       if (savedAt != null) 'saved_at': savedAt,
     });
@@ -4207,6 +4282,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
       Value<String>? timelineId,
       Value<int?>? accountId,
       Value<int?>? lastItemId,
+      Value<double?>? itemOffset,
+      Value<DateTime?>? itemDate,
       Value<double>? scrollOffset,
       Value<DateTime>? savedAt}) {
     return ScrollPositionsCompanion(
@@ -4214,6 +4291,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
       timelineId: timelineId ?? this.timelineId,
       accountId: accountId ?? this.accountId,
       lastItemId: lastItemId ?? this.lastItemId,
+      itemOffset: itemOffset ?? this.itemOffset,
+      itemDate: itemDate ?? this.itemDate,
       scrollOffset: scrollOffset ?? this.scrollOffset,
       savedAt: savedAt ?? this.savedAt,
     );
@@ -4234,6 +4313,12 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
     if (lastItemId.present) {
       map['last_item_id'] = Variable<int>(lastItemId.value);
     }
+    if (itemOffset.present) {
+      map['item_offset'] = Variable<double>(itemOffset.value);
+    }
+    if (itemDate.present) {
+      map['item_date'] = Variable<DateTime>(itemDate.value);
+    }
     if (scrollOffset.present) {
       map['scroll_offset'] = Variable<double>(scrollOffset.value);
     }
@@ -4250,6 +4335,8 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
           ..write('timelineId: $timelineId, ')
           ..write('accountId: $accountId, ')
           ..write('lastItemId: $lastItemId, ')
+          ..write('itemOffset: $itemOffset, ')
+          ..write('itemDate: $itemDate, ')
           ..write('scrollOffset: $scrollOffset, ')
           ..write('savedAt: $savedAt')
           ..write(')'))
@@ -8733,6 +8820,8 @@ typedef $$ScrollPositionsTableCreateCompanionBuilder = ScrollPositionsCompanion
   required String timelineId,
   Value<int?> accountId,
   Value<int?> lastItemId,
+  Value<double?> itemOffset,
+  Value<DateTime?> itemDate,
   Value<double> scrollOffset,
   required DateTime savedAt,
 });
@@ -8742,6 +8831,8 @@ typedef $$ScrollPositionsTableUpdateCompanionBuilder = ScrollPositionsCompanion
   Value<String> timelineId,
   Value<int?> accountId,
   Value<int?> lastItemId,
+  Value<double?> itemOffset,
+  Value<DateTime?> itemDate,
   Value<double> scrollOffset,
   Value<DateTime> savedAt,
 });
@@ -8766,6 +8857,12 @@ class $$ScrollPositionsTableFilterComposer
 
   ColumnFilters<int> get lastItemId => $composableBuilder(
       column: $table.lastItemId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get itemOffset => $composableBuilder(
+      column: $table.itemOffset, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get itemDate => $composableBuilder(
+      column: $table.itemDate, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<double> get scrollOffset => $composableBuilder(
       column: $table.scrollOffset, builder: (column) => ColumnFilters(column));
@@ -8795,6 +8892,12 @@ class $$ScrollPositionsTableOrderingComposer
   ColumnOrderings<int> get lastItemId => $composableBuilder(
       column: $table.lastItemId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get itemOffset => $composableBuilder(
+      column: $table.itemOffset, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get itemDate => $composableBuilder(
+      column: $table.itemDate, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<double> get scrollOffset => $composableBuilder(
       column: $table.scrollOffset,
       builder: (column) => ColumnOrderings(column));
@@ -8823,6 +8926,12 @@ class $$ScrollPositionsTableAnnotationComposer
 
   GeneratedColumn<int> get lastItemId => $composableBuilder(
       column: $table.lastItemId, builder: (column) => column);
+
+  GeneratedColumn<double> get itemOffset => $composableBuilder(
+      column: $table.itemOffset, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get itemDate =>
+      $composableBuilder(column: $table.itemDate, builder: (column) => column);
 
   GeneratedColumn<double> get scrollOffset => $composableBuilder(
       column: $table.scrollOffset, builder: (column) => column);
@@ -8862,6 +8971,8 @@ class $$ScrollPositionsTableTableManager extends RootTableManager<
             Value<String> timelineId = const Value.absent(),
             Value<int?> accountId = const Value.absent(),
             Value<int?> lastItemId = const Value.absent(),
+            Value<double?> itemOffset = const Value.absent(),
+            Value<DateTime?> itemDate = const Value.absent(),
             Value<double> scrollOffset = const Value.absent(),
             Value<DateTime> savedAt = const Value.absent(),
           }) =>
@@ -8870,6 +8981,8 @@ class $$ScrollPositionsTableTableManager extends RootTableManager<
             timelineId: timelineId,
             accountId: accountId,
             lastItemId: lastItemId,
+            itemOffset: itemOffset,
+            itemDate: itemDate,
             scrollOffset: scrollOffset,
             savedAt: savedAt,
           ),
@@ -8878,6 +8991,8 @@ class $$ScrollPositionsTableTableManager extends RootTableManager<
             required String timelineId,
             Value<int?> accountId = const Value.absent(),
             Value<int?> lastItemId = const Value.absent(),
+            Value<double?> itemOffset = const Value.absent(),
+            Value<DateTime?> itemDate = const Value.absent(),
             Value<double> scrollOffset = const Value.absent(),
             required DateTime savedAt,
           }) =>
@@ -8886,6 +9001,8 @@ class $$ScrollPositionsTableTableManager extends RootTableManager<
             timelineId: timelineId,
             accountId: accountId,
             lastItemId: lastItemId,
+            itemOffset: itemOffset,
+            itemDate: itemDate,
             scrollOffset: scrollOffset,
             savedAt: savedAt,
           ),

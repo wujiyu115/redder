@@ -474,6 +474,7 @@ class ArticleLocalDataSource {
     DateTime? since,
     DateTime? recentAsOf,
     ReadingLength? readingLength,
+    int? insertedAfter,
     bool includeContent = false,
   }) async {
     final items = _db.feedItems;
@@ -504,6 +505,7 @@ class ArticleLocalDataSource {
       query.where(range & (date.isNotValue(after.publishedAt) | nextId));
     }
     if (unreadOnly) query.where(items.isRead.equals(false));
+    if (insertedAfter != null) query.where(items.id.isBiggerThanValue(insertedAfter));
     if (readingLength != null) {
       final minutes = items.readingTimeMinutes;
       query.where(items.contentType.equalsValue(ContentType.article) &

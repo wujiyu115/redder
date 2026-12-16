@@ -57,6 +57,10 @@ class ArticleListController
 
   static const int _pageSize = 30;
   int _loadGeneration = 0;
+  int? _lastId;
+  int updateCount = 0;
+  Object window = Object();
+  int? get accountId => _accountId;
   // Anchor the cursor to the same window until the next reload.
   DateTime? _recentAsOf;
   DateTime? get recentAsOf => _recentAsOf;
@@ -216,6 +220,25 @@ class ArticleListController
       final accountId =
           await _ref.read(accountSwitchProvider.notifier).resolve();
       if (!mounted || generation != _loadGeneration) return;
+      final previous = _lastId;
+      final newest = AppDatabase.isInitialized
+          ? (await AppDatabase.instance.customSelect('SELECT max(id) AS id FROM feed_items').getSingle()).readNullable<int>('id') ?? 0
+          : null;
+      if (!mounted || generation != _loadGeneration) return;
+      var updates = 0;
+      if (previous != null && newest != null && newest > previous) {
+        FeedItem? cursor;
+        while (true) {
+          final added = await _loadItems(after: cursor, offset: updates,
+              limit: _filterScanStep, accountId: accountId, generation: generation,
+              insertedAfter: previous);
+          if (!mounted || generation != _loadGeneration) return;
+          updates += added.length;
+          if (added.length < _filterScanStep) break;
+          cursor = added.last;
+        }
+        _resetFilterCache();
+      }
       final items = await _loadItems(
         offset: 0,
         limit: _pageSize,
@@ -225,6 +248,9 @@ class ArticleListController
       final feedMeta = await _loadFeedMetadata(items, accountId);
       if (!mounted || generation != _loadGeneration) return;
       _accountId = accountId;
+      _lastId = newest;
+      updateCount += updates;
+      window = Object();
       state = AsyncValue.data(ArticleListState(
         items: items,
         feedTitles: feedMeta.titles,
@@ -241,7 +267,7 @@ class ArticleListController
   }
 
   /// Loads more articles (infinite scroll).
-  Future<void> loadMore() async {
+  Future<void> loadMore({int limit = _pageSize}) async {
     if (_isLoadingInitial || _isLoadingMore) return;
     final currentState = state.valueOrNull;
     if (currentState == null || !currentState.hasMore) return;
@@ -256,7 +282,7 @@ class ArticleListController
       final newItems = await _loadItems(
         after: currentState.items.last,
         offset: offset,
-        limit: _pageSize,
+        limit: limit,
         accountId: accountId,
         generation: generation,
       );
@@ -268,7 +294,7 @@ class ArticleListController
         items: [...latest.items, ...newItems],
         feedTitles: {...latest.feedTitles, ...feedMeta.titles},
         feedIcons: {...latest.feedIcons, ...feedMeta.icons},
-        hasMore: newItems.length >= _pageSize,
+        hasMore: newItems.length >= limit,
       ));
     } catch (_) {
       // The next scroll can retry the same page.
@@ -413,6 +439,7 @@ class ArticleListController
   Future<List<FeedItem>> _loadItems({
     FeedItem? after,
     DateTime? readSince,
+    int? insertedAfter,
     required int offset,
     required int limit,
     required int? accountId,
@@ -421,6 +448,7 @@ class ArticleListController
     final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
     if (timelineId.startsWith('filter_')) {
       return _loadFilterItems(
+        insertedAfter: insertedAfter,
         offset: offset,
         limit: limit,
         accountId: accountId,
@@ -468,6 +496,7 @@ class ArticleListController
       after: after,
       since: since,
       recentAsOf: _recentAsOf,
+      insertedAfter: insertedAfter,
       readingLength: readingLength,
       limit: limit,
       offset: offset,
@@ -486,6 +515,7 @@ class ArticleListController
   /// `(offset + limit) * 3` rows from the top for *every* page and re-matched
   /// all of them — a 200-item filtered timeline re-scanned ~600 rows per page.
   Future<List<FeedItem>> _loadFilterItems({
+    int? insertedAfter,
     required int offset,
     required int limit,
     required int? accountId,
@@ -522,6 +552,7 @@ class ArticleListController
       final rows = await _articleRepo.getTimelinePage(
         since: since,
         includeContent: matcher.needsContent,
+        insertedAfter: insertedAfter,
         readingLength: readingLength,
         unreadOnly: false,
         limit: _filterScanStep,

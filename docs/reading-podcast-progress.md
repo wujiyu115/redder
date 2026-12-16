@@ -4,13 +4,13 @@
 
 更新于 2026-12-16 · 代码基线 `511f587`
 
-**当前进度**　R01–R05 已验收。新增产品功能已验收 **5 / 32**，其中 P0 为 **5 / 14**。当前无已知阻塞。
+**当前进度**　R01–R06 已验收。新增产品功能已验收 **6 / 32**，其中 P0 为 **6 / 14**。当前无已知阻塞。
 
-**下一步**　R06 列表锚点、新内容提示和跳转。
+**下一步**　R07 阅读历史与按当前位置批量已读。
 
 | 阶段 | 优先级 | 已验收 / 总数 | 阶段结束时用户能做什么 |
 |---|---|---|---|
-| 一期 · 日常阅读 | P0 | 5 / 7 | 快速找到短文，刷新后接着读 |
+| 一期 · 日常阅读 | P0 | 6 / 7 | 快速找到短文，刷新后接着读 |
 | 二期 · 播客播放 | P0 | 0 / 7 | 续听、排队、定时并使用系统控制 |
 | 三期 · 搜索筛选 | P1 | 0 / 6 | 在正文里找回内容，保存常用筛选 |
 | 四期 · 离线存储 | P1 | 0 / 4 | 断网读文章、听节目，按需释放空间 |
@@ -38,7 +38,7 @@
 | R03 | 最近 24 小时时间线 | R01 | 已验收 | [时间窗口与分页](../lib/features/article_list/article_list_controller.dart) · [验收记录](#r03-验收记录) |
 | R04 | 预计阅读时间与短文、长文筛选 | R03 | 已验收 | [时长筛选](../lib/features/article_list/widgets/timeline_control_button.dart) · [验收记录](#r04-验收记录) |
 | R05 | 正文位置保存、恢复与首页继续阅读 | R01 | 已验收 | [正文进度](../lib/features/article_detail/widgets/reading_progress.dart) · [验收记录](#r05-验收记录) |
-| R06 | 列表锚点、新内容提示和跳转 | R03 | 待开发 | — |
+| R06 | 列表锚点、新内容提示和跳转 | R03 | 已验收 | [位置服务](../lib/data/services/scroll_position_service.dart) · [验收记录](#r06-验收记录) |
 | R07 | 阅读历史与按当前位置批量已读 | R05、R06 | 待开发 | — |
 
 ### 二期 · 播客播放
@@ -202,6 +202,12 @@
 数据库 v15 新增 [reading_positions](../lib/data/models/reading_position.dart)，根据文章 ID 关联所属账户，删除文章时清理。保存相对进度、可见段落开头和屏幕偏移。恢复时先根据比例定位，再从已挂载段落中校准。重复段落或正文变化时可能只能按比例恢复。
 
 `flutter analyze --no-pub` 无问题，`flutter test --no-pub --concurrency=4 -r expanded` 通过 728 项。[正文测试](../test/features/article_detail/reading_progress_test.dart)覆盖主动滚动阈值、短文、程序跳转、重建应用并改变字号、段落失效、读到底、账户隔离及手动移除。[迁移测试](../test/core/database/app_database_migration_test.dart)验证旧库升级、关闭重开及文章删除清理。未在实体机验证图片陆续加载及第三方原文切换。
+
+## R06 验收记录
+
+[列表](../lib/features/article_list/article_list_page.dart)在滚动结束后保存首个可见条目的 ID、发布时间和相对偏移。数据库 v16 按账户、时间线、排序、分组、未读及阅读时长条件区分位置。无法判断账户的旧记录不用于恢复。原文章消失时优先回到排序中相邻的条目。重新加载时按本次新增且匹配当前筛选的条目数量提示，可留在原位置、前往最近 24 小时开头或跳到最新条目。
+
+`flutter analyze --no-pub` 无问题，`flutter test --no-pub --concurrency=4 -r expanded` 通过 730 项。[滚动回归](../test/features/scrolling_test.dart)在第三页新增 23 条，另一个订阅新增 4 条。检查提示为 23、刷新及重开时偏移误差不超过一个逻辑像素、删除回退、跳到最新、程序恢复不触发滚动已读。[数据库测试](../test/core/database/app_database_migration_test.dart)覆盖 v15 位置升级。深列表恢复会分批加载到目标行，最终性能测试时检查耗时。
 
 ## 基线与变更记录
 

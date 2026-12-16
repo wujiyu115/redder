@@ -989,6 +989,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationsDesc => 'Show notifications for new articles';
 
   @override
+  String timelineUpdates(int count) {
+    return '$count new items';
+  }
+
+  @override
+  String get keepPosition => 'Stay here';
+
+  @override
+  String get jumpToLatest => 'Jump to latest';
+
+  @override
   String get last24Hours => 'Last 24 Hours';
 
   @override

@@ -181,6 +181,7 @@ class ArticleRepository {
     DateTime? since,
     DateTime? recentAsOf,
     ReadingLength? readingLength,
+    int? insertedAfter,
     bool includeContent = false,
   }) {
     return _localDs.getTimelinePage(
@@ -188,6 +189,7 @@ class ArticleRepository {
       since: since,
       recentAsOf: recentAsOf,
       readingLength: readingLength,
+      insertedAfter: insertedAfter,
       includeContent: includeContent,
       offset: offset,
       limit: limit,

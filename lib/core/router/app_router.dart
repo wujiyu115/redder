@@ -47,6 +47,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               child: ArticleListPage(
                 key: ValueKey(state.matchedLocation),
                 timelineId: state.pathParameters['id'] ?? 'all',
+                startAtTop: state.uri.queryParameters['start'] == '1',
               ),
             ),
             routes: [

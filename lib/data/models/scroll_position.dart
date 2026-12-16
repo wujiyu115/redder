@@ -9,6 +9,8 @@ class ScrollPositions extends Table {
   TextColumn get timelineId => text().unique()();
   IntColumn get accountId => integer().nullable()();
   IntColumn get lastItemId => integer().nullable()();
+  RealColumn get itemOffset => real().nullable()();
+  DateTimeColumn get itemDate => dateTime().nullable()();
   RealColumn get scrollOffset => real().withDefault(const Constant(0.0))();
   DateTimeColumn get savedAt => dateTime()();
 }

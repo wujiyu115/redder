@@ -18,6 +18,28 @@ class ScrollPastReporter {
 
   void _remove(_ScrollPastEntry entry) => _entries.remove(entry);
 
+  /// Top edge of the first row intersecting the viewport, including clipped rows.
+  (int, double)? firstVisible() {
+    (int, double)? first;
+    for (final entry in _entries) {
+      final bounds = entry.bounds();
+      if (bounds == null || bounds.bottom <= 0 || bounds.top >= bounds.height) {
+        continue;
+      }
+      if (first == null || bounds.top < first.$2) {
+        first = (entry.itemId, bounds.top);
+      }
+    }
+    return first;
+  }
+
+  double? topOf(int id) {
+    for (final entry in _entries) {
+      if (entry.itemId == id) return entry.bounds()?.top;
+    }
+    return null;
+  }
+
   /// Ids of the mounted rows whose bottom edge is above the viewport top.
   ///
   /// Rows still on screen (or below it) are not included.
@@ -25,9 +47,9 @@ class ScrollPastReporter {
     if (_entries.isEmpty) return const [];
     List<int>? ids;
     for (final entry in _entries) {
-      final id = entry.scrolledPastItemId();
-      if (id == null) continue;
-      (ids ??= <int>[]).add(id);
+      final bounds = entry.bounds();
+      if (bounds == null || bounds.bottom > 0) continue;
+      (ids ??= <int>[]).add(entry.itemId);
     }
     return ids ?? const [];
   }
@@ -40,8 +62,7 @@ class _ScrollPastEntry {
   int itemId;
   final RenderObject? Function() _renderObject;
 
-  /// Returns [itemId] if this row is entirely above the viewport top.
-  int? scrolledPastItemId() {
+  ({double top, double bottom, double height})? bounds() {
     final box = _renderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
 
@@ -49,14 +70,17 @@ class _ScrollPastEntry {
     if (viewport is! RenderBox) return null;
 
     final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    return top + box.size.height <= 0 ? itemId : null;
+    return (
+      top: top,
+      bottom: top + box.size.height,
+      height: (viewport as RenderBox).size.height
+    );
   }
 }
 
 /// Reports row visibility to a [ScrollPastReporter], transparent to layout.
 ///
-/// Wrap each list row with this widget when the "mark as read on scroll"
-/// setting is enabled; it adds no layout, paint or semantics behaviour.
+/// Used for position anchors and scroll-to-read. It adds no layout or paint.
 class ScrollPastProbe extends StatefulWidget {
   /// Id of the article rendered by [child].
   final int itemId;

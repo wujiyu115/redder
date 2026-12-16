@@ -974,6 +974,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationsDesc => '有新文章时发送通知';
 
   @override
+  String timelineUpdates(int count) {
+    return '有 $count 条更新';
+  }
+
+  @override
+  String get keepPosition => '留在原位置';
+
+  @override
+  String get jumpToLatest => '跳到最新条目';
+
+  @override
   String get last24Hours => '最近 24 小时';
 
   @override

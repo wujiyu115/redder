@@ -2062,6 +2062,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     DateTime? since,
     DateTime? recentAsOf,
     _i23.ReadingLength? readingLength,
+    int? insertedAfter,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -2081,6 +2082,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #since: since,
             #recentAsOf: recentAsOf,
             #readingLength: readingLength,
+            #insertedAfter: insertedAfter,
             #includeContent: includeContent,
           },
         ),
@@ -3328,6 +3330,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     DateTime? since,
     DateTime? recentAsOf,
     _i23.ReadingLength? readingLength,
+    int? insertedAfter,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -3347,6 +3350,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #since: since,
             #recentAsOf: recentAsOf,
             #readingLength: readingLength,
+            #insertedAfter: insertedAfter,
             #includeContent: includeContent,
           },
         ),
@@ -4393,38 +4397,23 @@ class MockScrollPositionService extends _i1.Mock
   }
 
   @override
-  void savePositionDebounced({
+  _i12.Future<void> savePosition({
     required String? timelineId,
-    required double? scrollOffset,
-    int? lastItemId,
-  }) =>
-      super.noSuchMethod(
-        Invocation.method(
-          #savePositionDebounced,
-          [],
-          {
-            #timelineId: timelineId,
-            #scrollOffset: scrollOffset,
-            #lastItemId: lastItemId,
-          },
-        ),
-        returnValueForMissingStub: null,
-      );
-
-  @override
-  _i12.Future<void> savePositionImmediate({
-    required String? timelineId,
-    required double? scrollOffset,
-    int? lastItemId,
+    required int? accountId,
+    required _i4.FeedItem? item,
+    required double? itemOffset,
+    required double? pixels,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #savePositionImmediate,
+          #savePosition,
           [],
           {
             #timelineId: timelineId,
-            #scrollOffset: scrollOffset,
-            #lastItemId: lastItemId,
+            #accountId: accountId,
+            #item: item,
+            #itemOffset: itemOffset,
+            #pixels: pixels,
           },
         ),
         returnValue: _i12.Future<void>.value(),
@@ -4440,35 +4429,6 @@ class MockScrollPositionService extends _i1.Mock
         ),
         returnValue: _i12.Future<_i4.ScrollPosition?>.value(),
       ) as _i12.Future<_i4.ScrollPosition?>);
-
-  @override
-  _i12.Future<void> deletePosition(String? timelineId) => (super.noSuchMethod(
-        Invocation.method(
-          #deletePosition,
-          [timelineId],
-        ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
-
-  @override
-  _i12.Future<void> deleteAllPositions() => (super.noSuchMethod(
-        Invocation.method(
-          #deleteAllPositions,
-          [],
-        ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
-
-  @override
-  void cancelAll() => super.noSuchMethod(
-        Invocation.method(
-          #cancelAll,
-          [],
-        ),
-        returnValueForMissingStub: null,
-      );
 }
 
 /// A class which mocks [ReaderViewService].

@@ -27,6 +27,10 @@ void main() {
     }
   });
 
+  const oldScrollPositions = 'CREATE TABLE scroll_positions (id INTEGER PRIMARY KEY, '
+      'timeline_id TEXT NOT NULL UNIQUE, account_id INTEGER, last_item_id INTEGER, '
+      'scroll_offset REAL NOT NULL DEFAULT 0, saved_at INTEGER NOT NULL)';
+
   /// Real v7-era DDL (copied from a device database).
   ///
   /// The v11 migration recreates `feeds` / `feed_items` from the Drift
@@ -84,6 +88,7 @@ void main() {
       db.execute(
           'ALTER TABLE app_settings_table ADD COLUMN notifications_enabled INTEGER NOT NULL DEFAULT 0');
     }
+    db.execute(oldScrollPositions);
     db.execute('CREATE TABLE folders (id INTEGER PRIMARY KEY)');
     db.execute('CREATE TABLE filters (id INTEGER PRIMARY KEY)');
     db.execute('PRAGMA user_version = 7');
@@ -192,7 +197,13 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeAnchorSchema(AppDatabase db) async {
+    await db.customStatement('DROP TABLE scroll_positions');
+    await db.customStatement(oldScrollPositions);
+  }
+
   Future<void> removeReadingSchema(AppDatabase db) async {
+    await removeAnchorSchema(db);
     await db.customStatement('DROP TRIGGER clear_reading_position');
     await db.customStatement('DROP TABLE reading_positions');
   }
@@ -320,6 +331,21 @@ void main() {
     expect(await reopened.select(reopened.readingPositions).getSingle(), position);
     await reopened.delete(reopened.feedItems).go();
     expect(await reopened.select(reopened.readingPositions).get(), isEmpty);
+  });
+
+  test('v15 unscoped pixels do not become a new account anchor', () async {
+    final file = File('${tempDir.path}/anchor.sqlite');
+    final legacy = openDatabase(file);
+    await removeAnchorSchema(legacy);
+    await legacy.customStatement("INSERT INTO scroll_positions (timeline_id, scroll_offset, saved_at) VALUES ('articles', 900, 1)");
+    await legacy.customStatement('PRAGMA user_version = 15');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    addTearDown(upgraded.close);
+    final old = await upgraded.select(upgraded.scrollPositions).getSingle();
+    expect(old.itemOffset, isNull);
+    expect(old.itemDate, isNull);
+    expect(old.scrollOffset, 900);
   });
 
   test('a fresh database ships with the same indexes', () async {

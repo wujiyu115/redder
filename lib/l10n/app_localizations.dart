@@ -1898,6 +1898,24 @@ abstract class AppLocalizations {
   /// **'Show notifications for new articles'**
   String get notificationsDesc;
 
+  /// No description provided for @timelineUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} new items'**
+  String timelineUpdates(int count);
+
+  /// No description provided for @keepPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay here'**
+  String get keepPosition;
+
+  /// No description provided for @jumpToLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to latest'**
+  String get jumpToLatest;
+
   /// No description provided for @last24Hours.
   ///
   /// In en, this message translates to:

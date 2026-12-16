@@ -61,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -261,6 +261,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 15) {
             await m.createTable(readingPositions);
             await customStatement(_clearReadingPosition);
+          }
+          if (from < 16) {
+            await m.addColumn(scrollPositions, scrollPositions.itemOffset);
+            await m.addColumn(scrollPositions, scrollPositions.itemDate);
           }
         },
       );

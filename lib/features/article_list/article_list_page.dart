@@ -45,9 +45,11 @@ import 'widgets/scroll_past_probe.dart';
 class ArticleListPage extends ConsumerStatefulWidget {
   /// The timeline identifier (e.g., "all", "feed_123", "tag_5").
   final String timelineId;
+  final bool startAtTop;
 
   const ArticleListPage({
     super.key,
+    this.startAtTop = false,
     required this.timelineId,
   });
 
@@ -58,7 +60,11 @@ class ArticleListPage extends ConsumerStatefulWidget {
 class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   final ScrollController _scrollController = ScrollController();
   bool _isRefreshing = false;
-  bool _hasRestoredPosition = false;
+  Object? _window;
+  int _move = 0;
+  String _positionKey = '';
+  Map<int, int> _rowIndices = const {};
+  int _rowCount = 0;
 
   /// Cached reference to avoid using ref after dispose.
   late final ScrollPositionService _scrollService;
@@ -84,41 +90,117 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     super.initState();
     _scrollService = ref.read(scrollPositionServiceProvider);
     _scrollController.addListener(_onScroll);
-    _restoreScrollPosition();
   }
 
   @override
   void dispose() {
-    final offset = _lastScrollOffset;
-    if (offset != null) {
-      _scrollService.savePositionImmediate(
-        timelineId: widget.timelineId,
-        scrollOffset: offset,
-      );
-    }
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
   }
 
-  /// Restores the saved scroll position for this timeline.
-  Future<void> _restoreScrollPosition() async {
-    final scrollService = ref.read(scrollPositionServiceProvider);
-    final savedPosition = await scrollService.getPosition(widget.timelineId);
-    if (savedPosition != null && mounted && !_hasRestoredPosition) {
-      _hasRestoredPosition = true;
-      // Wait for the list to be built before jumping to position
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_scrollController.hasClients && mounted) {
-          _suppressScrollRead = true;
-          _scrollController.jumpTo(savedPosition.scrollOffset);
-          _lastScrollOffset = savedPosition.scrollOffset;
-          // Rows above a restored position were never actually read now.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _suppressScrollRead = false;
-          });
+  void _saveAnchor() {
+    if (!mounted || _suppressScrollRead || !_scrollController.hasClients) return;
+    final first = _scrollPast.firstVisible();
+    final items = ref.read(articleListControllerProvider(widget.timelineId)).asData?.value.items;
+    if (first == null || items == null || _window != _listController.window) return;
+    final item = items.where((row) => row.id == first.$1).firstOrNull;
+    if (item == null) return;
+    unawaited(_scrollService.savePosition(
+      timelineId: _positionKey, accountId: _listController.accountId,
+      item: item, itemOffset: first.$2, pixels: _scrollController.offset,
+    ));
+  }
+
+  void _startWindow() {
+    final controller = _listController;
+    if (_window == controller.window) return;
+    final start = _window == null && widget.startAtTop;
+    _window = controller.window;
+    _positionKey = '${controller.accountId ?? 0}/${widget.timelineId}/'
+        '${ref.read(sortOrderProvider).name}/${ref.read(hideReadArticlesProvider)}/'
+        '${controller.readingLength?.name ?? 'any'}/${ref.read(groupByFeedProvider)}';
+    unawaited(_restore(start: start));
+  }
+
+  Future<void> _restore({bool latest = false, bool start = false}) async {
+    final move = ++_move;
+    _suppressScrollRead = true;
+    final controller = _listController;
+    final oldest = ref.read(sortOrderProvider) == SortOrder.oldest;
+    bool active() => mounted && move == _move && controller == _listController;
+    try {
+      final saved = latest || start ? null : await _scrollService.getPosition(_positionKey);
+      if (!active() || (!latest && !start && saved == null)) return;
+      final date = saved?.itemDate;
+      final id = saved?.lastItemId;
+      FeedItem? target;
+      while (active()) {
+        final state = ref.read(articleListControllerProvider(widget.timelineId)).asData?.value;
+        if (state == null || state.items.isEmpty) return;
+        if (start || (latest && !oldest)) {
+          target = state.items.first;
+          break;
         }
-      });
+        if (!latest && date != null && id != null) {
+          final ascendingId = oldest || widget.timelineId.startsWith('tag_');
+          target = state.items.where((row) {
+            final order = row.publishedAt.compareTo(date);
+            if (order != 0) return oldest ? order > 0 : order < 0;
+            return ascendingId ? row.id >= id : row.id <= id;
+          }).firstOrNull;
+          if (target != null) break;
+        }
+        if (!state.hasMore) {
+          target = state.items.last;
+          break;
+        }
+        await controller.loadMore(limit: 200);
+        if (!active() || ref.read(articleListControllerProvider(widget.timelineId)).valueOrNull == state) return;
+      }
+      if (target == null) return;
+      // Estimate the row once, then correct from mounted geometry for variable heights.
+      for (var attempt = 0; attempt < 8; attempt++) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!active() || !_scrollController.hasClients) return;
+        final pos = _scrollController.position;
+        final index = _rowIndices[target.id];
+        if (index == null || _rowCount == 0) return;
+        final top = _scrollPast.topOf(target.id);
+        final rowHeight = (pos.maxScrollExtent + pos.viewportDimension) / _rowCount;
+        final first = _scrollPast.firstVisible();
+        final firstIndex = first == null ? null : _rowIndices[first.$1];
+        final delta = top ?? (firstIndex == null ? index * rowHeight - pos.pixels
+            : (index - firstIndex) * rowHeight + first!.$2);
+        final y = start ? 0.0 : (pos.pixels + delta - (saved?.itemOffset ?? 0)).clamp(0.0, pos.maxScrollExtent);
+        if ((y - pos.pixels).abs() < 1) break;
+        pos.jumpTo(y);
+      }
+    } finally {
+      if (active()) {
+        _suppressScrollRead = false;
+        if (latest || start) _saveAnchor();
+      }
+    }
+  }
+
+  Future<void> _showUpdates(Offset position) async {
+    final l10n = AppLocalizations.of(context)!;
+    final choice = await ReederPopupMenu.show(context: context, position: position, items: [
+      ReederPopupMenuItem(id: 'keep', label: l10n.keepPosition),
+      ReederPopupMenuItem(id: 'latest', label: l10n.jumpToLatest),
+      ReederPopupMenuItem(id: 'recent', label: l10n.last24Hours),
+    ]);
+    if (!mounted || choice == null) return;
+    setState(() => _listController.updateCount = 0);
+    if (choice == 'latest') return _restore(latest: true);
+    if (choice == 'recent') {
+      if (widget.timelineId == 'recent') {
+        await _restore(start: true);
+      } else {
+        ref.invalidate(articleListControllerProvider('recent'));
+        context.push('/timeline/recent?start=1');
+      }
     }
   }
 
@@ -128,7 +210,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final scrollingDown = position.pixels > (_lastScrollOffset ?? 0);
     _lastScrollOffset = position.pixels;
 
-    if (position.hasContentDimensions &&
+    if (!_suppressScrollRead && position.hasContentDimensions &&
         position.extentAfter < position.viewportDimension) {
       _listController.loadMore();
     }
@@ -141,11 +223,9 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   }
 
   bool _onScrollEnd(ScrollEndNotification notification) {
-    if (notification.depth == 0 && _lastScrollOffset != null) {
-      _scrollService.savePositionDebounced(
-        timelineId: widget.timelineId,
-        scrollOffset: notification.metrics.pixels,
-      );
+    if (notification.depth == 0 && !_suppressScrollRead && _lastScrollOffset != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _saveAnchor());
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
     return false;
   }
@@ -221,7 +301,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final length = ref.watch(readingLengthProvider(widget.timelineId));
     final isCompact = ref.watch(compactModeProvider);
     final syncStatus = ref.watch(syncStatusProvider);
-    final markReadOnScroll = ref.watch(markReadOnScrollProvider);
+    if (listState.hasValue && !listState.isLoading) _startWindow();
+    final updates = _listController.updateCount;
 
     final sourceState = ref.watch(sourceListControllerProvider).valueOrNull;
     final title = _resolveTitle(widget.timelineId, l10n, sourceState);
@@ -272,6 +353,15 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                 },
               ),
             ),
+          if (updates > 0)
+            Builder(builder: (context) => CupertinoButton(
+              padding: EdgeInsets.zero,
+              onPressed: () {
+                final box = context.findRenderObject()! as RenderBox;
+                _showUpdates(box.localToGlobal(box.size.bottomLeft(Offset.zero)));
+              },
+              child: Text(l10n.timelineUpdates(updates)),
+            )),
           if (length != null)
             CupertinoButton(
               padding: EdgeInsets.zero,
@@ -284,12 +374,21 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             ),
           Expanded(
             child: listState.when(
-              data: (state) => NotificationListener<ScrollEndNotification>(
-                onNotification: _onScrollEnd,
-                child: PullToRefresh(
-                  onRefresh: _pullToRefresh,
-                  child: _buildList(context, state, theme, isCompact, markReadOnScroll,
-                      unreadOnly: showReadFilter && unreadOnly),
+              data: (state) => NotificationListener<ScrollStartNotification>(
+                onNotification: (event) {
+                  if (event.depth == 0 && event.dragDetails != null) {
+                    _move++;
+                    _suppressScrollRead = false;
+                  }
+                  return false;
+                },
+                child: NotificationListener<ScrollEndNotification>(
+                  onNotification: _onScrollEnd,
+                  child: PullToRefresh(
+                    onRefresh: _pullToRefresh,
+                    child: _buildList(context, state, theme, isCompact,
+                        unreadOnly: showReadFilter && unreadOnly),
+                  ),
                 ),
               ),
               loading: () => ShimmerLoading(compact: isCompact),
@@ -309,8 +408,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     BuildContext context,
     ArticleListState state,
     ReederThemeData theme,
-    bool isCompact,
-    bool markReadOnScroll, {
+    bool isCompact, {
     required bool unreadOnly,
   }) {
     final l10n = AppLocalizations.of(context)!;
@@ -354,6 +452,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       }
     }
 
+    _rowIndices = indexById;
+    _rowCount = bodyRowCount;
     return ListView.custom(
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       controller: _scrollController,
@@ -379,7 +479,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                   item,
                   theme,
                   isCompact,
-                  markReadOnScroll,
                 );
             }
           }
@@ -390,7 +489,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             state.items[index],
             theme,
             isCompact,
-            markReadOnScroll,
           );
         },
         childCount: bodyRowCount + (state.hasMore ? 1 : 0),
@@ -470,7 +568,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     FeedItem item,
     ReederThemeData theme,
     bool isCompact,
-    bool markReadOnScroll,
   ) {
     void openItem() => launchMedia(
               context,
@@ -512,13 +609,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     // keep their Element/State when the window shifts instead of being rebuilt.
     return KeyedSubtree(
       key: ValueKey<int>(item.id),
-      child: markReadOnScroll
-          ? ScrollPastProbe(
-              itemId: item.id,
-              reporter: _scrollPast,
-              child: row,
-            )
-          : row,
+      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast, child: row),
     );
   }
 
