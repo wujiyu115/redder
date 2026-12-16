@@ -384,7 +384,7 @@ class ArticleListController
         accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
       if (!mounted) return false;
-      if (readingLength != null || timelineId == 'recent' ||
+      if (accountId == null || readingLength != null || timelineId == 'recent' ||
           _ref.read(timelineSinceProvider) != null ||
           timelineId.startsWith('filter_')) {
         // Limit remote read updates to IDs inside the visible scope.

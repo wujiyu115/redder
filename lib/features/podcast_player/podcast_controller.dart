@@ -119,6 +119,11 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     if (!mounted || generation != _generation || episode.accountId != account) {
       return;
     }
+    if (_episode?.id == episode.id && state.isActive) {
+      if (startPosition != null) await seekTo(startPosition);
+      if (mounted && generation == _generation && !state.isPlaying) await resume();
+      return;
+    }
     if (_episode != null) {
       await _save();
       if (!mounted || generation != _generation) return;

@@ -10,6 +10,9 @@ import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/features/podcast_player/listening_progress.dart';
+import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/podcast_player/episode_actions.dart';
+import 'package:reeder/features/source_list/widgets/source_item.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
@@ -70,6 +73,9 @@ void main() {
       await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
             feedId: 1,
             title: title,
+            content: Value(title == 'B'
+                ? '<p>00:00 Opening</p><p>02:30 Interview</p><p>Notes</p>'
+                : null),
             url: 'https://test/$title',
             audioUrl: Value('https://test/$title.mp3'),
             accountId: Value(title == 'Private' ? 2 : null),
@@ -87,6 +93,81 @@ void main() {
     container.dispose();
     await player.events.close();
     await AppDatabase.shutdown();
+  });
+
+  testWidgets(
+      'browsing B does not interrupt A, choosing a chapter starts B there',
+      (tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SourceItem, text.podcasts));
+    await tester.pumpAndSettle();
+    expect(find.text('Private'), findsNothing);
+    expect(find.byType(EpisodeActions), findsNWidgets(2));
+    expect(find.text(text.episodeRemaining('0:00')), findsNothing);
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(player.currentState.episodeTitle, 'A');
+    expect(player.starts, hasLength(1));
+    expect(find.text(text.chapters), findsOneWidget);
+    await tester.tap(find.text('Interview'));
+    await tester.pumpAndSettle();
+    expect(player.currentState.episodeTitle, 'B');
+    expect(player.starts.last, const Duration(minutes: 2, seconds: 30));
+    await controller.stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('list shows completion and remaining time, separate play resumes',
+      (tester) async {
+    for (final item in episodes.take(2)) {
+      await saveListeningProgress(
+          EpisodeProgress(
+              articleId: item.id,
+              positionMs: 30000,
+              durationMs: 90000,
+              completed: item.id == 1,
+              updatedMs: item.id),
+          null);
+    }
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.widgetWithText(SourceItem, text.podcasts));
+    await tester.pumpAndSettle();
+    expect(find.text(text.playedEpisode), findsOneWidget);
+    expect(find.text(text.episodeRemaining('1:00')), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.playEpisode).first);
+    await tester.pumpAndSettle();
+    expect(player.starts.single, const Duration(seconds: 30));
+    await container.read(podcastControllerProvider.notifier).stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'local podcast read actions never touch another account or listening state',
+      (tester) async {
+    final list = articleListControllerProvider('podcasts');
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    container.listen(list, (_, __) {});
+    await tester.pumpAndSettle();
+    expect(container.read(list).requireValue.items.map((row) => row.title),
+        ['B', 'A']);
+    await container.read(list.notifier).markAllAsRead();
+    await tester.pumpAndSettle();
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.where((row) => !row.isRead).single.title, 'Private');
+    expect(await db.select(db.listeningPositions).get(), isEmpty);
   });
 
   testWidgets(

@@ -401,6 +401,19 @@ void main() {
     expect(await reopened.select(reopened.listeningPositions).get(), isEmpty);
   });
 
+  test('v18 Reader enclosures enter the podcast timeline without losing read status', () async {
+    final file = File('${tempDir.path}/enclosures.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement("INSERT INTO feed_items (feed_id, title, url, audio_url, published_at, fetched_at, created_at, is_read) VALUES (1, 'Show', 'show', 'audio.mp3', 1, 1, 1, 1)");
+    await legacy.customStatement('PRAGMA user_version = 18');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    addTearDown(upgraded.close);
+    final audio = await upgraded.select(upgraded.feedItems).getSingle();
+    expect(audio.contentType.name, 'audio');
+    expect(audio.isRead, isTrue);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

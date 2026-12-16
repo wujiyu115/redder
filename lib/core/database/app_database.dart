@@ -65,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 18;
+  int get schemaVersion => 19;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -279,6 +279,10 @@ class AppDatabase extends _$AppDatabase {
           if (from < 18) {
             await m.createTable(listeningPositions);
             await customStatement(_clearListening);
+          }
+          if (from < 19) {
+            // Reader previously stored audio enclosures with the default article type.
+            await customStatement("UPDATE feed_items SET content_type = 1 WHERE content_type = 0 AND audio_url <> ''");
           }
         },
       );

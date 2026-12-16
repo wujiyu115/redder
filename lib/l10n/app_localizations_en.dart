@@ -1027,6 +1027,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playedEpisode => 'Played';
+
+  @override
+  String get playEpisode => 'Play episode';
+
+  @override
+  String episodeRemaining(String time) {
+    return '$time left';
+  }
+
+  @override
   String get resumeListening => 'Continue Listening';
 
   @override

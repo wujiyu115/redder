@@ -18,6 +18,7 @@ import '../../shared/providers/settings_provider.dart';
 import '../article_list/article_list_controller.dart';
 import '../history/reading_history.dart';
 import '../image_viewer/image_viewer_page.dart';
+import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_header.dart';
@@ -145,10 +146,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               onBack: () => context.pop(),
               opacity: _navBarController.opacity,
               actions: [
-                // Play button for audio/video articles
+                // Episodes have a dedicated play button beside the notes.
                 if (() {
                   final a = detailState.valueOrNull?.article;
-                  return a != null && resolveMediaKind(a) != MediaKind.article;
+                  return a != null && resolveMediaKind(a) == MediaKind.video;
                 }())
                   ReederButton.icon(
                     label: AppLocalizations.of(context)!.playMedia,
@@ -288,6 +289,13 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
+                    if (resolveMediaKind(state.article) == MediaKind.audio)
+                      SliverToBoxAdapter(child: EpisodeActions(
+                        item: state.article,
+                        timelineId: widget.timelineId,
+                        feedTitle: state.feedTitle,
+                        showChapters: true,
+                      )),
                     // Article content (uses light theme in Dark Light mode).
                     //
                     // `RenderMode.sliverList` builds only the blocks around the

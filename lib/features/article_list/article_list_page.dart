@@ -24,6 +24,7 @@ import '../../data/models/feed_item.dart';
 import '../../data/models/tag.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
+import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../source_list/source_list_controller.dart';
 import 'article_list_controller.dart';
@@ -570,47 +571,38 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     ReederThemeData theme,
     bool isCompact,
   ) {
-    void openItem() => launchMedia(
-              context,
-              ref,
-              item,
-              timelineId: widget.timelineId,
-              feedTitle: state.feedTitles[item.feedId],
-              openArticle: () => context.push(
-                '/timeline/${widget.timelineId}/article/${item.id}',
-              ),
-            );
+    final audio = resolveMediaKind(item) == MediaKind.audio;
+    void openDetails() => context.push('/timeline/${widget.timelineId}/article/${item.id}');
+    void openItem() {
+      if (audio) return openDetails();
+      launchMedia(context, ref, item, timelineId: widget.timelineId,
+          feedTitle: state.feedTitles[item.feedId], openArticle: openDetails);
+    }
 
-        // Long-press opens the action menu under the finger. The row keeps
-        // tap-to-open; horizontal swipes are left to the back gesture and to
-        // horizontal scrolling instead of stealing them for actions.
-        void onLongPressAt(Offset position) =>
-            _showItemActions(context, position, item);
+    void onLongPressAt(Offset position) => _showItemActions(context, position, item);
+    final row = isCompact
+        ? ArticleListItemCompact(
+            item: item,
+            feedTitle: state.feedTitles[item.feedId],
+            onTap: openItem,
+            onLongPressAt: onLongPressAt,
+          )
+        : ArticleListItem(
+            item: item,
+            feedTitle: state.feedTitles[item.feedId],
+            feedIconUrl: state.feedIcons[item.feedId],
+            onTap: openItem,
+            onLongPressAt: onLongPressAt,
+            animate: false,
+          );
 
-        final row = isCompact
-            ? ArticleListItemCompact(
-                item: item,
-                feedTitle: state.feedTitles[item.feedId],
-                onTap: openItem,
-                onLongPressAt: onLongPressAt,
-              )
-            : ArticleListItem(
-                item: item,
-                feedTitle: state.feedTitles[item.feedId],
-                feedIconUrl: state.feedIcons[item.feedId],
-                onTap: openItem,
-                onLongPressAt: onLongPressAt,
-                animate: false,
-              );
-
-        // Report the row's position so "mark as read on scroll" knows when it
-        // has left the viewport. Only wrapped when the setting is on, so the
-        // default path costs nothing.
     // A stable key per item is what makes `findChildIndexCallback` work: rows
     // keep their Element/State when the window shifts instead of being rebuilt.
     return KeyedSubtree(
       key: ValueKey<int>(item.id),
-      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast, child: row),
+      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast,
+        child: audio ? Column(children: [row, EpisodeActions(item: item,
+            timelineId: widget.timelineId, feedTitle: state.feedTitles[item.feedId])]) : row),
     );
   }
 

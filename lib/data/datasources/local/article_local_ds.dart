@@ -513,12 +513,13 @@ class ArticleLocalDataSource {
       query.where(readingLength == ReadingLength.short
           ? minutes.isBetweenValues(1, 5)
           : minutes.isBiggerOrEqualValue(15));
-      if (accountId == null && tagId == null) query.where(items.accountId.isNull());
     }
     if (recentAsOf != null) {
       query.where(_recentScope(recentAsOf, accountId));
     } else if (accountId != null) {
       query.where(items.accountId.equals(accountId));
+    } else if (tagId == null) {
+      query.where(items.accountId.isNull());
     }
     if (feedIds != null) query.where(items.feedId.isIn(feedIds));
     if (contentType != null) {

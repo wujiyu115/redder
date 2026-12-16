@@ -57,6 +57,7 @@ Future<void> launchMedia(
   FeedItem item, {
   required String timelineId,
   String? feedTitle,
+  Duration? startPosition,
   VoidCallback? openArticle,
 }) async {
   switch (resolveMediaKind(item)) {
@@ -72,6 +73,7 @@ Future<void> launchMedia(
       if (!context.mounted) return;
       ref.read(podcastControllerProvider.notifier).playEpisode(
             episode: item,
+            startPosition: startPosition,
             feedTitle: feedTitle,
             // Chapter markers live in the show notes; the player's chapter
             // list was never fed by anyone before.

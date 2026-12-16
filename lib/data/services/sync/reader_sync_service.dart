@@ -7,6 +7,7 @@ import '../../datasources/local/feed_local_ds.dart';
 import '../../datasources/local/article_local_ds.dart';
 import '../../datasources/local/sync_local_ds.dart';
 import '../../datasources/remote/reader_remote_ds.dart';
+import '../../models/feed_item.dart';
 import '../../datasources/remote/google_reader_api.dart';
 import 'sync_models.dart';
 import 'sync_service.dart';
@@ -612,6 +613,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           url: article.url,
           imageUrl: Value(article.imageUrl),
           audioUrl: Value(article.audioUrl),
+          contentType: Value(article.audioUrl?.isNotEmpty == true ? ContentType.audio : ContentType.article),
           videoUrl: Value(article.videoUrl),
           audioDuration: Value(article.audioDuration),
           author: Value(article.author),

@@ -1011,6 +1011,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get playedEpisode => '已听完';
+
+  @override
+  String get playEpisode => '播放单集';
+
+  @override
+  String episodeRemaining(String time) {
+    return '剩余 $time';
+  }
+
+  @override
   String get resumeListening => '继续收听';
 
   @override
