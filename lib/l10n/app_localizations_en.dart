@@ -511,6 +511,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highlightText => 'Highlight';
 
   @override
+  String get addTimestamp => 'Save timestamp';
+
+  @override
   String get privateNote => 'Private note';
 
   @override

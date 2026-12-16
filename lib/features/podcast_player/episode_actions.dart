@@ -17,6 +17,8 @@ import '../../shared/widgets/reeder_popup_menu.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/account_provider.dart';
 import 'package:go_router/go_router.dart';
+import '../excerpts/excerpts.dart';
+import '../excerpts/article_selection.dart';
 import 'show_settings.dart';
 import 'episode_queue.dart';
 import 'podcast_controller.dart';
@@ -105,6 +107,13 @@ class EpisodeActions extends ConsumerWidget {
                 : null;
     void play([Duration? start]) => launchMedia(context, ref, item,
         timelineId: timelineId, feedTitle: feedTitle, startPosition: start);
+    final marks = showChapters
+        ? ref
+            .watch(excerptsProvider((item.accountId, item.id)))
+            .valueOrNull
+            ?.where((e) => e.second != null)
+            .toList()
+        : null;
     final chapters = showChapters
         ? chaptersFromShowNotes(
             item.content?.isNotEmpty == true ? item.content : item.summary)
@@ -177,6 +186,16 @@ class EpisodeActions extends ConsumerWidget {
               }
             }),
           ])),
+      if (marks != null && marks.isNotEmpty)
+        ReederButton.text(
+          label: '${text.myExcerpts} · ${marks.length}',
+          onPressed: () async {
+            final entry = await chooseHighlight(context, ref, marks);
+            if (context.mounted && entry != null) {
+              play(Duration(seconds: entry.second!));
+            }
+          },
+        ),
       if (chapters != null && chapters.isNotEmpty) ...[
         ReederSectionHeader(title: text.chapters),
         for (final chapter in chapters)

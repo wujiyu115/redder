@@ -213,6 +213,7 @@
 
   "search": "Search",
   "highlightText": "Highlight",
+  "addTimestamp": "Save timestamp",
   "privateNote": "Private note",
   "myExcerpts": "My excerpts",
   "removeExcerpt": "Delete this excerpt and note? The original stays unchanged.",

@@ -95,9 +95,10 @@ import 'excerpts.dart';
   return (root.innerHtml, anchor);
 }
 
-Future<String?> editNote(BuildContext context, String quote) {
+Future<String?> editNote(BuildContext context, String quote,
+    {String initial = ''}) {
   final text = AppLocalizations.of(context)!;
-  var note = '';
+  var note = initial;
   return ReederDialog.show<String>(
       context: context,
       builder: (dialog) => ReederDialog(
@@ -105,7 +106,9 @@ Future<String?> editNote(BuildContext context, String quote) {
               content: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(quote, maxLines: 4, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 12),
-                CupertinoTextField(
+                CupertinoTextFormFieldRow(
+                    initialValue: initial,
+                    padding: EdgeInsets.zero,
                     placeholder: text.privateNote,
                     autofocus: true,
                     minLines: 2,
@@ -166,7 +169,7 @@ Future<Excerpt?> chooseHighlight(
                               child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(e.quote,
+                                    Text(e.label,
                                         style: theme.typography.body.copyWith(
                                             color: theme.primaryTextColor)),
                                     if (e.note.isNotEmpty)

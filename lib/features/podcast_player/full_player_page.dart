@@ -13,6 +13,10 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_slider.dart';
 import '../../shared/providers/settings_provider.dart';
 import 'podcast_controller.dart';
+import '../excerpts/excerpts.dart';
+import '../excerpts/article_selection.dart';
+import '../../shared/providers/account_provider.dart';
+import '../../shared/widgets/reeder_toast.dart';
 import 'sleep_timer_button.dart';
 
 /// Full-screen podcast player page.
@@ -36,6 +40,28 @@ class FullPlayerPage extends ConsumerStatefulWidget {
 class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
   bool _showChapters = false;
   double _pull = 0;
+
+  Future<void> _timestamp() async {
+    try {
+      final entry =
+          await ref.read(podcastControllerProvider.notifier).bookmarkPosition();
+      if (!mounted || entry == null) return;
+      final note = await editNote(context, entry.label, initial: entry.note);
+      if (!mounted ||
+          note == null ||
+          (ref.read(accountSwitchProvider) ?? 0) != entry.scope) {
+        return;
+      }
+      await updateNote(entry, note);
+      if (mounted) ref.invalidate(excerptsProvider);
+    } catch (e) {
+      if (mounted) {
+        ReederToast.show(context,
+            AppLocalizations.of(context)!.errorWithMessage(e.toString()),
+            isError: true);
+      }
+    }
+  }
 
   bool _handlePull(ScrollNotification event) {
     if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
@@ -68,6 +94,12 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
       navBar: ReederNavBar(
         title: l10n.nowPlaying,
         actions: [
+          if (isActive)
+            ReederButton.icon(
+              icon: const Icon(CupertinoIcons.bookmark),
+              label: l10n.addTimestamp,
+              onPressed: _timestamp,
+            ),
           ReederButton.icon(
               icon: const Icon(CupertinoIcons.list_bullet),
               label: l10n.episodeQueue,

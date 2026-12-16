@@ -998,6 +998,12 @@ abstract class AppLocalizations {
   /// **'Highlight'**
   String get highlightText;
 
+  /// No description provided for @addTimestamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Save timestamp'**
+  String get addTimestamp;
+
   /// No description provided for @privateNote.
   ///
   /// In en, this message translates to:

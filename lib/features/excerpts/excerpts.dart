@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show QueryRow, Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/utils/date_formatter.dart';
 import '../../core/database/app_database.dart';
 
 class Excerpt {
@@ -14,10 +15,16 @@ class Excerpt {
         quote = row.read<String>('quote'),
         context = row.read<String>('context'),
         reader = row.read<int>('reader') == 1,
+        second = row.readNullable<int>('second'),
         note = row.read<String>('note');
   final int id, scope, articleId;
   final String title, source, url, quote, context, note;
   final bool reader;
+  final int? second;
+  String get label => second == null
+      ? quote
+      : [DateFormatter.duration(second!), if (context.isNotEmpty) context]
+          .join(' · ');
 }
 
 final excerptsProvider = FutureProvider.autoDispose
@@ -53,6 +60,40 @@ Future<void> saveHighlight(FeedItem item, String quote, String context,
   ]);
   if (saved == 0) throw StateError('Article unavailable');
 }
+
+Future<Excerpt> saveTimestamp(
+    int id, int? account, String url, int second, String chapter) async {
+  final db = AppDatabase.instance;
+  final scope = account ?? 0;
+  return db.transaction(() async {
+    await db.customStatement(
+        '''INSERT OR IGNORE INTO excerpts(scope,article_id,title,source,url,quote,context,note,reader,saved_ms,second)
+      SELECT ?,a.id,a.title,COALESCE(f.title,''),a.url,'',?,'',0,?,? FROM feed_items a LEFT JOIN feeds f ON f.id=a.feed_id
+      WHERE a.id=? AND a.account_id IS ? AND a.audio_url=?''',
+        [
+          scope,
+          chapter,
+          DateTime.now().millisecondsSinceEpoch,
+          second,
+          id,
+          account,
+          url
+        ]);
+    final row = await db.customSelect(
+        'SELECT * FROM excerpts WHERE scope=? AND article_id=? AND second=?',
+        variables: [
+          Variable(scope),
+          Variable(id),
+          Variable(second)
+        ]).getSingle();
+    return Excerpt(row);
+  });
+}
+
+Future<void> updateNote(Excerpt entry, String note) =>
+    AppDatabase.instance.customStatement(
+        'UPDATE excerpts SET note=? WHERE scope=? AND id=?',
+        [note.trim(), entry.scope, entry.id]);
 
 Future<void> deleteExcerpt(Excerpt entry) =>
     AppDatabase.instance.customStatement(

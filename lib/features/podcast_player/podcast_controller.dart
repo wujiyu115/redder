@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
+import '../excerpts/excerpts.dart';
 import 'auto_downloads.dart';
 import 'episode_queue.dart';
 import '../../core/utils/app_logger.dart';
@@ -71,7 +72,8 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
           .into(db.podcastPreferences)
           .insertOnConflictUpdate(prefs.toCompanion(false));
     });
-    if (mounted && _ref.exists(autoDownloadsProvider) &&
+    if (mounted &&
+        _ref.exists(autoDownloadsProvider) &&
         _ref.read(accountSwitchProvider) == account) {
       _ref.invalidate(autoDownloadsProvider);
     }
@@ -257,6 +259,30 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     super.dispose();
   }
 
+  Future<Excerpt?> bookmarkPosition() async {
+    final episode = _episode;
+    final player = _service.currentState;
+    if (episode == null ||
+        episode.account != _ref.read(accountSwitchProvider) ||
+        !player.isActive ||
+        player.audioUrl != episode.url) {
+      return null;
+    }
+    final position = player.position;
+    final chapter = player.chapters
+        .where((c) =>
+            c.startTime <= position &&
+            (c.endTime == null || position < c.endTime!))
+        .lastOrNull;
+    final entry = await saveTimestamp(episode.id, episode.account, episode.url,
+        position.inSeconds, chapter?.title ?? '');
+    if (!mounted || episode.account != _ref.read(accountSwitchProvider)) {
+      return null;
+    }
+    _ref.invalidate(excerptsProvider);
+    return entry;
+  }
+
   /// Plays a podcast episode.
   Future<void> playEpisode({
     required FeedItem episode,
@@ -301,7 +327,8 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       saved = await _ref.read(episodeProgressProvider(episode.id).future);
       prefs = await preferences(episode.feedId);
       if (!mounted || generation != _generation) return;
-      localPath = (await _ref.read(episodeDownloadsProvider).localFile(episode))?.path;
+      localPath =
+          (await _ref.read(episodeDownloadsProvider).localFile(episode))?.path;
     } catch (error) {
       const AppLogger('Podcast')
           .error('Cannot load listening progress', error: error);

@@ -346,6 +346,52 @@ void main() {
   });
 
   testWidgets(
+      'timestamp keeps 22:18 while playing, deduplicates and jumps back from notes',
+      (tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first, chapters: const [
+      PodcastChapter(title: 'Interview', startTime: Duration(minutes: 15))
+    ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A').last);
+    await tester.pumpAndSettle();
+    player.advance(point);
+    await tester.tap(find.bySemanticsLabel(t.addTimestamp));
+    await tester.pumpAndSettle();
+    expect(player.currentState.isPlaying, isTrue);
+    expect(find.text('22:18 · Interview'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'Idea');
+    player.advance(point + const Duration(milliseconds: 500));
+    await tester.tap(find.text(t.save));
+    await tester.pumpAndSettle();
+    final entry = await controller.bookmarkPosition();
+    expect(entry!.second, 1338);
+    expect(entry.note, 'Idea');
+    expect(entry.quote, isEmpty);
+    expect(await db.customSelect('SELECT * FROM excerpts').get(), hasLength(1));
+    await tester.tap(find.bySemanticsLabel(t.collapsePlayer));
+    await tester.pumpAndSettle();
+    await controller.stop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(SourceItem, t.podcasts));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${t.myExcerpts} · 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Idea'));
+    await tester.pumpAndSettle();
+    expect(player.starts.last, point);
+    expect(player.currentState.isPlaying, isTrue);
+    await controller.stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
       'full player hides chapter timer without chapters and supports custom minutes',
       (tester) async {
     await tester.pumpWidget(UncontrolledProviderScope(

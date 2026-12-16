@@ -501,6 +501,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get highlightText => '划线';
 
   @override
+  String get addTimestamp => '记录时间戳';
+
+  @override
   String get privateNote => '私人笔记';
 
   @override

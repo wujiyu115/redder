@@ -161,6 +161,7 @@
 
   "search": "搜索",
   "highlightText": "划线",
+  "addTimestamp": "记录时间戳",
   "privateNote": "私人笔记",
   "myExcerpts": "我的摘录",
   "removeExcerpt": "删除这条摘录和笔记？原文不会改变。",

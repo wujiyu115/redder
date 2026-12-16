@@ -607,6 +607,22 @@ void main() {
     expect(await db.customSelect('SELECT * FROM excerpts').get(),isEmpty);
   });
 
+  test('v29 retains text excerpts and deduplicates only timestamps', () async {
+    final file = File('${tempDir.path}/timestamps.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TABLE excerpts');
+    await legacy.customStatement('CREATE TABLE excerpts(id INTEGER PRIMARY KEY, scope INTEGER, article_id INTEGER,quote TEXT)');
+    await legacy.customStatement("INSERT INTO excerpts VALUES(1,0,1,'text')");
+    await legacy.customStatement('PRAGMA user_version = 29');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.customSelect('SELECT quote FROM excerpts').getSingle()).read<String>('quote'),'text');
+    await db.customStatement("INSERT INTO excerpts(scope,article_id,quote) VALUES(0,1,'more')");
+    await db.customStatement('INSERT OR IGNORE INTO excerpts(scope,article_id,second) VALUES(0,1,1338),(0,1,1338)');
+    expect(await db.customSelect('SELECT id FROM excerpts').get(),hasLength(3));
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);
