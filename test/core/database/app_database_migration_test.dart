@@ -83,6 +83,8 @@ void main() {
       db.execute(
           'ALTER TABLE app_settings_table ADD COLUMN notifications_enabled INTEGER NOT NULL DEFAULT 0');
     }
+    db.execute('CREATE TABLE folders (id INTEGER PRIMARY KEY)');
+    db.execute('CREATE TABLE filters (id INTEGER PRIMARY KEY)');
     db.execute('PRAGMA user_version = 7');
     return file;
   }
@@ -189,15 +191,70 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeHomeSchema(AppDatabase db) async {
+    for (final type in ['feed', 'folder', 'filter']) {
+      await db.customStatement('DROP TRIGGER unpin_$type');
+    }
+    await db.customStatement('DROP TABLE home_entries');
+  }
+
+  test('v12 keeps subscriptions and ordered home pins survive reopening',
+      () async {
+    final file = File('${tempDir.path}/reeder.sqlite');
+    final db = openDatabase(file);
+    final now = DateTime(2026);
+    await db.into(db.feeds).insert(FeedsCompanion.insert(
+          title: 'Daily',
+          feedUrl: 'https://example.com/rss',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    await db.into(db.folders).insert(FoldersCompanion.insert(
+          name: 'Tech',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    await removeHomeSchema(db);
+    await db.customStatement('PRAGMA user_version = 12');
+    await db.close();
+
+    final upgraded = openDatabase(file);
+    expect(await userVersion(upgraded), upgraded.schemaVersion);
+    expect((await upgraded.select(upgraded.feeds).getSingle()).title, 'Daily');
+    expect(await upgraded.select(upgraded.homeEntries).get(), isEmpty);
+    for (final name in ['pin:folder_1', 'feeds', 'pin:feed_1', 'hideCounts']) {
+      await upgraded.into(upgraded.homeEntries).insert(
+            HomeEntriesCompanion.insert(scope: 0, name: name),
+          );
+    }
+    await upgraded.close();
+
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    Future<List<String>> names() async => (await reopened
+            .customSelect('SELECT name FROM home_entries ORDER BY id')
+            .get())
+        .map((row) => row.read<String>('name'))
+        .toList();
+    expect(
+        await names(), ['pin:folder_1', 'feeds', 'pin:feed_1', 'hideCounts']);
+    await reopened.delete(reopened.feeds).go();
+    await reopened.delete(reopened.folders).go();
+    expect(await names(), ['feeds', 'hideCounts']);
+    await reopened.clearAll();
+    expect(await names(), isEmpty);
+  });
+
   test('v11 upgrade covers the home badge query without a sort', () async {
     final file = createVersion7Database(withNotificationsColumns: true);
     final db = openDatabase(file);
     await db.customStatement('DROP INDEX idx_feed_items_unread_summary');
+    await removeHomeSchema(db);
     await db.customStatement('PRAGMA user_version = 11');
     await db.close();
     final upgraded = openDatabase(file);
     addTearDown(upgraded.close);
-    expect(await userVersion(upgraded), 12);
+    expect(await userVersion(upgraded), upgraded.schemaVersion);
     final plan = await upgraded
         .customSelect(
           'EXPLAIN QUERY PLAN SELECT feed_id, content_type, count(id) FROM feed_items '

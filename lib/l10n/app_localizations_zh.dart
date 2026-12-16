@@ -232,7 +232,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -374,6 +374,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get filters => '过滤器';
+
+  @override
+  String get pinned => '置顶';
+
+  @override
+  String get pinToHome => '置顶到首页';
+
+  @override
+  String get unpin => '取消置顶';
+
+  @override
+  String get hideHomeCounts => '隐藏首页计数';
+
+  @override
+  String get showHomeCounts => '显示首页计数';
+
+  @override
+  String get homeSaveFailed => '首页布局保存失败';
 
   @override
   String get addFeed => '添加订阅';
@@ -954,6 +972,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notificationsDesc => '有新文章时发送通知';
+
+  @override
+  String get last24Hours => '最近 24 小时';
 
   @override
   String get unread => '未读';

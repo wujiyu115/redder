@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.
@@ -769,6 +769,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Filters'**
   String get filters;
+
+  /// No description provided for @pinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get pinned;
+
+  /// No description provided for @pinToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to Home'**
+  String get pinToHome;
+
+  /// No description provided for @unpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get unpin;
+
+  /// No description provided for @hideHomeCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide counts'**
+  String get hideHomeCounts;
+
+  /// No description provided for @showHomeCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Show counts'**
+  String get showHomeCounts;
+
+  /// No description provided for @homeSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save home layout'**
+  String get homeSaveFailed;
 
   /// No description provided for @addFeed.
   ///
@@ -1861,6 +1897,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show notifications for new articles'**
   String get notificationsDesc;
+
+  /// No description provided for @last24Hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 24 Hours'**
+  String get last24Hours;
 
   /// No description provided for @unread.
   ///

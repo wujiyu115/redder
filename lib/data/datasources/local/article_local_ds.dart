@@ -345,6 +345,29 @@ class ArticleLocalDataSource {
     return result.read(countExp)!;
   }
 
+  // Recent items use an inclusive rolling window. A null account here means
+  // local subscriptions only, even if inactive accounts still have articles.
+  Expression<bool> _recentScope(DateTime asOf, int? accountId) {
+    final items = _db.feedItems;
+    final scope = accountId == null
+        ? items.accountId.isNull()
+        : items.accountId.equals(accountId);
+    return scope &
+        items.publishedAt.isBetweenValues(
+          asOf.subtract(const Duration(hours: 24)), asOf,
+        );
+  }
+
+  Future<int> recentUnreadCount(DateTime asOf, {int? accountId, DateTime? since}) async {
+    final items = _db.feedItems;
+    final count = items.id.count();
+    final query = _db.selectOnly(items)
+      ..addColumns([count])
+      ..where(items.isRead.equals(false) & _recentScope(asOf, accountId));
+    if (since != null) query.where(items.publishedAt.isBiggerOrEqualValue(since));
+    return (await query.getSingle()).read(count)!;
+  }
+
   /// Compute both sets of home badges in a single pass over unread rows.
   Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
     int? accountId,
@@ -449,6 +472,7 @@ class ArticleLocalDataSource {
     int? tagId,
     FeedItem? after,
     DateTime? since,
+    DateTime? recentAsOf,
     bool includeContent = false,
   }) async {
     final items = _db.feedItems;
@@ -479,7 +503,11 @@ class ArticleLocalDataSource {
       query.where(range & (date.isNotValue(after.publishedAt) | nextId));
     }
     if (unreadOnly) query.where(items.isRead.equals(false));
-    if (accountId != null) query.where(items.accountId.equals(accountId));
+    if (recentAsOf != null) {
+      query.where(_recentScope(recentAsOf, accountId));
+    } else if (accountId != null) {
+      query.where(items.accountId.equals(accountId));
+    }
     if (feedIds != null) query.where(items.feedId.isIn(feedIds));
     if (contentType != null) {
       query.where(items.contentType.equalsValue(contentType));
@@ -615,6 +643,7 @@ class ArticleLocalDataSource {
     bool oldestFirst = false,
     bool unreadOnly = false,
     DateTime? since,
+    DateTime? recentAsOf,
   }) async {
     FeedItem? cursor = await getById(currentId, accountId: accountId);
     if (cursor == null) return null;
@@ -657,6 +686,7 @@ class ArticleLocalDataSource {
         offset: 0,
         limit: limit,
         since: since,
+        recentAsOf: timelineId == 'recent' ? recentAsOf ?? DateTime.now() : null,
         oldestFirst: oldestFirst,
         accountId: accountId,
         tagId: tagId,

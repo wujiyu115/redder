@@ -3690,6 +3690,223 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
   }
 }
 
+class $HomeEntriesTable extends HomeEntries
+    with TableInfo<$HomeEntriesTable, HomeEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HomeEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<int> scope = GeneratedColumn<int>(
+      'scope', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+      'name', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [id, scope, name];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'home_entries';
+  @override
+  VerificationContext validateIntegrity(Insertable<HomeEntry> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+          _scopeMeta, scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta));
+    } else if (isInserting) {
+      context.missing(_scopeMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+          _nameMeta, name.isAcceptableOrUnknown(data['name']!, _nameMeta));
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+        {name, scope},
+      ];
+  @override
+  HomeEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HomeEntry(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      scope: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}scope'])!,
+      name: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
+    );
+  }
+
+  @override
+  $HomeEntriesTable createAlias(String alias) {
+    return $HomeEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class HomeEntry extends DataClass implements Insertable<HomeEntry> {
+  final int id;
+  final int scope;
+  final String name;
+  const HomeEntry({required this.id, required this.scope, required this.name});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['scope'] = Variable<int>(scope);
+    map['name'] = Variable<String>(name);
+    return map;
+  }
+
+  HomeEntriesCompanion toCompanion(bool nullToAbsent) {
+    return HomeEntriesCompanion(
+      id: Value(id),
+      scope: Value(scope),
+      name: Value(name),
+    );
+  }
+
+  factory HomeEntry.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HomeEntry(
+      id: serializer.fromJson<int>(json['id']),
+      scope: serializer.fromJson<int>(json['scope']),
+      name: serializer.fromJson<String>(json['name']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'scope': serializer.toJson<int>(scope),
+      'name': serializer.toJson<String>(name),
+    };
+  }
+
+  HomeEntry copyWith({int? id, int? scope, String? name}) => HomeEntry(
+        id: id ?? this.id,
+        scope: scope ?? this.scope,
+        name: name ?? this.name,
+      );
+  HomeEntry copyWithCompanion(HomeEntriesCompanion data) {
+    return HomeEntry(
+      id: data.id.present ? data.id.value : this.id,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      name: data.name.present ? data.name.value : this.name,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeEntry(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, scope, name);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HomeEntry &&
+          other.id == this.id &&
+          other.scope == this.scope &&
+          other.name == this.name);
+}
+
+class HomeEntriesCompanion extends UpdateCompanion<HomeEntry> {
+  final Value<int> id;
+  final Value<int> scope;
+  final Value<String> name;
+  const HomeEntriesCompanion({
+    this.id = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.name = const Value.absent(),
+  });
+  HomeEntriesCompanion.insert({
+    this.id = const Value.absent(),
+    required int scope,
+    required String name,
+  })  : scope = Value(scope),
+        name = Value(name);
+  static Insertable<HomeEntry> custom({
+    Expression<int>? id,
+    Expression<int>? scope,
+    Expression<String>? name,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (scope != null) 'scope': scope,
+      if (name != null) 'name': name,
+    });
+  }
+
+  HomeEntriesCompanion copyWith(
+      {Value<int>? id, Value<int>? scope, Value<String>? name}) {
+    return HomeEntriesCompanion(
+      id: id ?? this.id,
+      scope: scope ?? this.scope,
+      name: name ?? this.name,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<int>(scope.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HomeEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('scope: $scope, ')
+          ..write('name: $name')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ScrollPositionsTable extends ScrollPositions
     with TableInfo<$ScrollPositionsTable, ScrollPosition> {
   @override
@@ -6346,6 +6563,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $TaggedItemsTable taggedItems = $TaggedItemsTable(this);
   late final $FoldersTable folders = $FoldersTable(this);
   late final $FiltersTable filters = $FiltersTable(this);
+  late final $HomeEntriesTable homeEntries = $HomeEntriesTable(this);
   late final $ScrollPositionsTable scrollPositions =
       $ScrollPositionsTable(this);
   late final $AppSettingsTableTable appSettingsTable =
@@ -6368,6 +6586,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         taggedItems,
         folders,
         filters,
+        homeEntries,
         scrollPositions,
         appSettingsTable,
         syncAccounts,
@@ -8030,6 +8249,137 @@ typedef $$FiltersTableProcessedTableManager = ProcessedTableManager<
     (Filter, BaseReferences<_$AppDatabase, $FiltersTable, Filter>),
     Filter,
     PrefetchHooks Function()>;
+typedef $$HomeEntriesTableCreateCompanionBuilder = HomeEntriesCompanion
+    Function({
+  Value<int> id,
+  required int scope,
+  required String name,
+});
+typedef $$HomeEntriesTableUpdateCompanionBuilder = HomeEntriesCompanion
+    Function({
+  Value<int> id,
+  Value<int> scope,
+  Value<String> name,
+});
+
+class $$HomeEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $HomeEntriesTable> {
+  $$HomeEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnFilters(column));
+}
+
+class $$HomeEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HomeEntriesTable> {
+  $$HomeEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get scope => $composableBuilder(
+      column: $table.scope, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get name => $composableBuilder(
+      column: $table.name, builder: (column) => ColumnOrderings(column));
+}
+
+class $$HomeEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HomeEntriesTable> {
+  $$HomeEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+}
+
+class $$HomeEntriesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $HomeEntriesTable,
+    HomeEntry,
+    $$HomeEntriesTableFilterComposer,
+    $$HomeEntriesTableOrderingComposer,
+    $$HomeEntriesTableAnnotationComposer,
+    $$HomeEntriesTableCreateCompanionBuilder,
+    $$HomeEntriesTableUpdateCompanionBuilder,
+    (HomeEntry, BaseReferences<_$AppDatabase, $HomeEntriesTable, HomeEntry>),
+    HomeEntry,
+    PrefetchHooks Function()> {
+  $$HomeEntriesTableTableManager(_$AppDatabase db, $HomeEntriesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HomeEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HomeEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HomeEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<int> scope = const Value.absent(),
+            Value<String> name = const Value.absent(),
+          }) =>
+              HomeEntriesCompanion(
+            id: id,
+            scope: scope,
+            name: name,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required int scope,
+            required String name,
+          }) =>
+              HomeEntriesCompanion.insert(
+            id: id,
+            scope: scope,
+            name: name,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$HomeEntriesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $HomeEntriesTable,
+    HomeEntry,
+    $$HomeEntriesTableFilterComposer,
+    $$HomeEntriesTableOrderingComposer,
+    $$HomeEntriesTableAnnotationComposer,
+    $$HomeEntriesTableCreateCompanionBuilder,
+    $$HomeEntriesTableUpdateCompanionBuilder,
+    (HomeEntry, BaseReferences<_$AppDatabase, $HomeEntriesTable, HomeEntry>),
+    HomeEntry,
+    PrefetchHooks Function()>;
 typedef $$ScrollPositionsTableCreateCompanionBuilder = ScrollPositionsCompanion
     Function({
   Value<int> id,
@@ -9294,6 +9644,8 @@ class $AppDatabaseManager {
       $$FoldersTableTableManager(_db, _db.folders);
   $$FiltersTableTableManager get filters =>
       $$FiltersTableTableManager(_db, _db.filters);
+  $$HomeEntriesTableTableManager get homeEntries =>
+      $$HomeEntriesTableTableManager(_db, _db.homeEntries);
   $$ScrollPositionsTableTableManager get scrollPositions =>
       $$ScrollPositionsTableTableManager(_db, _db.scrollPositions);
   $$AppSettingsTableTableTableManager get appSettingsTable =>

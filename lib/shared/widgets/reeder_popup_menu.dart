@@ -63,7 +63,8 @@ class ReederPopupMenu extends StatelessWidget {
     double width = 220,
   }) {
     final theme = ReederTheme.of(context);
-    final screenSize = MediaQuery.of(context).size;
+    final media = MediaQuery.of(context);
+    final screenSize = media.size;
 
     // Calculate menu position to keep it on screen
     double left = position.dx;
@@ -83,7 +84,7 @@ class ReederPopupMenu extends StatelessWidget {
     if (top + menuHeight > screenSize.height - 8) {
       top = position.dy - menuHeight;
     }
-    if (top < 8) top = 8;
+    if (top < media.padding.top + 8) top = media.padding.top + 8;
 
     return Navigator.of(context).push<String>(
       _PopupMenuRoute(
@@ -252,10 +253,16 @@ class _PopupMenuRoute extends PopupRoute<String> {
         Positioned(
           left: position.dx,
           top: position.dy,
-          child: ReederPopupMenu(
-            items: items,
-            width: width,
-            onSelected: (id) => Navigator.of(context).pop(id),
+          bottom: MediaQuery.paddingOf(context).bottom + 8,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SingleChildScrollView(
+              child: ReederPopupMenu(
+                items: items,
+                width: width,
+                onSelected: (id) => Navigator.of(context).pop(id),
+              ),
+            ),
           ),
         ),
       ],

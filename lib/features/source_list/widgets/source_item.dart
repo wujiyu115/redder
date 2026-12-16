@@ -30,6 +30,8 @@ class SourceItem extends ConsumerStatefulWidget {
   /// Unread/item count (0 = hidden).
   final int count;
 
+  final bool showCount;
+
   /// Callback when tapped.
   final VoidCallback? onTap;
 
@@ -50,6 +52,7 @@ class SourceItem extends ConsumerStatefulWidget {
     this.iconUrl,
     required this.title,
     this.count = 0,
+    this.showCount = true,
     this.onTap,
     this.onLongPressAt,
     this.indented = false,
@@ -79,8 +82,9 @@ class _SourceItemState extends ConsumerState<SourceItem> {
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
 
+    final showCount = widget.showCount && widget.count > 0;
     final row = Semantics(
-      label: widget.count > 0 ? '${widget.title}, ${widget.count}' : widget.title,
+      label: showCount ? '${widget.title}, ${widget.count}' : widget.title,
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -136,7 +140,7 @@ class _SourceItemState extends ConsumerState<SourceItem> {
             ),
 
             // Count badge
-            if (widget.count > 0) ...[
+            if (showCount) ...[
               const SizedBox(width: AppDimensions.spacingS),
               Text(
                 '${widget.count}',

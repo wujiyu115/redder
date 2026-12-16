@@ -2,9 +2,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
+import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
@@ -54,6 +56,13 @@ void main() {
     await tester.pumpWidget(_wrap(const SourceListPage()));
     await tester.pumpAndSettle();
 
+    final l10n =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    expect(top(l10n.favorite), lessThan(top(l10n.articles)));
+    expect(top(l10n.articles), lessThan(top(l10n.podcasts)));
+    expect(top(l10n.podcasts), lessThan(top(l10n.videos)));
+    expect(top(l10n.videos), lessThan(top('Tech folder')));
     expect(find.text('Feed 0'), findsOneWidget);
     expect(find.byType(SourceItem).evaluate().length, lessThan(40));
     expect(find.text('Feed 799'), findsNothing);
@@ -66,7 +75,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Feed 0'), findsOneWidget);
 
-    final l10n = AppLocalizations.of(tester.element(find.text('Tech folder')))!;
+    await tester.ensureVisible(find.bySemanticsLabel(l10n.collapseFolder));
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel(l10n.collapseFolder));
     await tester.pumpAndSettle();
     expect(find.text('Feed 0'), findsNothing);
@@ -78,6 +88,121 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Feed 0'), findsNothing);
     expect(find.text('Feed 800'), findsOneWidget);
+  });
+
+  void useSmallScreen(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  testWidgets('Empty home puts a single add action ahead of reading shortcuts',
+      (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    useSmallScreen(tester);
+    await tester.pumpWidget(_wrap(const SourceListPage()));
+    await tester.pumpAndSettle();
+    final l10n =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final add = find.text(l10n.addFeed);
+    expect(add.hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(add).dy,
+        lessThan(tester.getTopLeft(find.text(l10n.unread)).dy));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditableText), findsOneWidget);
+  });
+
+  testWidgets(
+      'Content shortcuts open the matching timeline with its unread count',
+      (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final db = AppDatabase.instance;
+    final now = DateTime(2026);
+    final feed = await db.into(db.feeds).insert(FeedsCompanion.insert(
+          title: 'Mixed feed',
+          feedUrl: 'https://example.com/rss',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    const types = [ContentType.article, ContentType.audio, ContentType.video];
+    for (final (i, type) in types.indexed) {
+      for (var j = 0; j <= i; j++) {
+        await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+              feedId: feed,
+              title: '${type.name} $j',
+              url: 'https://example.com/$i/$j',
+              contentType: Value(type),
+              publishedAt: now,
+              fetchedAt: now,
+              createdAt: now,
+            ));
+      }
+    }
+    useSmallScreen(tester);
+    tester.platformDispatcher.localesTestValue = const [Locale('zh')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await tester.pumpWidget(const ProviderScope(child: ReederApp()));
+    await tester.pumpAndSettle();
+    final home = tester.element(find.byType(SourceListPage));
+    final l10n = AppLocalizations.of(home)!;
+    final container = ProviderScope.containerOf(home, listen: false);
+    expect(l10n.localeName, startsWith('zh'));
+    final labels = [l10n.articles, l10n.podcasts, l10n.videos];
+    for (final (i, id) in ['articles', 'podcasts', 'videos'].indexed) {
+      final row = find.widgetWithText(SourceItem, labels[i]);
+      final shortcut = tester.widget<SourceItem>(row);
+      expect(shortcut.count, i + 1);
+      expect((shortcut.icon as Icon).color, ReederTheme.of(home).iconColor);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(find.text(labels[i]), findsOneWidget);
+      expect(
+          tester
+              .widget<ArticleListPage>(find.byType(ArticleListPage))
+              .timelineId,
+          id);
+      final items =
+          container.read(articleListControllerProvider(id)).requireValue.items;
+      expect(items, hasLength(i + 1));
+      expect(items.map((item) => item.contentType), everyElement(types[i]));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('Caught up feeds can be shown again without losing shortcuts',
+      (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final db = AppDatabase.instance;
+    final now = DateTime(2026);
+    await db.into(db.feeds).insert(FeedsCompanion.insert(
+          title: 'Read feed',
+          feedUrl: 'https://example.com/rss',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    await db.into(db.appSettingsTable).insert(AppSettingsTableCompanion.insert(
+        id: const Value(0), hideReadFeeds: const Value(true)));
+    await tester.pumpWidget(_wrap(const SourceListPage()));
+    await tester.pumpAndSettle();
+    final l10n =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    expect(find.text(l10n.podcasts), findsOneWidget);
+    expect(find.text(l10n.noUnreadFeeds), findsOneWidget);
+    expect(find.text('Read feed'), findsNothing);
+    await tester.ensureVisible(find.text(l10n.showAllFeeds));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.showAllFeeds));
+    await tester.pumpAndSettle();
+    expect(find.text('Read feed'), findsOneWidget);
+    expect(find.text(l10n.podcasts), findsOneWidget);
   });
 
   testWidgets('A feed timeline prefetches before reaching the bottom',

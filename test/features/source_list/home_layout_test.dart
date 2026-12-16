@@ -1,0 +1,237 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/app.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/datasources/local/sync_local_ds.dart';
+import 'package:reeder/data/services/background_refresh_service.dart';
+import 'package:reeder/features/article_list/article_list_page.dart';
+import 'package:reeder/features/filter/filter_controller.dart';
+import 'package:reeder/features/source_list/home_layout.dart';
+import 'package:reeder/features/source_list/source_list_page.dart';
+import 'package:reeder/features/source_list/widgets/source_item.dart';
+import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/providers/account_provider.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
+import 'package:reeder/shared/widgets/reeder_more_button.dart';
+import 'package:reeder/shared/widgets/reeder_section_header.dart';
+
+void main() {
+  late AppDatabase db;
+  late AppLocalizations text;
+  late ProviderContainer container;
+  final now = DateTime(2026);
+
+  setUp(() async {
+    await AppDatabase.initializeForTesting();
+    db = AppDatabase.instance;
+    await db.into(db.folders).insert(FoldersCompanion.insert(
+          name: 'Tech',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    await db.into(db.feeds).insert(FeedsCompanion.insert(
+          title: 'Daily',
+          feedUrl: 'https://example.org/rss',
+          folderId: const Value(1),
+          createdAt: now,
+          updatedAt: now,
+        ));
+    await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+          feedId: 1,
+          title: 'News',
+          url: 'https://example.org/1',
+          publishedAt: now,
+          fetchedAt: now,
+          createdAt: now,
+        ));
+    await db.into(db.filters).insert(FiltersCompanion.insert(
+          name: 'Science',
+          createdAt: now,
+          updatedAt: now,
+        ));
+  });
+  tearDown(AppDatabase.shutdown);
+
+  Future<void> open(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 1200);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester
+        .pumpWidget(ProviderScope(key: UniqueKey(), child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final home = tester.element(find.byType(SourceListPage));
+    container = ProviderScope.containerOf(home, listen: false);
+    text = AppLocalizations.of(home)!;
+  }
+
+  Future<void> tap(WidgetTester tester, String title) async {
+    await tester.tap(find.text(title).first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pin(WidgetTester tester, String title,
+      {bool remove = false}) async {
+    await tester.longPress(find.text(title).first);
+    await tester.pumpAndSettle();
+    await tap(tester, remove ? text.unpin : text.pinToHome);
+  }
+
+  testWidgets(
+      'pins keep insertion order and open timelines independently of folders',
+      (tester) async {
+    await open(tester);
+    for (final title in ['Science', 'Daily', 'Tech']) {
+      await pin(tester, title);
+      expect(find.text(title), findsNWidgets(2));
+    }
+    await tester.tap(find.bySemanticsLabel(text.collapseFolder));
+    await tester.pumpAndSettle();
+    await tap(tester, text.feeds.toUpperCase());
+    await tap(tester, text.filters.toUpperCase());
+    await open(tester);
+    double top(String title) => tester.getTopLeft(find.text(title)).dy;
+    expect(top('Science'), lessThan(top('Daily')));
+    expect(top('Daily'), lessThan(top('Tech')));
+    for (final (title, id) in [
+      ('Science', 'filter_1'),
+      ('Daily', 'feed_1'),
+      ('Tech', 'folder_1')
+    ]) {
+      await tap(tester, title);
+      expect(
+          tester
+              .widget<ArticleListPage>(find.byType(ArticleListPage))
+              .timelineId,
+          id);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+    await tap(tester, text.pinned.toUpperCase());
+    expect(find.text('Science'), findsNothing);
+    await tap(tester, text.pinned.toUpperCase());
+    await pin(tester, 'Daily', remove: true);
+    expect(find.text('Daily'), findsNothing);
+    await tap(tester, text.feeds.toUpperCase());
+    expect(find.text('Daily'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(text.expandFolder));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily'), findsOneWidget);
+    final filters = container.read(filtersProvider.notifier);
+    await filters.updateFilter(1, name: 'Physics');
+    await tester.pumpAndSettle();
+    expect(find.text('Physics'), findsOneWidget);
+    await filters.deleteFilter(1);
+    await tester.pumpAndSettle();
+    expect(find.text('Physics'), findsNothing);
+    await pin(tester, 'Tech', remove: true);
+    expect(find.text(text.pinned.toUpperCase()), findsNothing);
+    expect((await db.select(db.homeEntries).get()).map((e) => e.name),
+        ['filters']);
+  });
+
+  testWidgets(
+      'counts can be hidden without changing unread emphasis or losing pins on reset',
+      (tester) async {
+    await open(tester);
+    await pin(tester, 'Daily');
+    expect(find.text('1'), findsNWidgets(5));
+    final menu = find.descendant(
+      of: find.widgetWithText(ReederSectionHeader, text.feeds.toUpperCase()),
+      matching: find.byType(ReederMoreButton),
+    );
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tap(tester, text.hideHomeCounts);
+    for (final title in [text.reading, text.contentTypes, text.tags]) {
+      await tap(tester, title.toUpperCase());
+    }
+    await open(tester);
+    expect(find.text(text.unread), findsNothing);
+    expect(find.text(text.articles), findsNothing);
+    expect(find.text(text.bookmark), findsNothing);
+    expect(find.text('1'), findsNothing);
+    expect(find.bySemanticsLabel('Daily, 1'), findsNothing);
+    expect(tester.widget<Text>(find.text('Daily').first).style!.fontWeight,
+        FontWeight.w600);
+    await container.read(settingsProvider.notifier).resetToDefaults();
+    BackgroundRefreshService.dispose();
+    await tester.pumpAndSettle();
+    expect(find.text(text.articles), findsOneWidget);
+    expect(find.text('Daily'), findsNWidgets(2));
+    expect(find.text('1'), findsNWidgets(5));
+  });
+
+  testWidgets('switching accounts isolates pins and newly created filters',
+      (tester) async {
+    final sync = SyncLocalDataSource();
+    final account = await sync.upsertAccount(
+        SyncAccountsCompanion.insert(serviceType: 0, createdAt: now));
+    await open(tester);
+    await pin(tester, 'Daily');
+    final local = container.read(homeLayoutProvider(null)).requireValue;
+    await container.read(accountSwitchProvider.notifier).switchAccount(account);
+    await tester.pumpAndSettle();
+    expect(find.text(text.pinned.toUpperCase()), findsNothing);
+    final filter = await container
+        .read(filtersProvider.notifier)
+        .createFilter(name: 'Remote');
+    expect(filter.accountId, account);
+    await tester.pumpAndSettle();
+    await pin(tester, 'Remote');
+    await local.setPinned('feed_1', true);
+    expect(await db.select(db.homeEntries).get(), hasLength(2));
+    await container.read(accountSwitchProvider.notifier).clearActiveAccount();
+    await tester.pumpAndSettle();
+    expect(
+        container.read(homeLayoutProvider(null)).requireValue.pins, {'feed_1'});
+    await sync.clearAccountData(account);
+    expect((await db.select(db.homeEntries).getSingle()).scope, 0);
+  });
+
+  testWidgets('removing a pinned feed keeps empty-library setup visible',
+      (tester) async {
+    await open(tester);
+    await pin(tester, 'Daily');
+    await tap(tester, text.feeds.toUpperCase());
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Daily'), 180,
+        scrollable: find.byType(Scrollable));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Daily'));
+    await tester.pumpAndSettle();
+    await tap(tester, text.unsubscribe);
+    await tester.tap(find.text(text.unsubscribe).last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text(text.pinned.toUpperCase()), findsNothing);
+    expect(find.text(text.addFeed).hitTestable(), findsOneWidget);
+    expect((await db.select(db.homeEntries).getSingle()).name, 'feeds');
+  });
+
+  testWidgets('large landscape menus keep the last feed action reachable',
+      (tester) async {
+    await open(tester);
+    await tap(tester, text.reading.toUpperCase());
+    await tap(tester, text.contentTypes.toUpperCase());
+    tester.view.physicalSize = const Size(568, 280);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(SourceItem, 'Daily'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Daily'));
+    await tester.pumpAndSettle();
+    expect(find.text(text.pinToHome), findsOneWidget);
+    await tester.ensureVisible(find.text(text.unsubscribe));
+    await tester.pumpAndSettle();
+    expect(find.text(text.unsubscribe).hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

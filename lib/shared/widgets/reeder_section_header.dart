@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
@@ -21,6 +21,8 @@ class ReederSectionHeader extends StatelessWidget {
 
   /// Whether to automatically uppercase the title.
   final bool uppercase;
+  final bool expanded;
+  final VoidCallback? onToggle;
 
   const ReederSectionHeader({
     super.key,
@@ -28,12 +30,41 @@ class ReederSectionHeader extends StatelessWidget {
     this.trailing,
     this.padding,
     this.uppercase = true,
+    this.expanded = true,
+    this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final displayTitle = uppercase ? title.toUpperCase() : title;
+
+    final label = Text(
+      displayTitle,
+      style: theme.typography.sectionHeader.copyWith(
+        color: theme.secondaryTextColor,
+      ),
+    );
+    Widget heading = label;
+    if (onToggle != null) {
+      heading = Semantics(
+        button: true,
+        expanded: expanded,
+        child: GestureDetector(
+          onTap: onToggle,
+          behavior: HitTestBehavior.opaque,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(children: [
+              Flexible(child: label),
+              const SizedBox(width: AppDimensions.spacingS),
+              Icon(expanded ? CupertinoIcons.chevron_down : CupertinoIcons.chevron_right,
+                  size: 12, color: theme.secondaryTextColor),
+            ]),
+          ),
+        ),
+      );
+    }
 
     return Padding(
       padding: padding ??
@@ -45,14 +76,7 @@ class ReederSectionHeader extends StatelessWidget {
           ),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              displayTitle,
-              style: theme.typography.sectionHeader.copyWith(
-                color: theme.secondaryTextColor,
-              ),
-            ),
-          ),
+          Expanded(child: heading),
           if (trailing != null) trailing!,
         ],
       ),

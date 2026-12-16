@@ -11,6 +11,7 @@ import '../../data/models/feed_item.dart';
 import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
+import '../../data/models/home_entry.dart';
 import '../../data/models/scroll_position.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/sync_account.dart';
@@ -34,6 +35,7 @@ part 'app_database.g.dart';
   TaggedItems,
   Folders,
   Filters,
+  HomeEntries,
   ScrollPositions,
   AppSettingsTable,
   SyncAccounts,
@@ -57,13 +59,14 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (Migrator m) async {
           await m.createAll();
           await _createIndexes();
+          await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
@@ -240,8 +243,24 @@ class AppDatabase extends _$AppDatabase {
           } else if (from < 12) {
             await customStatement(_unreadIndex);
           }
+          if (from < 13) {
+            await m.createTable(homeEntries);
+            await _createPinCleanupTriggers();
+          }
         },
       );
+
+  // Sync and bulk deletions bypass the home screen. Remove pins atomically.
+  Future<void> _createPinCleanupTriggers() async {
+    for (final type in ['feed', 'folder', 'filter']) {
+      await customStatement('''
+        CREATE TRIGGER unpin_$type AFTER DELETE ON ${type}s
+        BEGIN
+          DELETE FROM home_entries WHERE name = 'pin:${type}_' || OLD.id;
+        END
+      ''');
+    }
+  }
 
   // Cover the home badge query without loading article bodies or sorting.
   static const _unreadIndex = 'CREATE INDEX IF NOT EXISTS idx_feed_items_unread_summary '
@@ -341,6 +360,7 @@ class AppDatabase extends _$AppDatabase {
   /// Use with caution - this is irreversible.
   Future<void> clearAll() async {
     await transaction(() async {
+      await delete(homeEntries).go();
       await delete(feedItems).go();
       await delete(taggedItems).go();
       await delete(feeds).go();

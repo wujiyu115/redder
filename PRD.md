@@ -1,5 +1,7 @@
 # Reeder Flutter 复刻版 - 产品需求文档 (PRD)
 
+> 后续阅读与播客功能见[增量 PRD](docs/reading-podcast-prd.md)和[分期进度表](docs/reading-podcast-progress.md)。本文保留 v1.0 的原始设计和里程碑。
+
 > **项目名称**：Reeder Flutter  
 > **版本**：v1.0  
 > **日期**：2026-04-09  

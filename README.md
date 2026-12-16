@@ -2,6 +2,10 @@
 
 一款极简风格的 RSS 阅读器，使用 Flutter 构建，灵感来源于 [Reeder 5](https://reederapp.com/)。支持 iOS 和 Android 双平台，采用完全自定义 UI 组件（不依赖 Material/Cupertino），提供纯净的阅读体验。
 
+## 产品规划
+
+[阅读与播客增量 PRD](docs/reading-podcast-prd.md) · [分期进度与验收记录](docs/reading-podcast-progress.md) · [原版 PRD](PRD.md)
+
 ## 功能概览
 
 ### 核心阅读

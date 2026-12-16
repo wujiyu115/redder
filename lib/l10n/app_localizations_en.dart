@@ -237,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -382,6 +382,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filters => 'Filters';
+
+  @override
+  String get pinned => 'Pinned';
+
+  @override
+  String get pinToHome => 'Pin to Home';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get hideHomeCounts => 'Hide counts';
+
+  @override
+  String get showHomeCounts => 'Show counts';
+
+  @override
+  String get homeSaveFailed => 'Couldn’t save home layout';
 
   @override
   String get addFeed => 'Add Feed';
@@ -969,6 +987,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationsDesc => 'Show notifications for new articles';
+
+  @override
+  String get last24Hours => 'Last 24 Hours';
 
   @override
   String get unread => 'Unread';

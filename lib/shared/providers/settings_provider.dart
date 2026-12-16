@@ -9,6 +9,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../data/services/background_refresh_service.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../data/services/notification_service.dart';
+import '../../features/source_list/home_layout.dart';
 import 'theme_provider.dart';
 
 /// Sort order for timelines.
@@ -211,6 +212,7 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
   Future<void> resetToDefaults() async {
     final defaults = await _repository.resetToDefaults();
     if (!mounted) return;
+    _ref.invalidate(homeLayoutProvider);
     state = AsyncData(defaults);
     _ref.read(themeModeProvider.notifier).setThemeMode(defaults.themeMode);
     BackgroundRefreshService.updateInterval(
@@ -344,6 +346,9 @@ final contentExpiryDaysProvider = Provider<int>((ref) {
           .whenOrNull(data: (s) => s.contentExpiryDays) ??
       0;
 });
+
+/// Read the clock when starting a time window, not when creating the provider.
+final timelineClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Keep the same boundary across pages and badges, advancing it daily.
 final timelineSinceProvider = Provider<DateTime?>((ref) {

@@ -256,6 +256,9 @@ class SyncLocalDataSource {
   /// for the given [accountId].
   Future<void> clearAccountData(int accountId) async {
     await _db.transaction(() async {
+      await (_db.delete(_db.homeEntries)
+            ..where((t) => t.scope.equals(accountId)))
+          .go();
       // Delete feed items first (depends on feeds)
       await (_db.delete(_db.feedItems)
             ..where((t) => t.accountId.equals(accountId)))

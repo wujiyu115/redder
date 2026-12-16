@@ -15,6 +15,7 @@ import 'package:reeder/features/article_list/widgets/timeline_control_button.dar
 import 'package:reeder/features/search/search_page.dart';
 import 'package:reeder/features/settings/settings_page.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
+import 'package:reeder/features/source_list/widgets/source_item.dart';
 import 'package:reeder/features/source_list/widgets/source_section.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
@@ -141,10 +142,38 @@ void main() {
         olderId);
   });
 
+  testWidgets('last 24 hours opens from home and Next stays in range',
+      (tester) async {
+    final db = AppDatabase.instance;
+    final now = DateTime.now();
+    await (db.update(db.feedItems)..where((row) => row.id.equals(unrelatedId)))
+        .write(FeedItemsCompanion(
+            publishedAt: Value(now.subtract(const Duration(days: 2)))));
+    final l10n = await launch(tester);
+    final shortcut = find.widgetWithText(SourceItem, l10n.last24Hours);
+    expect(tester.widget<SourceItem>(shortcut).count, 2);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.last24Hours), findsOneWidget);
+    expect(find.text('Article outside the saved timelines'), findsNothing);
+    await tester.tap(find.text(articleTitle));
+    await tester.pumpAndSettle();
+    await openNext(tester, l10n);
+    expect(tester.widget<ArticleDetailPage>(find.byType(ArticleDetailPage)).articleId,
+        olderId);
+    await openNext(tester, l10n);
+    expect(find.text(l10n.endOfTimeline), findsOneWidget);
+    expect((await ArticleLocalDataSource().getById(unrelatedId))!.isRead, isFalse);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('opens the folder timeline separately from expanding its feeds',
       (tester) async {
     final l10n = await launch(tester);
     final folder = find.byType(SourceSection);
+    await tester.ensureVisible(folder);
+    await tester.pumpAndSettle();
     await tester.tap(find.descendant(
         of: folder, matching: find.bySemanticsLabel(l10n.collapseFolder)));
     await tester.pumpAndSettle();
@@ -154,6 +183,32 @@ void main() {
     expect(find.byType(ArticleListPage), findsOneWidget);
     expect(find.text(folderTitle), findsOneWidget);
     expect(find.text(articleTitle), findsOneWidget);
+  });
+
+  testWidgets('a feed pinned from More stays accessible with Feeds collapsed',
+      (tester) async {
+    final l10n = await launch(tester);
+    final row = find.widgetWithText(SourceItem, feedTitle);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: row, matching: find.bySemanticsLabel(l10n.moreActions)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.pinToHome));
+    await tester.pumpAndSettle();
+    final feeds = find.text(l10n.feeds.toUpperCase());
+    await tester.ensureVisible(feeds);
+    await tester.pumpAndSettle();
+    await tester.tap(feeds);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.pinned.toUpperCase()), findsOneWidget);
+    expect(find.byType(SourceSection), findsNothing);
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(feedTitle));
+    await tester.pumpAndSettle();
+    expect(find.text(articleTitle), findsOneWidget);
+    expect(find.text('Article outside the saved timelines'), findsNothing);
   });
 
   testWidgets('empty subscriptions offer a single add action', (tester) async {
@@ -169,6 +224,8 @@ void main() {
       'folder bulk read identifies its scope and leaves other feeds unread',
       (tester) async {
     final l10n = await launch(tester);
+    await tester.ensureVisible(find.byType(SourceSection));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(folderTitle));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(

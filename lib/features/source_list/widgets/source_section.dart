@@ -18,6 +18,7 @@ class SourceSection extends StatelessWidget {
     required this.onToggleExpanded,
     this.iconName,
     this.showIcon = true,
+    this.showCount = true,
     this.onLongPressAt,
   });
 
@@ -26,6 +27,7 @@ class SourceSection extends StatelessWidget {
   final bool isExpanded;
   final int unreadCount;
   final bool showIcon;
+  final bool showCount;
   final VoidCallback onTap;
   final VoidCallback onToggleExpanded;
   final ValueChanged<Offset>? onLongPressAt;
@@ -83,7 +85,7 @@ class SourceSection extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (unreadCount > 0)
+                      if (showCount && unreadCount > 0)
                         Text('$unreadCount',
                             style: theme.typography.caption
                                 .copyWith(color: theme.accentColor)),

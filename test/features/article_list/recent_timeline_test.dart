@@ -1,0 +1,208 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/app.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/models/feed_item.dart';
+import 'package:reeder/features/article_detail/article_detail_controller.dart';
+import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/source_list/source_list_controller.dart';
+import 'package:reeder/features/source_list/source_list_page.dart';
+import 'package:reeder/features/source_list/widgets/source_item.dart';
+import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
+
+void main() {
+  late AppDatabase db;
+  late ProviderContainer container;
+  late DateTime now;
+  final recent = articleListControllerProvider('recent');
+  const day = Duration(hours: 24);
+  const second = Duration(seconds: 1);
+
+  setUp(() async {
+    await AppDatabase.initializeForTesting();
+    db = AppDatabase.instance;
+    now = DateTime.utc(2026, 12, 31, 23, 59, 59);
+    for (final account in [null, 1, 2]) {
+      await db.into(db.feeds).insert(FeedsCompanion.insert(
+            title: 'Feed $account',
+            feedUrl: 'https://example.org/feed',
+            accountId: Value(account),
+            createdAt: now,
+            updatedAt: now,
+          ));
+    }
+    container = ProviderContainer(overrides: [
+      timelineClockProvider.overrideWithValue(() => now),
+    ]);
+  });
+
+  tearDown(() async {
+    container.dispose();
+    await AppDatabase.shutdown();
+  });
+
+  Future<int> add(String title, DateTime date,
+          {bool read = false,
+          int? account,
+          ContentType type = ContentType.article}) =>
+      db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+            feedId: (account ?? 0) + 1,
+            accountId: Value(account),
+            title: title,
+            url: 'https://example.org/$title',
+            publishedAt: date,
+            fetchedAt: now,
+            createdAt: now,
+            isRead: Value(read),
+            contentType: Value(type),
+          ));
+
+  Future<void> openHome(WidgetTester tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const ReederApp(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  List<String> titles() => container
+      .read(recent)
+      .requireValue
+      .items
+      .map((row) => row.title)
+      .toList();
+
+  testWidgets('home badge, next and re-entry respect exact rolling boundaries',
+      (tester) async {
+    final edge = await add('Edge', now.subtract(day));
+    await add('Past', now.subtract(day + second));
+    await add('Read', now.subtract(const Duration(hours: 8)), read: true);
+    final latest = await add('Latest', now, type: ContentType.audio);
+    await add('Future', now.add(second), type: ContentType.video);
+    await add('Inactive', now, account: 1);
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final shortcut = find.widgetWithText(SourceItem, text.last24Hours);
+    expect(tester.widget<SourceItem>(shortcut).count, 2);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(find.text(text.last24Hours), findsOneWidget);
+    expect(titles(), ['Latest', 'Edge']);
+    Future<int?> next(int id) => container
+        .read(articleDetailControllerProvider((id, 'recent')).notifier)
+        .loadNextArticle();
+    expect(await next(latest), edge);
+    expect(await next(edge), isNull);
+    await container.read(settingsProvider.notifier).toggleHideReadArticles();
+    await container.read(settingsProvider.notifier).setSortOrder('oldest');
+    await tester.pumpAndSettle();
+    expect(titles(), ['Edge', 'Read', 'Latest']);
+    expect(await next(latest), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    now = now.add(second);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(titles(), ['Read', 'Latest', 'Future']);
+  });
+
+  testWidgets('paging holds its snapshot over midnight and reload advances it',
+      (tester) async {
+    await add('Boundary', now.subtract(day));
+    for (var i = 0; i < 60; i++) {
+      await add('Item $i', now);
+    }
+    await add('Tomorrow', now.add(second));
+    await openHome(tester);
+    container.listen(recent, (_, __) {});
+    await tester.pumpAndSettle();
+    final controller = container.read(recent.notifier);
+    expect(titles(), hasLength(30));
+    now = now.add(second);
+    await controller.loadMore();
+    await controller.loadMore();
+    expect(titles(), [for (var i = 59; i >= 0; i--) 'Item $i', 'Boundary']);
+    await controller.reload();
+    await controller.loadMore();
+    await controller.loadMore();
+    expect(titles(), ['Tomorrow', for (var i = 59; i >= 0; i--) 'Item $i']);
+  });
+
+  testWidgets(
+      'batch read only consumes the active account in the visible window',
+      (tester) async {
+    await db.into(db.syncAccounts).insert(SyncAccountsCompanion.insert(
+          serviceType: 0,
+          isActive: const Value(true),
+          createdAt: now,
+        ));
+    for (var i = 0; i < 205; i++) {
+      await add('Inside $i', now, account: 1);
+    }
+    await add('Outside', now.subtract(day + second), account: 1);
+    await add('Future', now.add(second), account: 1);
+    await add('Other', now, account: 2);
+    await add('Local', now);
+    container.listen(settingsProvider, (_, __) {});
+    container.listen(sourceListControllerProvider, (_, __) {});
+    container.listen(recent, (_, __) {});
+    await tester.pumpAndSettle();
+    expect(titles(), hasLength(30));
+    expect(await container.read(recentUnreadCountProvider.future), 205);
+    await container.read(recent.notifier).markAllAsRead();
+    expect(titles(), isEmpty);
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.where((row) => !row.isRead).map((row) => row.title),
+        unorderedEquals(['Outside', 'Future', 'Other', 'Local']));
+    expect(await container.read(recentUnreadCountProvider.future), 0);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('bulk read excludes both aged-out items and newly eligible items',
+      (tester) async {
+    final expired = await add('Aged out', now.subtract(day));
+    final visible = await add('Still in range', now);
+    final future = await add('Not shown yet', now.add(second));
+    await openHome(tester);
+    container.listen(recent, (_, __) {});
+    await tester.pumpAndSettle();
+    expect(titles(), ['Still in range', 'Aged out']);
+    now = now.add(second);
+    await container.read(recent.notifier).markAllAsRead();
+    final rows = await db.select(db.feedItems).get();
+    expect({for (final item in rows) item.id: item.isRead},
+        {expired: false, visible: true, future: false});
+    expect(titles(), ['Not shown yet']);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('only the shortcut badge advances with time, respecting expiry',
+      (tester) async {
+    await add('Old', now.subtract(const Duration(hours: 4)));
+    await add('Later', now.add(second));
+    final repo = container.read(articleRepositoryProvider);
+    final since = now.subtract(const Duration(hours: 2));
+    expect(await repo.recentUnreadCount(now, since: since), 0);
+    expect(
+        await repo.getTimelinePage(
+            offset: 0,
+            limit: 30,
+            oldestFirst: false,
+            unreadOnly: false,
+            since: since,
+            recentAsOf: now),
+        isEmpty);
+    await openHome(tester);
+    final sources = container.read(sourceListControllerProvider).requireValue;
+    expect(await container.read(recentUnreadCountProvider.future), 1);
+    now = now.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(await container.read(recentUnreadCountProvider.future), 2);
+    expect(container.read(sourceListControllerProvider).requireValue,
+        same(sources));
+  });
+}

@@ -13,6 +13,7 @@ import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
+import '../article_list/article_list_controller.dart';
 import '../source_list/source_list_controller.dart';
 
 /// Provider family for article detail controllers, keyed by
@@ -283,8 +284,16 @@ class ArticleDetailController
         ? null
         : await _ref.read(accountSwitchProvider.notifier).resolve();
     if (!mounted) return null;
+    DateTime? recentAsOf;
+    if (timelineId == 'recent') {
+      final list = articleListControllerProvider(timelineId);
+      recentAsOf = _ref.exists(list)
+          ? _ref.read(list.notifier).recentAsOf
+          : _ref.read(timelineClockProvider)();
+    }
     return _articleRepo.getNextArticleId(
       articleId,
+      recentAsOf: recentAsOf,
       oldestFirst: _ref.read(sortOrderProvider) == SortOrder.oldest,
       unreadOnly: _ref.read(hideReadArticlesProvider),
       since: _ref.read(timelineSinceProvider),

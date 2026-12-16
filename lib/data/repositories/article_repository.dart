@@ -112,6 +112,9 @@ class ArticleRepository {
     return _localDs.unreadCountForFeed(feedId, accountId: accountId);
   }
 
+  Future<int> recentUnreadCount(DateTime asOf, {int? accountId, DateTime? since}) =>
+      _localDs.recentUnreadCount(asOf, accountId: accountId, since: since);
+
   Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
     int? accountId,
     DateTime? since,
@@ -176,11 +179,13 @@ class ArticleRepository {
     int? tagId,
     FeedItem? after,
     DateTime? since,
+    DateTime? recentAsOf,
     bool includeContent = false,
   }) {
     return _localDs.getTimelinePage(
       after: after,
       since: since,
+      recentAsOf: recentAsOf,
       includeContent: includeContent,
       offset: offset,
       limit: limit,
@@ -201,12 +206,14 @@ class ArticleRepository {
     bool oldestFirst = false,
     bool unreadOnly = false,
     DateTime? since,
+    DateTime? recentAsOf,
   }) {
     return _localDs.getNextArticleId(
       currentId,
       oldestFirst: oldestFirst,
       unreadOnly: unreadOnly,
       since: since,
+      recentAsOf: recentAsOf,
       timelineId: timelineId,
       accountId: accountId,
     );

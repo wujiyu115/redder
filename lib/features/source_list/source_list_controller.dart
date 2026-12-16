@@ -28,6 +28,21 @@ final sourceListControllerProvider =
   },
 );
 
+// Only the rolling badge needs a timer. Do not reload the subscription tree.
+final recentUnreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  final sources = ref.watch(sourceListControllerProvider).asData?.value;
+  if (sources == null) return 0;
+  final timer = Timer(const Duration(minutes: 1), ref.invalidateSelf);
+  ref.onCancel(timer.cancel);
+  ref.onResume(ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(articleRepositoryProvider).recentUnreadCount(
+        ref.read(timelineClockProvider)(),
+        accountId: sources.accountId,
+        since: ref.watch(timelineSinceProvider),
+      );
+});
+
 /// Provider for the feed repository.
 final feedRepositoryProvider = Provider<FeedRepository>((ref) {
   return FeedRepository();
@@ -214,6 +229,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // state after dispose throws in debug builds.
       if (!mounted) return;
       state = AsyncValue.data(SourceListState(
+        accountId: accountId,
         feeds: feeds,
         folders: folders,
         tags: tags,
@@ -619,6 +635,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
 
 /// State for the source list page.
 class SourceListState {
+  final int? accountId;
   final List<Feed> feeds;
   final List<Folder> folders;
   final List<Tag> tags;
@@ -642,6 +659,7 @@ class SourceListState {
   int get videosUnreadCount => unreadByContentType[ContentType.video] ?? 0;
 
   const SourceListState({
+    this.accountId,
     required this.feeds,
     required this.folders,
     required this.tags,

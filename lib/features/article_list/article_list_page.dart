@@ -616,6 +616,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
   String _resolveTitle(String timelineId, AppLocalizations l10n, SourceListState? sources) {
     if (timelineId == 'all' || timelineId == 'unread') return l10n.timeline;
+    if (timelineId == 'recent') return l10n.last24Hours;
     if (timelineId == 'articles') return l10n.timelineArticles;
     if (timelineId == 'podcasts') return l10n.podcasts;
     if (timelineId == 'videos') return l10n.videos;

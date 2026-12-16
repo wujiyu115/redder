@@ -34,7 +34,9 @@ final filterTimelineProvider = StateNotifierProvider.family<
 class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
   AppDatabase get _db => AppDatabase.instance;
 
-  FiltersNotifier(Ref ref) : super(const AsyncValue.loading()) {
+  final Ref _ref;
+
+  FiltersNotifier(this._ref) : super(const AsyncValue.loading()) {
     _load();
   }
 
@@ -58,6 +60,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     List<String> feedTypes = const [],
     bool matchWholeWord = false,
   }) async {
+    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
     final allFilters = await _db.select(_db.filters).get();
     final maxOrder = allFilters.isEmpty
         ? 0
@@ -67,6 +70,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     final id = await _db.into(_db.filters).insert(
           FiltersCompanion.insert(
             name: name,
+            accountId: Value(accountId),
             includeKeywords: Value(jsonEncode(includeKeywords)),
             excludeKeywords: Value(jsonEncode(excludeKeywords)),
             mediaTypes: Value(jsonEncode(mediaTypes)),
@@ -81,7 +85,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     final filter = await (_db.select(_db.filters)
           ..where((t) => t.id.equals(id)))
         .getSingle();
-    await _load();
+    await _refreshHome(id);
     return filter;
   }
 
@@ -105,12 +109,18 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
       matchWholeWord: Value(matchWholeWord),
       updatedAt: Value(DateTime.now()),
     ));
-    await _load();
+    await _refreshHome(filterId);
   }
 
   /// Deletes a filter by ID.
   Future<void> deleteFilter(int filterId) async {
     await (_db.delete(_db.filters)..where((t) => t.id.equals(filterId))).go();
+    await _refreshHome(filterId);
+  }
+
+  Future<void> _refreshHome(int filterId) async {
+    _ref.invalidate(filterByIdProvider(filterId));
+    _ref.invalidate(sourceListControllerProvider);
     await _load();
   }
 

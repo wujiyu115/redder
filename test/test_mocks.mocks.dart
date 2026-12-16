@@ -1939,6 +1939,24 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
       ) as _i12.Future<int>);
 
   @override
+  _i12.Future<int> recentUnreadCount(
+    DateTime? asOf, {
+    int? accountId,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #recentUnreadCount,
+          [asOf],
+          {
+            #accountId: accountId,
+            #since: since,
+          },
+        ),
+        returnValue: _i12.Future<int>.value(0),
+      ) as _i12.Future<int>);
+
+  @override
   _i12.Future<
       ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
     int? accountId,
@@ -2042,6 +2060,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     int? tagId,
     _i4.FeedItem? after,
     DateTime? since,
+    DateTime? recentAsOf,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -2059,6 +2078,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #tagId: tagId,
             #after: after,
             #since: since,
+            #recentAsOf: recentAsOf,
             #includeContent: includeContent,
           },
         ),
@@ -2073,6 +2093,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     bool? oldestFirst = false,
     bool? unreadOnly = false,
     DateTime? since,
+    DateTime? recentAsOf,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -2084,6 +2105,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #oldestFirst: oldestFirst,
             #unreadOnly: unreadOnly,
             #since: since,
+            #recentAsOf: recentAsOf,
           },
         ),
         returnValue: _i12.Future<int?>.value(),
@@ -3201,6 +3223,24 @@ class MockArticleLocalDataSource extends _i1.Mock
       ) as _i12.Future<int>);
 
   @override
+  _i12.Future<int> recentUnreadCount(
+    DateTime? asOf, {
+    int? accountId,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #recentUnreadCount,
+          [asOf],
+          {
+            #accountId: accountId,
+            #since: since,
+          },
+        ),
+        returnValue: _i12.Future<int>.value(0),
+      ) as _i12.Future<int>);
+
+  @override
   _i12.Future<
       ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
     int? accountId,
@@ -3282,6 +3322,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     int? tagId,
     _i4.FeedItem? after,
     DateTime? since,
+    DateTime? recentAsOf,
     bool? includeContent = false,
   }) =>
       (super.noSuchMethod(
@@ -3299,6 +3340,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #tagId: tagId,
             #after: after,
             #since: since,
+            #recentAsOf: recentAsOf,
             #includeContent: includeContent,
           },
         ),
@@ -3408,6 +3450,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     bool? oldestFirst = false,
     bool? unreadOnly = false,
     DateTime? since,
+    DateTime? recentAsOf,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3419,6 +3462,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #oldestFirst: oldestFirst,
             #unreadOnly: unreadOnly,
             #since: since,
+            #recentAsOf: recentAsOf,
           },
         ),
         returnValue: _i12.Future<int?>.value(),

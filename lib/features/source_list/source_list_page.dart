@@ -24,7 +24,9 @@ import '../../shared/widgets/reeder_more_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_switch.dart';
+import '../article_list/article_list_controller.dart';
 import '../filter/filter_controller.dart';
+import 'home_layout.dart';
 import 'source_list_controller.dart';
 import 'widgets/source_section.dart';
 import 'widgets/source_item.dart';
@@ -84,7 +86,11 @@ class SourceListPage extends ConsumerWidget {
         ],
       ),
       body: sourceListState.when(
-        data: (state) => _buildContent(context, ref, state, theme),
+        data: (state) => ref.watch(homeLayoutProvider(state.accountId)).when(
+          data: (layout) => _buildContent(context, ref, state, theme, layout),
+          loading: () => const ShimmerLoading(compact: false),
+          error: (e, _) => Center(child: Text(l10n.errorWithMessage(e.toString()))),
+        ),
         loading: () => const ShimmerLoading(compact: false),
         error: (e, _) => Center(child: Text(l10n.errorWithMessage(e.toString()))),
       ),
@@ -96,8 +102,41 @@ class SourceListPage extends ConsumerWidget {
     WidgetRef ref,
     SourceListState state,
     ReederThemeData theme,
+    HomeLayout layout,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    final expanded = layout.expanded;
+    _SourceRow header(HomeSection section, String title, {Widget? trailing}) =>
+        _SourceRow.header(
+          title: title,
+          trailing: trailing,
+          expanded: expanded(section),
+          onTap: () => _saveLayout(ref, layout.toggleSection(section)),
+        );
+    _SourceRow filterRow(Filter filter) => _SourceRow.filter(
+          filter: filter,
+          onTap: () => context.push('/timeline/filter_${filter.id}'),
+          onLongPressAt: (position) =>
+              _showFilterContextMenu(context, ref, filter, theme, position),
+        );
+
+    // Only resolve saved timelines, including feeds inside collapsed folders.
+    final pins = layout.pins;
+    final pinned = <String, _SourceRow>{};
+    if (pins.isNotEmpty) {
+      for (final feed in state.feeds) {
+        final id = 'feed_${feed.id}';
+        if (pins.contains(id)) pinned[id] = _SourceRow.feed(feed: feed, pinned: true);
+      }
+      for (final folder in state.folders) {
+        final id = 'folder_${folder.id}';
+        if (pins.contains(id)) pinned[id] = _SourceRow.folder(folder: folder, pinned: true);
+      }
+      for (final filter in state.filters) {
+        final id = 'filter_${filter.id}';
+        if (pins.contains(id)) pinned[id] = filterRow(filter);
+      }
+    }
 
     // The builder mounts only the rows around the viewport, including feeds
     // within expanded folders.
@@ -114,17 +153,57 @@ class SourceListPage extends ConsumerWidget {
               ? null
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
+    final shortcuts = <_SourceRow>[
+      header(HomeSection.reading, l10n.reading),
+      if (expanded(HomeSection.reading)) ...[
+        _SourceRow.home(
+          icon: Icon(CupertinoIcons.calendar, color: theme.iconColor, size: 18),
+          title: l10n.last24Hours,
+          onTap: () {
+            ref.invalidate(articleListControllerProvider('recent'));
+            context.push('/timeline/recent');
+          },
+          recent: true,
+        ),
+        _SourceRow.home(
+          icon: Icon(CupertinoIcons.circle_filled, color: theme.accentColor, size: 12),
+          title: l10n.unread,
+          count: state.totalUnreadCount,
+          onTap: () => context.push('/timeline/unread'),
+        ),
+        for (final tag in state.tags.where(isReadingShortcut)) tagRow(tag),
+      ],
+      header(HomeSection.content, l10n.contentTypes),
+      if (expanded(HomeSection.content)) ...[
+        _SourceRow.home(
+          icon: Icon(CupertinoIcons.doc_text, size: 18, color: theme.iconColor),
+          title: l10n.articles,
+          count: state.articlesUnreadCount,
+          onTap: () => context.push('/timeline/articles'),
+        ),
+        _SourceRow.home(
+          icon: Icon(CupertinoIcons.headphones, size: 18, color: theme.iconColor),
+          title: l10n.podcasts,
+          count: state.podcastsUnreadCount,
+          onTap: () => context.push('/timeline/podcasts'),
+        ),
+        _SourceRow.home(
+          icon: Icon(CupertinoIcons.play_rectangle, size: 18, color: theme.iconColor),
+          title: l10n.videos,
+          count: state.videosUnreadCount,
+          onTap: () => context.push('/timeline/videos'),
+        ),
+      ],
+      if (pinned.isNotEmpty) ...[
+        header(HomeSection.pinned, l10n.pinned),
+        if (expanded(HomeSection.pinned))
+          for (final id in pins)
+            if (pinned[id] case final row?) row,
+      ],
+    ];
     final rows = <_SourceRow>[
-      _SourceRow.header(title: l10n.reading),
-      _SourceRow.home(
-        icon: Icon(CupertinoIcons.circle_filled, color: theme.accentColor, size: 12),
-        title: l10n.unread,
-        count: state.totalUnreadCount,
-        onTap: () => context.push('/timeline/unread'),
-      ),
-      for (final tag in state.tags.where(isReadingShortcut)) tagRow(tag),
-      _SourceRow.header(
-        title: l10n.feeds,
+      if (hasFeeds) ...shortcuts,
+      header(HomeSection.feeds, l10n.feeds,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -138,6 +217,8 @@ class SourceListPage extends ConsumerWidget {
               context, position, {
                 if (hasFeeds)
                   (state.hideRead ? l10n.showAllFeeds : l10n.onlyUnreadFeeds): controller.toggleHideRead,
+                (layout.showCounts ? l10n.hideHomeCounts : l10n.showHomeCounts):
+                    () => _saveLayout(ref, layout.toggleCounts()),
                 l10n.newFolder: () => _showCreateFolderDialog(context, ref, theme),
               },
             )),
@@ -150,74 +231,54 @@ class SourceListPage extends ConsumerWidget {
           trailing: ReederButton.filled(label: l10n.addFeed,
             onPressed: () => _showAddFeedDialog(context)),
         )
-      else if (state.hideRead && state.totalUnreadCount == 0)
+      else if (expanded(HomeSection.feeds) && state.hideRead && state.totalUnreadCount == 0)
         _SourceRow.feedMessage(
           title: l10n.noUnreadFeeds,
           trailing: ReederButton.text(label: l10n.showAllFeeds,
             onPressed: controller.toggleHideRead),
         ),
-      for (final folder in state.folders)
-        if (!state.hideRead || folder.unreadCount > 0) ...[
-          _SourceRow.folder(folder: folder),
-          if (folder.isExpanded)
-            for (final feed in state.feedsByFolder[folder.id] ?? const <Feed>[])
-              if (!state.hideRead || feed.unreadCount > 0)
-                _SourceRow.feed(feed: feed, indented: true),
-        ],
-      for (final feed in state.rootFeeds)
-        if (!state.hideRead || feed.unreadCount > 0)
-          _SourceRow.feed(feed: feed),
-      _SourceRow.header(title: l10n.contentTypes),
-      _SourceRow.home(
-        icon: const Icon(CupertinoIcons.doc_text, size: 18),
-        title: l10n.articles,
-        count: state.articlesUnreadCount,
-        onTap: () => context.push('/timeline/articles'),
-      ),
-      _SourceRow.home(
-        icon: const Icon(CupertinoIcons.headphones, size: 18),
-        title: l10n.podcasts,
-        count: state.podcastsUnreadCount,
-        onTap: () => context.push('/timeline/podcasts'),
-      ),
-      _SourceRow.home(
-        icon: const Icon(CupertinoIcons.play_rectangle, size: 18),
-        title: l10n.videos,
-        count: state.videosUnreadCount,
-        onTap: () => context.push('/timeline/videos'),
-      ),
-      _SourceRow.header(
-        title: l10n.tags,
+      if (expanded(HomeSection.feeds)) ...[
+        for (final folder in state.folders)
+          if (!state.hideRead || folder.unreadCount > 0) ...[
+            _SourceRow.folder(folder: folder),
+            if (folder.isExpanded)
+              for (final feed in state.feedsByFolder[folder.id] ?? const <Feed>[])
+                if (!state.hideRead || feed.unreadCount > 0)
+                  _SourceRow.feed(feed: feed, indented: true),
+          ],
+        for (final feed in state.rootFeeds)
+          if (!state.hideRead || feed.unreadCount > 0)
+            _SourceRow.feed(feed: feed),
+      ],
+      if (!hasFeeds) ...shortcuts,
+      header(HomeSection.tags, l10n.tags,
         trailing: ReederMoreButton(onPressed: (position) => _showSectionMenu(
           context, position, {
             l10n.newTag: () => _showCreateTagDialog(context, ref, theme),
           },
         )),
       ),
-      for (final tag in state.tags.where((tag) => !isReadingShortcut(tag))) tagRow(tag),
-      _SourceRow.header(
-        title: l10n.filters,
+      if (expanded(HomeSection.tags))
+        for (final tag in state.tags.where((tag) => !isReadingShortcut(tag))) tagRow(tag),
+      header(HomeSection.filters, l10n.filters,
         trailing: ReederMoreButton(onPressed: (position) => _showSectionMenu(
           context, position, {
             l10n.newFilter: () => context.push('/filter/new'),
           },
         )),
       ),
-      for (final filter in state.filters)
-        _SourceRow.filter(
-          filter: filter,
-          onTap: () => context.push('/timeline/filter_${filter.id}'),
-          onLongPressAt: (position) =>
-              _showFilterContextMenu(context, ref, filter, theme, position),
-        ),
+      if (expanded(HomeSection.filters))
+        for (final filter in state.filters) filterRow(filter),
       const _SourceRow.bottomPadding(),
     ];
 
     return ListView.builder(
+      // The empty library moves Add Feed above the reading shortcuts.
+      key: ValueKey((state.accountId, hasFeeds)),
       padding: EdgeInsets.zero,
       itemCount: rows.length,
       itemBuilder: (context, index) =>
-          _buildRow(context, ref, rows[index], state, theme, l10n),
+          _buildRow(context, ref, rows[index], state, theme, layout.showCounts),
     );
   }
 
@@ -227,11 +288,21 @@ class SourceListPage extends ConsumerWidget {
     _SourceRow row,
     SourceListState state,
     ReederThemeData theme,
-    AppLocalizations l10n,
+    bool showCounts,
   ) {
     switch (row.type) {
       case _SourceRowType.header:
-        return ReederSectionHeader(title: row.title!, trailing: row.trailing);
+        return ReederSectionHeader(
+          title: row.title!,
+          trailing: row.trailing,
+          expanded: row.expanded,
+          onToggle: row.onTap,
+          padding: const EdgeInsets.only(
+            left: AppDimensions.listItemPaddingH,
+            right: AppDimensions.spacingS,
+            top: AppDimensions.spacingM,
+          ),
+        );
 
       case _SourceRowType.feedMessage:
         return Padding(
@@ -247,35 +318,55 @@ class SourceListPage extends ConsumerWidget {
         );
 
       case _SourceRowType.home:
-        return SourceItem(
-          icon: row.icon,
-          title: row.title!,
-          count: row.count,
-          onTap: row.onTap,
-        );
+        SourceItem shortcut(int count) => SourceItem(
+              icon: row.icon,
+              title: row.title!,
+              count: count,
+              showCount: showCounts,
+              onTap: row.onTap,
+            );
+        if (!row.recent) return shortcut(row.count);
+        return Consumer(builder: (_, ref, __) =>
+            shortcut(ref.watch(recentUnreadCountProvider).valueOrNull ?? 0));
 
       case _SourceRowType.folder:
+        final folder = row.folder!;
+        void open() => context.push('/timeline/folder_${folder.id}');
+        void menu(Offset position) => _showFolderContextMenu(
+              context, ref, folder, theme, position,
+            );
+        if (row.pinned) {
+          return SourceItem(
+            icon: Icon(CupertinoIcons.folder, size: 18, color: theme.iconColor),
+            title: folder.name,
+            count: folder.unreadCount,
+            showCount: showCounts,
+            dimWhenRead: true,
+            onTap: open,
+            onLongPressAt: menu,
+          );
+        }
         return SourceSection(
-          key: ValueKey(row.folder!.id),
-          title: row.folder!.name,
-          iconName: row.folder!.iconName,
+          key: ValueKey(folder.id),
+          title: folder.name,
+          iconName: folder.iconName,
           showIcon: ref.watch(showFolderIconsProvider),
-          isExpanded: row.folder!.isExpanded,
-          unreadCount: row.folder!.unreadCount,
-          onTap: () => context.push('/timeline/folder_${row.folder!.id}'),
-          onToggleExpanded: () => ref.read(sourceListControllerProvider.notifier).toggleFolderExpanded(row.folder!.id),
-          onLongPressAt: (position) => _showFolderContextMenu(
-            context, ref, row.folder!, theme, position,
-          ),
+          isExpanded: folder.isExpanded,
+          unreadCount: folder.unreadCount,
+          showCount: showCounts,
+          onTap: open,
+          onToggleExpanded: () => ref.read(sourceListControllerProvider.notifier).toggleFolderExpanded(folder.id),
+          onLongPressAt: menu,
         );
 
       case _SourceRowType.feed:
         final feed = row.feed!;
         return SourceItem(
-          key: ValueKey(('feed', feed.id)),
+          key: ValueKey((row.pinned ? 'pin' : 'feed', feed.id)),
           title: feed.title,
           iconUrl: feed.iconUrl,
           count: feed.unreadCount,
+          showCount: showCounts,
           dimWhenRead: true,
           indented: row.indented,
           onTap: () => context.push('/timeline/feed_${feed.id}'),
@@ -289,6 +380,7 @@ class SourceListPage extends ConsumerWidget {
           icon: row.icon,
           title: row.title!,
           count: row.tag!.itemCount,
+          showCount: showCounts,
           onTap: row.onTap,
           onLongPressAt: row.onLongPressAt,
         );
@@ -307,8 +399,43 @@ class SourceListPage extends ConsumerWidget {
     }
   }
 
-  /// Builds the "New X" accent-colored tappable row used for new
-  /// folder / tag / filter buttons.
+  Future<void> _saveLayout(WidgetRef ref, Future<void> save) async {
+    final context = ref.context;
+    try {
+      await save;
+      if (context.mounted) ref.invalidate(homeLayoutProvider);
+    } catch (_) {
+      if (context.mounted) {
+        ReederToast.show(context, AppLocalizations.of(context)!.homeSaveFailed,
+            isError: true);
+      }
+    }
+  }
+
+  Future<String?> _showSourceMenu(BuildContext context, WidgetRef ref,
+      Offset position, String timeline, List<ReederPopupMenuItem> items) async {
+    final l10n = AppLocalizations.of(context)!;
+    final source = ref.read(sourceListControllerProvider);
+    if (!source.hasValue) return null;
+    final scope = source.requireValue.accountId;
+    final layout = ref.read(homeLayoutProvider(scope)).requireValue;
+    final pinned = layout.pins.contains(timeline);
+    final selected = await ReederPopupMenu.show(
+      context: context,
+      position: position,
+      items: [
+        ReederPopupMenuItem(id: 'pin', label: pinned ? l10n.unpin : l10n.pinToHome),
+        ...items,
+      ],
+    );
+    if (!context.mounted || selected == null) return null;
+    final current = ref.read(sourceListControllerProvider).valueOrNull;
+    if (current == null || current.accountId != scope) return null;
+    if (selected != 'pin') return selected;
+    await _saveLayout(ref, layout.setPinned(timeline, !pinned));
+    return null;
+  }
+
   Future<void> _showSectionMenu(BuildContext context, Offset position,
       Map<String, VoidCallback> actions) async {
     final selected = await ReederPopupMenu.show(
@@ -354,10 +481,8 @@ class SourceListPage extends ConsumerWidget {
     Offset position,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final selected = await ReederPopupMenu.show(
-      context: context,
-      position: position,
-      items: [
+    final selected = await _showSourceMenu(
+      context, ref, position, 'filter_${filter.id}', [
         ReederPopupMenuItem(
           id: 'edit',
           label: l10n.editFilter,
@@ -405,12 +530,7 @@ class SourceListPage extends ConsumerWidget {
             label: l10n.delete,
             isDestructive: true,
             onPressed: () {
-              ref
-                  .read(filtersProvider.notifier)
-                  .deleteFilter(filter.id);
-              ref
-                  .read(sourceListControllerProvider.notifier)
-                  .reload();
+              ref.read(filtersProvider.notifier).deleteFilter(filter.id);
             },
           ),
         ],
@@ -429,10 +549,8 @@ class SourceListPage extends ConsumerWidget {
     Offset position,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final selected = await ReederPopupMenu.show(
-      context: context,
-      position: position,
-      items: [
+    final selected = await _showSourceMenu(
+      context, ref, position, 'feed_${feed.id}', [
         ReederPopupMenuItem(
           id: 'settings',
           label: l10n.feedSettings,
@@ -628,10 +746,8 @@ class SourceListPage extends ConsumerWidget {
     Offset position,
   ) async {
     final l10n = AppLocalizations.of(context)!;
-    final selected = await ReederPopupMenu.show(
-      context: context,
-      position: position,
-      items: [
+    final selected = await _showSourceMenu(
+      context, ref, position, 'folder_${folder.id}', [
         ReederPopupMenuItem(
           id: 'rename',
           label: l10n.rename,
@@ -954,10 +1070,13 @@ class _SourceRow {
   final String? title;
   final Widget? icon;
   final int count;
+  final bool recent;
   final VoidCallback? onTap;
   final ValueChanged<Offset>? onLongPressAt;
   final Folder? folder;
   final bool indented;
+  final bool pinned;
+  final bool expanded;
   final Feed? feed;
   final Tag? tag;
   final Filter? filter;
@@ -968,36 +1087,43 @@ class _SourceRow {
     this.title,
     this.icon,
     this.count = 0,
+    this.recent = false,
     this.onTap,
     this.onLongPressAt,
     this.folder,
     this.indented = false,
+    this.pinned = false,
+    this.expanded = true,
     this.feed,
     this.tag,
     this.filter,
     this.trailing,
   });
 
-  const _SourceRow.header({required String title, Widget? trailing})
-      : this._(type: _SourceRowType.header, title: title, trailing: trailing);
+  const _SourceRow.header({required String title, Widget? trailing,
+      required bool expanded, required VoidCallback onTap})
+      : this._(type: _SourceRowType.header, title: title, trailing: trailing,
+            expanded: expanded, onTap: onTap);
   const _SourceRow.feedMessage({required String title, required Widget trailing})
       : this._(type: _SourceRowType.feedMessage, title: title, trailing: trailing);
   const _SourceRow.home({
     required Widget icon,
     required String title,
     int count = 0,
+    bool recent = false,
     VoidCallback? onTap,
   }) : this._(
           type: _SourceRowType.home,
+          recent: recent,
           icon: icon,
           title: title,
           count: count,
           onTap: onTap,
         );
-  const _SourceRow.folder({required Folder folder})
-      : this._(type: _SourceRowType.folder, folder: folder);
-  const _SourceRow.feed({required Feed feed, bool indented = false})
-      : this._(type: _SourceRowType.feed, feed: feed, indented: indented);
+  const _SourceRow.folder({required Folder folder, bool pinned = false})
+      : this._(type: _SourceRowType.folder, folder: folder, pinned: pinned);
+  const _SourceRow.feed({required Feed feed, bool indented = false, bool pinned = false})
+      : this._(type: _SourceRowType.feed, feed: feed, indented: indented, pinned: pinned);
   const _SourceRow.tag({
     required Tag tag,
     required String title,

@@ -51,6 +51,9 @@ class ArticleListController
 
   static const int _pageSize = 30;
   int _loadGeneration = 0;
+  // Anchor the cursor to the same window until the next reload.
+  DateTime? _recentAsOf;
+  DateTime? get recentAsOf => _recentAsOf;
   bool _isLoadingInitial = false;
   bool _isLoadingMore = false;
 
@@ -201,6 +204,7 @@ class ArticleListController
     _log.info('_loadInitial: timelineId=$timelineId');
     final generation = ++_loadGeneration;
     _isLoadingInitial = true;
+    if (timelineId == 'recent') _recentAsOf = _ref.read(timelineClockProvider)();
     _resetFilterCache();
     try {
       final accountId =
@@ -308,10 +312,15 @@ class ArticleListController
         accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
       if (!mounted) return false;
-      if (_ref.read(timelineSinceProvider) != null ||
+      if (timelineId == 'recent' ||
+          _ref.read(timelineSinceProvider) != null ||
           timelineId.startsWith('filter_')) {
-        // A server-wide mark-read would also consume articles hidden by expiry.
+        // Limit remote read updates to IDs inside the visible scope.
         final generation = _loadGeneration;
+        // A long-open list may contain rows that have aged out since opening.
+        final readSince = _recentAsOf == null
+            ? null
+            : _ref.read(timelineClockProvider)().subtract(const Duration(hours: 24));
         FeedItem? cursor;
         var offset = 0;
         while (mounted && generation == _loadGeneration) {
@@ -319,6 +328,7 @@ class ArticleListController
             offset: offset,
             limit: _filterScanStep,
             after: cursor,
+            readSince: readSince,
             accountId: accountId,
             generation: generation,
           );
@@ -396,6 +406,7 @@ class ArticleListController
   /// Loads items based on the timeline type, filtered by active account.
   Future<List<FeedItem>> _loadItems({
     FeedItem? after,
+    DateTime? readSince,
     required int offset,
     required int limit,
     required int? accountId,
@@ -412,7 +423,10 @@ class ArticleListController
       );
     }
 
-    final since = _ref.read(timelineSinceProvider);
+    var since = _ref.read(timelineSinceProvider);
+    if (readSince != null && (since == null || readSince.isAfter(since))) {
+      since = readSince;
+    }
     final hideRead = _ref.read(hideReadArticlesProvider);
     final contentType = switch (timelineId) {
       'articles' => ContentType.article,
@@ -440,12 +454,14 @@ class ArticleListController
         feedIds == null &&
         contentType == null &&
         timelineId != 'all' &&
+        timelineId != 'recent' &&
         timelineId != 'unread') {
       return [];
     }
     return _articleRepo.getTimelinePage(
       after: after,
       since: since,
+      recentAsOf: _recentAsOf,
       limit: limit,
       offset: offset,
       oldestFirst: oldestFirst,
