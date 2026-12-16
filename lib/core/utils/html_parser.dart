@@ -54,6 +54,9 @@ class HtmlParser {
   );
 
   static int wordCount(String html) {
+    if (!html.contains('<') && !html.contains('&')) {
+      return _words.allMatches(html).length;
+    }
     final body = html_parser.parseFragment(html);
     for (final element
         in body.querySelectorAll('script,style,noscript,template,[hidden]')) {

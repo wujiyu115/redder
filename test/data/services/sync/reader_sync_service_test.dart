@@ -38,10 +38,18 @@ class _Reader extends ReaderSyncService {
   }
 
   final batches = <List<String>>[];
+  int inFlight = 0;
+  int peak = 0;
+  String? failPage;
 
   @override
   Future<List<SyncArticle>> getArticlesByIds(List<String> ids) async {
     batches.add(ids);
+    inFlight++;
+    if (inFlight > peak) peak = inFlight;
+    await Future<void>.delayed(Duration.zero);
+    inFlight--;
+    if (ids.first == failPage) throw StateError('Unavailable page');
     return [
       for (final id in ids)
         SyncArticle(
@@ -159,6 +167,7 @@ void main() {
     ];
     reader.unread = List.generate(1000, (i) => '${i + 1}');
     expect((await reader.fullSync()).newArticles, 1000);
+    expect(reader.peak, 2);
     reader.unread = ['1', '2'];
     reader.starred = ['2', '3'];
     final result = await reader.incrementalSync(since: DateTime(2026));
@@ -171,6 +180,32 @@ void main() {
     expect(rows.where((r) => r.isStarred).map((r) => r.title),
         unorderedEquals(['Old 2', 'Old 3']));
     expect((await reader.incrementalSync()).hasChanges, isFalse);
+  });
+
+  test('a failed prefetch keeps committed pages and retries only missing IDs',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Retry',
+          feedUrl: 'https://example.org/retry')
+    ];
+    reader.unread = List.generate(801, (i) => '${i + 1}');
+    reader.failPage = '601';
+    final failed = await reader.fullSync();
+    expect(failed.errors, contains('sync_state'));
+    expect(failed.newArticles, 400);
+    expect(reader.inFlight, 0);
+    reader.batches.clear();
+    reader.failPage = null;
+    final retry = await reader.incrementalSync();
+    expect(retry.errors, isEmpty);
+    expect(retry.newArticles, 401);
+    expect(reader.batches.expand((batch) => batch), reader.unread.skip(400));
+    expect(
+        (await FeedLocalDataSource().getAll(accountId: 1)).single.unreadCount,
+        801);
   });
 
   test(

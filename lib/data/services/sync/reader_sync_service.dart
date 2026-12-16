@@ -690,6 +690,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           );
           continue;
         }
+        if (inserts.isNotEmpty && inserts.length % 100 == 0) {
+          // Let the UI paint during large imports with expensive HTML estimates.
+          await Future<void>.delayed(Duration.zero);
+        }
         final (words, minutes) = HtmlParser.readingEstimate(
           article.audioUrl == null && article.videoUrl == null ? article.content : null,
         );
@@ -818,16 +822,30 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           }
         }
       });
-      final ids = missing.toList();
-      const batchSize = 200;
-      for (var i = 0; i < ids.length; i += batchSize) {
-        final batch = ids.sublist(i, (i + batchSize).clamp(0, ids.length));
-        final fetched = await getArticlesByIds(batch);
-        final counts = await _syncArticles(accountId, DateTime.now(), fetched,
-            preserveStates: false);
-        added += counts.$1;
-        updated += counts.$2;
+      Future<void> store(List<List<SyncArticle>> pages) async {
+        for (final page in pages) {
+          final counts = await _syncArticles(accountId, DateTime.now(), page,
+              preserveStates: false);
+          added += counts.$1;
+          updated += counts.$2;
+        }
       }
+
+      // Fetch at most two pages ahead while committing the last pair in order.
+      final ids = missing.toList();
+      const size = 200;
+      var ready = <List<SyncArticle>>[];
+      for (var i = 0; i < ids.length; i += 2 * size) {
+        final (pages, _) = await (
+          Future.wait([
+            for (var j = i; j < ids.length && j < i + 2 * size; j += size)
+              getArticlesByIds(ids.sublist(j, (j + size).clamp(0, ids.length))),
+          ]),
+          store(ready),
+        ).wait;
+        ready = pages;
+      }
+      await store(ready);
     } catch (e) {
       errors['sync_state'] = e.toString();
     }

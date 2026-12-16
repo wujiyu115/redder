@@ -56,6 +56,11 @@ void main() {
   });
 
   group('wordCount', () {
+    test('plain text fast path agrees with HTML and decodes entities', () {
+      const plain = '播客 Flutter 3.0 — reader’s guide';
+      expect(HtmlParser.wordCount(plain), HtmlParser.wordCount('<p>$plain</p>'));
+      expect(HtmlParser.wordCount('one&nbsp;two'), 2);
+    });
     test('reading estimates count mixed scripts, not markup or hidden text',
         () {
       expect(HtmlParser.readingEstimate('<p>${'中' * 1000}</p>'), (1000, 5));
