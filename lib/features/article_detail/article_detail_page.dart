@@ -281,23 +281,18 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   if (mounted) ref.invalidate(historyProvider);
                 });
               }
-              // Force reader view on entry when requested (e.g. opened from
-              // ViewerType.reader via media_launcher). Applied exactly once,
-              // deferred to a post-frame callback so we don't mutate state
-              // mid-build.
-              if (widget.forceReader &&
-                  !_forceReaderApplied &&
-                  !state.isReaderView) {
+              // An excerpt belongs to the view in which it was saved, even if the feed default changed.
+              if (!_forceReaderApplied && (widget.forceReader || widget.excerptId != null)) {
                 _forceReaderApplied = true;
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  ref
-                      .read(articleDetailControllerProvider(
-                          (widget.articleId, widget.timelineId)).notifier)
-                      .toggleReaderView();
-                });
-              } else if (widget.forceReader && !_forceReaderApplied) {
-                _forceReaderApplied = true;
+                if (state.isReaderView != widget.forceReader) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    final provider = articleDetailControllerProvider((widget.articleId, widget.timelineId));
+                    if (ref.read(provider).valueOrNull?.isReaderView != widget.forceReader) {
+                      ref.read(provider.notifier).toggleReaderView();
+                    }
+                  });
+                }
               }
               return _buildContent(context, state, theme);
             },
@@ -342,7 +337,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
         : const <Excerpt>[];
     final canLocate = highlights.isNotEmpty && !state.isReaderLoading &&
-        (!widget.forceReader || _forceReaderApplied && state.isReaderView);
+        (_target == null || highlights.any((e) => e.id == _target && e.reader == state.isReaderView));
     if (content != _markedSource || highlights != _highlights || (_target != null && canLocate)) {
       _highlights = highlights;
       _markedSource = content;

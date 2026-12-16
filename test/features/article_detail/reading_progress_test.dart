@@ -297,6 +297,9 @@ void main() {
     await db.customStatement(
         "INSERT INTO feed_items(id,feed_id,title,url,audio_url,published_at,fetched_at,created_at) VALUES(2,1,'Talk','https://example.com/show','clip',1,1,1)");
     await saveTimestamp(2, null, 'clip', 1338, 'Interview');
+    // A later change to the feed default must not move an RSS highlight into the reader copy.
+    await db.customStatement('UPDATE feeds SET auto_reader_view=1 WHERE id=1');
+    await db.customStatement("INSERT INTO article_cache(article_id,html) VALUES(1,'<p>Different reader copy</p>')");
     await start(tester);
     final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
     await tester.tap(find.bySemanticsLabel(t.myExcerpts));
