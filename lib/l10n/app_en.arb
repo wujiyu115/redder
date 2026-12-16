@@ -532,7 +532,6 @@
   "sleepTimer": "Sleep Timer",
   "sleepChapter": "End of chapter",
   "sleepEpisode": "End of episode",
-  "sleepCustom": "Custom minutes",
   "sleepCancel": "Cancel timer",
   "episodeQueue": "Play Queue",
   "playNext": "Play next",

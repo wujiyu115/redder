@@ -413,7 +413,6 @@
   "sleepTimer": "睡眠定时",
   "sleepChapter": "本章结束",
   "sleepEpisode": "本集结束",
-  "sleepCustom": "自定义分钟数",
   "sleepCancel": "取消定时",
   "episodeQueue": "播放队列",
   "playNext": "下一集播放",

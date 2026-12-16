@@ -1,11 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
-import '../../shared/widgets/reeder_option_tile.dart';
-import '../../shared/widgets/reeder_slider.dart';
 import 'podcast_controller.dart';
 
 class SleepTimerButton extends ConsumerWidget {
@@ -15,9 +14,6 @@ class SleepTimerButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = AppLocalizations.of(context)!;
     final current = ref.watch(sleepTimerProvider);
-    final hasChapters = ref
-        .watch(podcastControllerProvider.select((s) => s.chapters.isNotEmpty));
-    final presets = [10, 15, 30, 45, 60];
     final label = switch (current?.mode) {
       null => text.sleepTimer,
       SleepMode.episode => text.sleepEpisode,
@@ -25,70 +21,140 @@ class SleepTimerButton extends ConsumerWidget {
       SleepMode.minutes => text.refreshIntervalMin(current!.minutes),
     };
     return ReederButton.text(
-        label: label,
-        onPressed: () async {
-          final episode = ref.read(podcastControllerProvider).audioUrl;
-          final options = {
-            if (current != null) text.sleepCancel: null,
-            for (final minutes in presets)
-              text.refreshIntervalMin(minutes): (
-                mode: SleepMode.minutes,
-                minutes: minutes
+      label: label,
+      onPressed: () async {
+        final episode = ref.read(podcastControllerProvider);
+        final choice =
+            await ReederDialog.show<({SleepMode? mode, int minutes})>(
+          context: context,
+          builder: (_) => _SleepTimerDialog(
+            initialMinutes:
+                current?.mode == SleepMode.minutes ? current!.minutes : 30,
+            hasTimer: current != null,
+            hasChapters: episode.chapters.isNotEmpty,
+          ),
+        );
+        if (!context.mounted ||
+            choice == null ||
+            episode.audioUrl != ref.read(podcastControllerProvider).audioUrl) {
+          return;
+        }
+        ref
+            .read(podcastControllerProvider.notifier)
+            .setSleepTimer(choice.mode, minutes: choice.minutes);
+      },
+    );
+  }
+}
+
+class _SleepTimerDialog extends StatefulWidget {
+  final int initialMinutes;
+  final bool hasTimer;
+  final bool hasChapters;
+
+  const _SleepTimerDialog(
+      {required this.initialMinutes,
+      required this.hasTimer,
+      required this.hasChapters});
+
+  @override
+  State<_SleepTimerDialog> createState() => _SleepTimerDialogState();
+}
+
+class _SleepTimerDialogState extends State<_SleepTimerDialog> {
+  static const _max = 120;
+  late int minutes = widget.initialMinutes;
+  late final ruler =
+      PageController(initialPage: minutes - 1, viewportFraction: 1 / 21);
+
+  @override
+  void dispose() {
+    ruler.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ReederTheme.of(context);
+    final text = AppLocalizations.of(context)!;
+    final value = text.refreshIntervalMin(minutes);
+    Widget shortcut(String label, SleepMode? mode) => ReederButton(
+          label: label,
+          color: mode == null ? theme.destructiveColor : theme.accentColor,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          onPressed: () => Navigator.pop(context, (mode: mode, minutes: 0)),
+        );
+
+    return ReederDialog(
+      width: 320,
+      title: text.sleepTimer,
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        ExcludeSemantics(
+            child: Text(value,
+                style: theme.typography.articleTitle.copyWith(
+                    color: theme.accentColor,
+                    fontFeatures: const [FontFeature.tabularFigures()]))),
+        const SizedBox(height: 12),
+        Semantics(
+          slider: true,
+          label: text.sleepTimer,
+          value: value,
+          increasedValue:
+              minutes < _max ? text.refreshIntervalMin(minutes + 1) : null,
+          decreasedValue:
+              minutes > 1 ? text.refreshIntervalMin(minutes - 1) : null,
+          onIncrease: minutes < _max ? () => ruler.jumpToPage(minutes) : null,
+          onDecrease: minutes > 1 ? () => ruler.jumpToPage(minutes - 2) : null,
+          excludeSemantics: true,
+          child: SizedBox(
+            height: 66,
+            child: Stack(alignment: Alignment.topCenter, children: [
+              PageView.builder(
+                controller: ruler,
+                itemCount: _max,
+                onPageChanged: (index) => setState(() => minutes = index + 1),
+                itemBuilder: (context, index) {
+                  final minute = index + 1;
+                  final major = minute % 5 == 0 || minute == 1;
+                  return Column(children: [
+                    SizedBox(
+                        height: 32,
+                        child: Center(
+                            child: Container(
+                          width: 1.5,
+                          height: major ? 24 : 12,
+                          color: major
+                              ? theme.secondaryTextColor
+                              : theme.tertiaryTextColor,
+                        ))),
+                    if (major)
+                      Expanded(
+                          child: OverflowBox(
+                        maxWidth: 48,
+                        child: Text('$minute',
+                            style: theme.typography.caption
+                                .copyWith(color: theme.secondaryTextColor)),
+                      )),
+                  ]);
+                },
               ),
-            text.sleepCustom: (mode: SleepMode.minutes, minutes: 0),
-            if (hasChapters)
-              text.sleepChapter: (mode: SleepMode.chapter, minutes: 0),
-            text.sleepEpisode: (mode: SleepMode.episode, minutes: 0),
-          };
-          final selected = await ReederDialog.show<String>(
-              context: context,
-              builder: (ctx) => ReederDialog(
-                  title: text.sleepTimer,
-                  content: Column(mainAxisSize: MainAxisSize.min, children: [
-                    for (final entry in options.entries)
-                      ReederOptionTile(
-                          label: entry.key,
-                          isSelected: current == entry.value,
-                          onTap: () => Navigator.pop(ctx, entry.key)),
-                  ]),
-                  actions: [ReederDialogAction(label: text.cancel)]));
-          if (!context.mounted || selected == null) return;
-          final choice = options[selected];
-          int? minutes = choice?.minutes ?? 0;
-          if (selected == text.sleepCustom) {
-            var value = current?.minutes.toDouble() ?? 30.0;
-            if (value == 0) value = 30;
-            minutes = await ReederDialog.show<int>(
-                context: context,
-                builder: (ctx) => StatefulBuilder(
-                    builder: (ctx, update) => ReederDialog(
-                            title: text.sleepCustom,
-                            content: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(text.refreshIntervalMin(value.round())),
-                                  ReederSlider(
-                                      value: value,
-                                      min: 1,
-                                      max: 120,
-                                      divisions: 119,
-                                      onChanged: (v) =>
-                                          update(() => value = v)),
-                                ]),
-                            actions: [
-                              ReederDialogAction(label: text.cancel),
-                              ReederDialogAction(
-                                  label: text.ok, value: value.round())
-                            ])));
-          }
-          if (!context.mounted ||
-              minutes == null ||
-              episode != ref.read(podcastControllerProvider).audioUrl) {
-            return;
-          }
-          ref
-              .read(podcastControllerProvider.notifier)
-              .setSleepTimer(choice?.mode, minutes: minutes);
-        });
+              IgnorePointer(
+                  child: Container(
+                      width: 3, height: 32, color: theme.accentColor)),
+            ]),
+          ),
+        ),
+        if (widget.hasChapters) shortcut(text.sleepChapter, SleepMode.chapter),
+        shortcut(text.sleepEpisode, SleepMode.episode),
+        if (widget.hasTimer) shortcut(text.sleepCancel, null),
+      ]),
+      actions: [
+        ReederDialogAction(label: text.cancel),
+        ReederDialogAction(
+            label: text.ok,
+            isDefault: true,
+            value: (mode: SleepMode.minutes, minutes: minutes)),
+      ],
+    );
   }
 }

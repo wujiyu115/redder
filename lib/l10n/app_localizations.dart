@@ -2402,12 +2402,6 @@ abstract class AppLocalizations {
   /// **'End of episode'**
   String get sleepEpisode;
 
-  /// No description provided for @sleepCustom.
-  ///
-  /// In en, this message translates to:
-  /// **'Custom minutes'**
-  String get sleepCustom;
-
   /// No description provided for @sleepCancel.
   ///
   /// In en, this message translates to:

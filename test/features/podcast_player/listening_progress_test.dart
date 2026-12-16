@@ -536,8 +536,51 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final locale in ['en', 'zh']) {
+    testWidgets('$locale compact sleep ruler supports both limits and chapters',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      tester.platformDispatcher.localeTestValue = Locale(locale);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container, child: const ReederApp()));
+      await tester.pumpAndSettle();
+      final text =
+          AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+      final controller = container.read(podcastControllerProvider.notifier);
+      await controller.playEpisode(episode: episodes.first, chapters: const [
+        PodcastChapter(title: 'Intro', startTime: Duration.zero),
+      ]);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('A').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(SleepTimerButton));
+      await tester.tap(find.text(text.sleepTimer));
+      await tester.pumpAndSettle();
+      final ruler = tester.widget<PageView>(find.byType(PageView)).controller!;
+      for (final minutes in [1, 120]) {
+        ruler.jumpToPage(minutes - 1);
+        await tester.pumpAndSettle();
+        expect(find.text(text.refreshIntervalMin(minutes)), findsOneWidget);
+      }
+      tester.view.physicalSize = const Size(568, 320);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text(text.sleepChapter));
+      await tester.tap(find.text(text.sleepChapter));
+      await tester.pumpAndSettle();
+      expect(container.read(sleepTimerProvider)?.mode, SleepMode.chapter);
+      await controller.stop();
+      await tester.pumpAndSettle();
+    });
+  }
+
   testWidgets(
-      'full player hides chapter timer without chapters and supports custom minutes',
+      'sleep ruler previews, confirms, reopens and cancels without presets',
       (tester) async {
     await tester.pumpWidget(UncontrolledProviderScope(
         container: container, child: const ReederApp()));
@@ -553,14 +596,39 @@ void main() {
     await tester.tap(find.text(text.sleepTimer));
     await tester.pumpAndSettle();
     expect(find.text(text.sleepChapter), findsNothing);
-    for (final minutes in [10, 15, 30, 45, 60]) {
-      expect(find.text(text.refreshIntervalMin(minutes)), findsOneWidget);
-    }
-    await tester.tap(find.text(text.sleepCustom));
+    final ruler = find.byType(PageView);
+    expect(ruler, findsOneWidget);
+    expect(find.text(text.refreshIntervalMin(30)), findsOneWidget);
+    await tester.drag(ruler, const Offset(-100, 0));
     await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider), isNull);
+    final minutes =
+        tester.widget<PageView>(ruler).controller!.page!.round() + 1;
+    expect(minutes, greaterThan(30));
+    final label = text.refreshIntervalMin(minutes);
+    expect(find.text(label), findsOneWidget);
     await tester.tap(find.text(text.ok));
     await tester.pumpAndSettle();
-    expect(container.read(sleepTimerProvider)?.minutes, 30);
+    expect(container.read(sleepTimerProvider)?.minutes, minutes);
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PageView>(ruler).controller!.page,
+        closeTo(minutes - 1, .01));
+    await tester.drag(ruler, const Offset(90, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.cancel));
+    await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider)?.minutes, minutes);
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.sleepCancel));
+    await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider), isNull);
+    await tester.tap(find.text(text.sleepTimer));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.sleepEpisode));
+    await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider)?.mode, SleepMode.episode);
     await controller.stop();
     await tester.pumpAndSettle();
     expect(container.read(sleepTimerProvider), isNull);

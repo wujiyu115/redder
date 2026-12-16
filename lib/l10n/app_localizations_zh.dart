@@ -1238,9 +1238,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sleepEpisode => '本集结束';
 
   @override
-  String get sleepCustom => '自定义分钟数';
-
-  @override
   String get sleepCancel => '取消定时';
 
   @override
