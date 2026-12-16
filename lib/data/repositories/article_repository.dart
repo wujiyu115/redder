@@ -240,6 +240,20 @@ class ArticleRepository {
     return _localDs.getUnreadIds(accountId: accountId);
   }
 
+  Future<List<int>> timelineUnreadIds({
+    required int? accountId,
+    int? feedId,
+    int? folderId,
+    ContentType? contentType,
+    DateTime? since,
+  }) => _localDs.timelineUnreadIds(
+    accountId: accountId,
+    feedId: feedId,
+    folderId: folderId,
+    contentType: contentType,
+    since: since,
+  );
+
   /// Gets all starred article IDs, optionally filtered by [accountId].
   Future<List<int>> getStarredArticleIds({int? accountId}) {
     return _localDs.getStarredIds(accountId: accountId);

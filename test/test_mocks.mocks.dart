@@ -3,12 +3,12 @@
 // Do not manually edit this file.
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
-import 'dart:async' as _i12;
+import 'dart:async' as _i6;
 
 import 'package:connectivity_plus/connectivity_plus.dart' as _i17;
 import 'package:connectivity_plus_platform_interface/connectivity_plus_platform_interface.dart'
     as _i18;
-import 'package:dio/dio.dart' as _i8;
+import 'package:dio/dio.dart' as _i9;
 import 'package:flutter/foundation.dart' as _i16;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i3;
 import 'package:mockito/mockito.dart' as _i1;
@@ -19,7 +19,7 @@ import 'package:reeder/core/theme/app_theme.dart' as _i26;
 import 'package:reeder/data/datasources/local/article_local_ds.dart' as _i28;
 import 'package:reeder/data/datasources/local/feed_local_ds.dart' as _i29;
 import 'package:reeder/data/datasources/local/settings_local_ds.dart' as _i30;
-import 'package:reeder/data/datasources/local/sync_local_ds.dart' as _i11;
+import 'package:reeder/data/datasources/local/sync_local_ds.dart' as _i12;
 import 'package:reeder/data/datasources/remote/rss_remote_ds.dart' as _i5;
 import 'package:reeder/data/models/feed.dart' as _i20;
 import 'package:reeder/data/models/feed_item.dart' as _i23;
@@ -30,16 +30,16 @@ import 'package:reeder/data/repositories/settings_repository.dart' as _i25;
 import 'package:reeder/data/repositories/tag_repository.dart' as _i27;
 import 'package:reeder/data/services/auth/auth_service.dart' as _i15;
 import 'package:reeder/data/services/feed_discovery_service.dart' as _i32;
-import 'package:reeder/data/services/feed_refresh_service.dart' as _i6;
-import 'package:reeder/data/services/podcast_service.dart' as _i7;
+import 'package:reeder/data/services/feed_refresh_service.dart' as _i7;
+import 'package:reeder/data/services/podcast_service.dart' as _i8;
 import 'package:reeder/data/services/reader_view_service.dart' as _i34;
 import 'package:reeder/data/services/scroll_position_service.dart' as _i33;
 import 'package:reeder/data/services/sync/sync_bridge.dart' as _i31;
 import 'package:reeder/data/services/sync/sync_engine.dart' as _i21;
 import 'package:reeder/data/services/sync/sync_models.dart' as _i2;
 import 'package:reeder/data/services/sync/sync_queue.dart' as _i13;
-import 'package:reeder/data/services/sync/sync_service.dart' as _i10;
-import 'package:reeder/data/services/sync/sync_service_registry.dart' as _i9;
+import 'package:reeder/data/services/sync/sync_service.dart' as _i11;
+import 'package:reeder/data/services/sync/sync_service_registry.dart' as _i10;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -199,8 +199,8 @@ class _FakeFolder_13 extends _i1.SmartFake implements _i4.Folder {
         );
 }
 
-class _FakeRefreshResult_14 extends _i1.SmartFake implements _i6.RefreshResult {
-  _FakeRefreshResult_14(
+class _FakeFuture_14<T1> extends _i1.SmartFake implements _i6.Future<T1> {
+  _FakeFuture_14(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -209,9 +209,8 @@ class _FakeRefreshResult_14 extends _i1.SmartFake implements _i6.RefreshResult {
         );
 }
 
-class _FakePodcastPlayerState_15 extends _i1.SmartFake
-    implements _i7.PodcastPlayerState {
-  _FakePodcastPlayerState_15(
+class _FakeRefreshResult_15 extends _i1.SmartFake implements _i7.RefreshResult {
+  _FakeRefreshResult_15(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -220,8 +219,9 @@ class _FakePodcastPlayerState_15 extends _i1.SmartFake
         );
 }
 
-class _FakeDio_16 extends _i1.SmartFake implements _i8.Dio {
-  _FakeDio_16(
+class _FakePodcastPlayerState_16 extends _i1.SmartFake
+    implements _i8.PodcastPlayerState {
+  _FakePodcastPlayerState_16(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -230,8 +230,18 @@ class _FakeDio_16 extends _i1.SmartFake implements _i8.Dio {
         );
 }
 
-class _FakeResponse_17<T1> extends _i1.SmartFake implements _i8.Response<T1> {
-  _FakeResponse_17(
+class _FakeDio_17 extends _i1.SmartFake implements _i9.Dio {
+  _FakeDio_17(
+    Object parent,
+    Invocation parentInvocation,
+  ) : super(
+          parent,
+          parentInvocation,
+        );
+}
+
+class _FakeResponse_18<T1> extends _i1.SmartFake implements _i9.Response<T1> {
+  _FakeResponse_18(
     Object parent,
     Invocation parentInvocation,
   ) : super(
@@ -244,7 +254,7 @@ class _FakeResponse_17<T1> extends _i1.SmartFake implements _i8.Response<T1> {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockSyncServiceRegistry extends _i1.Mock
-    implements _i9.SyncServiceRegistry {
+    implements _i10.SyncServiceRegistry {
   MockSyncServiceRegistry() {
     _i1.throwOnMissingStub(this);
   }
@@ -256,15 +266,15 @@ class MockSyncServiceRegistry extends _i1.Mock
       ) as List<_i2.SyncServiceType>);
 
   @override
-  List<_i9.SyncServiceInfo> get availableServices => (super.noSuchMethod(
+  List<_i10.SyncServiceInfo> get availableServices => (super.noSuchMethod(
         Invocation.getter(#availableServices),
-        returnValue: <_i9.SyncServiceInfo>[],
-      ) as List<_i9.SyncServiceInfo>);
+        returnValue: <_i10.SyncServiceInfo>[],
+      ) as List<_i10.SyncServiceInfo>);
 
   @override
   void registerFactory(
     _i2.SyncServiceType? type,
-    _i10.SyncService Function()? factory,
+    _i11.SyncService Function()? factory,
   ) =>
       super.noSuchMethod(
         Invocation.method(
@@ -278,7 +288,7 @@ class MockSyncServiceRegistry extends _i1.Mock
       );
 
   @override
-  void register(_i10.SyncService? service) => super.noSuchMethod(
+  void register(_i11.SyncService? service) => super.noSuchMethod(
         Invocation.method(
           #register,
           [service],
@@ -287,11 +297,11 @@ class MockSyncServiceRegistry extends _i1.Mock
       );
 
   @override
-  _i10.SyncService? getService(_i2.SyncServiceType? type) =>
+  _i11.SyncService? getService(_i2.SyncServiceType? type) =>
       (super.noSuchMethod(Invocation.method(
         #getService,
         [type],
-      )) as _i10.SyncService?);
+      )) as _i11.SyncService?);
 
   @override
   bool setActiveService(_i2.SyncServiceType? type) => (super.noSuchMethod(
@@ -303,14 +313,14 @@ class MockSyncServiceRegistry extends _i1.Mock
       ) as bool);
 
   @override
-  _i10.SyncService? createService(_i2.SyncServiceType? type) =>
+  _i11.SyncService? createService(_i2.SyncServiceType? type) =>
       (super.noSuchMethod(Invocation.method(
         #createService,
         [type],
-      )) as _i10.SyncService?);
+      )) as _i11.SyncService?);
 
   @override
-  void activateService(_i10.SyncService? service) => super.noSuchMethod(
+  void activateService(_i11.SyncService? service) => super.noSuchMethod(
         Invocation.method(
           #activateService,
           [service],
@@ -341,23 +351,23 @@ class MockSyncServiceRegistry extends _i1.Mock
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockSyncLocalDataSource extends _i1.Mock
-    implements _i11.SyncLocalDataSource {
+    implements _i12.SyncLocalDataSource {
   MockSyncLocalDataSource() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i12.Future<int> upsertAccount(_i4.SyncAccountsCompanion? account) =>
+  _i6.Future<int> upsertAccount(_i4.SyncAccountsCompanion? account) =>
       (super.noSuchMethod(
         Invocation.method(
           #upsertAccount,
           [account],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> updateLastSyncAt(
+  _i6.Future<void> updateLastSyncAt(
     int? accountId,
     DateTime? lastSyncAt,
   ) =>
@@ -369,152 +379,151 @@ class MockSyncLocalDataSource extends _i1.Mock
             lastSyncAt,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.SyncAccount?> getAccountById(int? id) => (super.noSuchMethod(
+  _i6.Future<_i4.SyncAccount?> getAccountById(int? id) => (super.noSuchMethod(
         Invocation.method(
           #getAccountById,
           [id],
         ),
-        returnValue: _i12.Future<_i4.SyncAccount?>.value(),
-      ) as _i12.Future<_i4.SyncAccount?>);
+        returnValue: _i6.Future<_i4.SyncAccount?>.value(),
+      ) as _i6.Future<_i4.SyncAccount?>);
 
   @override
-  _i12.Future<List<_i4.SyncAccount>> getAllAccounts() => (super.noSuchMethod(
+  _i6.Future<List<_i4.SyncAccount>> getAllAccounts() => (super.noSuchMethod(
         Invocation.method(
           #getAllAccounts,
           [],
         ),
         returnValue:
-            _i12.Future<List<_i4.SyncAccount>>.value(<_i4.SyncAccount>[]),
-      ) as _i12.Future<List<_i4.SyncAccount>>);
+            _i6.Future<List<_i4.SyncAccount>>.value(<_i4.SyncAccount>[]),
+      ) as _i6.Future<List<_i4.SyncAccount>>);
 
   @override
-  _i12.Future<_i4.SyncAccount?> getActiveAccount() => (super.noSuchMethod(
+  _i6.Future<_i4.SyncAccount?> getActiveAccount() => (super.noSuchMethod(
         Invocation.method(
           #getActiveAccount,
           [],
         ),
-        returnValue: _i12.Future<_i4.SyncAccount?>.value(),
-      ) as _i12.Future<_i4.SyncAccount?>);
+        returnValue: _i6.Future<_i4.SyncAccount?>.value(),
+      ) as _i6.Future<_i4.SyncAccount?>);
 
   @override
-  _i12.Future<void> setActiveAccount(int? accountId) => (super.noSuchMethod(
+  _i6.Future<void> setActiveAccount(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #setActiveAccount,
           [accountId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> deleteAccount(int? id) => (super.noSuchMethod(
+  _i6.Future<bool> deleteAccount(int? id) => (super.noSuchMethod(
         Invocation.method(
           #deleteAccount,
           [id],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<int> enqueueAction(_i4.SyncQueueItemsCompanion? item) =>
+  _i6.Future<int> enqueueAction(_i4.SyncQueueItemsCompanion? item) =>
       (super.noSuchMethod(
         Invocation.method(
           #enqueueAction,
           [item],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<_i4.SyncQueueItem?> dequeueAction(int? accountId) =>
+  _i6.Future<_i4.SyncQueueItem?> dequeueAction(int? accountId) =>
       (super.noSuchMethod(
         Invocation.method(
           #dequeueAction,
           [accountId],
         ),
-        returnValue: _i12.Future<_i4.SyncQueueItem?>.value(),
-      ) as _i12.Future<_i4.SyncQueueItem?>);
+        returnValue: _i6.Future<_i4.SyncQueueItem?>.value(),
+      ) as _i6.Future<_i4.SyncQueueItem?>);
 
   @override
-  _i12.Future<List<_i4.SyncQueueItem>> getAllQueueItems(int? accountId) =>
+  _i6.Future<List<_i4.SyncQueueItem>> getAllQueueItems(int? accountId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getAllQueueItems,
           [accountId],
         ),
         returnValue:
-            _i12.Future<List<_i4.SyncQueueItem>>.value(<_i4.SyncQueueItem>[]),
-      ) as _i12.Future<List<_i4.SyncQueueItem>>);
+            _i6.Future<List<_i4.SyncQueueItem>>.value(<_i4.SyncQueueItem>[]),
+      ) as _i6.Future<List<_i4.SyncQueueItem>>);
 
   @override
-  _i12.Future<int> deleteQueueItemsByAccountId(int? accountId) =>
+  _i6.Future<int> deleteQueueItemsByAccountId(int? accountId) =>
       (super.noSuchMethod(
         Invocation.method(
           #deleteQueueItemsByAccountId,
           [accountId],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> incrementRetryCount(int? queueItemId) =>
-      (super.noSuchMethod(
+  _i6.Future<void> incrementRetryCount(int? queueItemId) => (super.noSuchMethod(
         Invocation.method(
           #incrementRetryCount,
           [queueItemId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> deferQueueItem(int? queueItemId) => (super.noSuchMethod(
+  _i6.Future<void> deferQueueItem(int? queueItemId) => (super.noSuchMethod(
         Invocation.method(
           #deferQueueItem,
           [queueItemId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> deleteQueueItem(int? queueItemId) => (super.noSuchMethod(
+  _i6.Future<bool> deleteQueueItem(int? queueItemId) => (super.noSuchMethod(
         Invocation.method(
           #deleteQueueItem,
           [queueItemId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<int> upsertMapping(_i4.RemoteIdMappingsCompanion? mapping) =>
+  _i6.Future<int> upsertMapping(_i4.RemoteIdMappingsCompanion? mapping) =>
       (super.noSuchMethod(
         Invocation.method(
           #upsertMapping,
           [mapping],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> upsertMappings(
+  _i6.Future<void> upsertMappings(
           List<_i4.RemoteIdMappingsCompanion>? mappings) =>
       (super.noSuchMethod(
         Invocation.method(
           #upsertMappings,
           [mappings],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<List<_i4.RemoteIdMapping>> getMappings(
+  _i6.Future<List<_i4.RemoteIdMapping>> getMappings(
     int? accountId,
     String? localType,
   ) =>
@@ -526,12 +535,12 @@ class MockSyncLocalDataSource extends _i1.Mock
             localType,
           ],
         ),
-        returnValue: _i12.Future<List<_i4.RemoteIdMapping>>.value(
+        returnValue: _i6.Future<List<_i4.RemoteIdMapping>>.value(
             <_i4.RemoteIdMapping>[]),
-      ) as _i12.Future<List<_i4.RemoteIdMapping>>);
+      ) as _i6.Future<List<_i4.RemoteIdMapping>>);
 
   @override
-  _i12.Future<List<String>> getRemoteIds(
+  _i6.Future<List<String>> getRemoteIds(
     int? accountId,
     String? localType,
     List<int>? localIds,
@@ -545,11 +554,11 @@ class MockSyncLocalDataSource extends _i1.Mock
             localIds,
           ],
         ),
-        returnValue: _i12.Future<List<String>>.value(<String>[]),
-      ) as _i12.Future<List<String>>);
+        returnValue: _i6.Future<List<String>>.value(<String>[]),
+      ) as _i6.Future<List<String>>);
 
   @override
-  _i12.Future<String?> getRemoteId(
+  _i6.Future<String?> getRemoteId(
     int? accountId,
     String? localType,
     int? localId,
@@ -563,11 +572,11 @@ class MockSyncLocalDataSource extends _i1.Mock
             localId,
           ],
         ),
-        returnValue: _i12.Future<String?>.value(),
-      ) as _i12.Future<String?>);
+        returnValue: _i6.Future<String?>.value(),
+      ) as _i6.Future<String?>);
 
   @override
-  _i12.Future<int?> getLocalId(
+  _i6.Future<int?> getLocalId(
     int? accountId,
     String? localType,
     String? remoteId,
@@ -581,37 +590,37 @@ class MockSyncLocalDataSource extends _i1.Mock
             remoteId,
           ],
         ),
-        returnValue: _i12.Future<int?>.value(),
-      ) as _i12.Future<int?>);
+        returnValue: _i6.Future<int?>.value(),
+      ) as _i6.Future<int?>);
 
   @override
-  _i12.Future<int> deleteMappingsByAccountId(int? accountId) =>
+  _i6.Future<int> deleteMappingsByAccountId(int? accountId) =>
       (super.noSuchMethod(
         Invocation.method(
           #deleteMappingsByAccountId,
           [accountId],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<bool> deleteMapping(int? mappingId) => (super.noSuchMethod(
+  _i6.Future<bool> deleteMapping(int? mappingId) => (super.noSuchMethod(
         Invocation.method(
           #deleteMapping,
           [mappingId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> clearAccountData(int? accountId) => (super.noSuchMethod(
+  _i6.Future<void> clearAccountData(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #clearAccountData,
           [accountId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }
 
 /// A class which mocks [SyncQueue].
@@ -623,7 +632,7 @@ class MockSyncQueue extends _i1.Mock implements _i13.SyncQueue {
   }
 
   @override
-  _i12.Future<void> enqueue(
+  _i6.Future<void> enqueue(
     int? accountId,
     _i13.SyncQueueAction? action,
     List<String>? itemIds,
@@ -637,14 +646,14 @@ class MockSyncQueue extends _i1.Mock implements _i13.SyncQueue {
             itemIds,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> processQueue(
+  _i6.Future<void> processQueue(
     int? accountId,
-    _i10.SyncService? syncService,
+    _i11.SyncService? syncService,
   ) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -654,34 +663,34 @@ class MockSyncQueue extends _i1.Mock implements _i13.SyncQueue {
             syncService,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int> getQueueSize(int? accountId) => (super.noSuchMethod(
+  _i6.Future<int> getQueueSize(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #getQueueSize,
           [accountId],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> clearQueue(int? accountId) => (super.noSuchMethod(
+  _i6.Future<void> clearQueue(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #clearQueue,
           [accountId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }
 
 /// A class which mocks [SyncService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockSyncService extends _i1.Mock implements _i10.SyncService {
+class MockSyncService extends _i1.Mock implements _i11.SyncService {
   MockSyncService() {
     _i1.throwOnMissingStub(this);
   }
@@ -717,45 +726,45 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
       ) as bool);
 
   @override
-  _i12.Future<bool> authenticate(_i2.SyncCredentials? credentials) =>
+  _i6.Future<bool> authenticate(_i2.SyncCredentials? credentials) =>
       (super.noSuchMethod(
         Invocation.method(
           #authenticate,
           [credentials],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> logout() => (super.noSuchMethod(
+  _i6.Future<void> logout() => (super.noSuchMethod(
         Invocation.method(
           #logout,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> validateCredentials() => (super.noSuchMethod(
+  _i6.Future<bool> validateCredentials() => (super.noSuchMethod(
         Invocation.method(
           #validateCredentials,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<List<_i2.SyncFeed>> getFeeds() => (super.noSuchMethod(
+  _i6.Future<List<_i2.SyncFeed>> getFeeds() => (super.noSuchMethod(
         Invocation.method(
           #getFeeds,
           [],
         ),
-        returnValue: _i12.Future<List<_i2.SyncFeed>>.value(<_i2.SyncFeed>[]),
-      ) as _i12.Future<List<_i2.SyncFeed>>);
+        returnValue: _i6.Future<List<_i2.SyncFeed>>.value(<_i2.SyncFeed>[]),
+      ) as _i6.Future<List<_i2.SyncFeed>>);
 
   @override
-  _i12.Future<_i2.SyncFeed> addFeed(
+  _i6.Future<_i2.SyncFeed> addFeed(
     String? feedUrl, {
     String? title,
     String? folderId,
@@ -769,7 +778,7 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             #folderId: folderId,
           },
         ),
-        returnValue: _i12.Future<_i2.SyncFeed>.value(_FakeSyncFeed_0(
+        returnValue: _i6.Future<_i2.SyncFeed>.value(_FakeSyncFeed_0(
           this,
           Invocation.method(
             #addFeed,
@@ -780,20 +789,20 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             },
           ),
         )),
-      ) as _i12.Future<_i2.SyncFeed>);
+      ) as _i6.Future<_i2.SyncFeed>);
 
   @override
-  _i12.Future<void> removeFeed(String? feedRemoteId) => (super.noSuchMethod(
+  _i6.Future<void> removeFeed(String? feedRemoteId) => (super.noSuchMethod(
         Invocation.method(
           #removeFeed,
           [feedRemoteId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> renameFeed(
+  _i6.Future<void> renameFeed(
     String? feedRemoteId,
     String? newTitle,
   ) =>
@@ -805,12 +814,12 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             newTitle,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> moveFeed(
+  _i6.Future<void> moveFeed(
     String? feedRemoteId,
     String? folderId,
   ) =>
@@ -822,47 +831,46 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             folderId,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<List<_i2.SyncFolder>> getFolders() => (super.noSuchMethod(
+  _i6.Future<List<_i2.SyncFolder>> getFolders() => (super.noSuchMethod(
         Invocation.method(
           #getFolders,
           [],
         ),
-        returnValue:
-            _i12.Future<List<_i2.SyncFolder>>.value(<_i2.SyncFolder>[]),
-      ) as _i12.Future<List<_i2.SyncFolder>>);
+        returnValue: _i6.Future<List<_i2.SyncFolder>>.value(<_i2.SyncFolder>[]),
+      ) as _i6.Future<List<_i2.SyncFolder>>);
 
   @override
-  _i12.Future<_i2.SyncFolder> createFolder(String? name) => (super.noSuchMethod(
+  _i6.Future<_i2.SyncFolder> createFolder(String? name) => (super.noSuchMethod(
         Invocation.method(
           #createFolder,
           [name],
         ),
-        returnValue: _i12.Future<_i2.SyncFolder>.value(_FakeSyncFolder_1(
+        returnValue: _i6.Future<_i2.SyncFolder>.value(_FakeSyncFolder_1(
           this,
           Invocation.method(
             #createFolder,
             [name],
           ),
         )),
-      ) as _i12.Future<_i2.SyncFolder>);
+      ) as _i6.Future<_i2.SyncFolder>);
 
   @override
-  _i12.Future<void> deleteFolder(String? folderRemoteId) => (super.noSuchMethod(
+  _i6.Future<void> deleteFolder(String? folderRemoteId) => (super.noSuchMethod(
         Invocation.method(
           #deleteFolder,
           [folderRemoteId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> renameFolder(
+  _i6.Future<void> renameFolder(
     String? folderRemoteId,
     String? newName,
   ) =>
@@ -874,12 +882,12 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             newName,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<List<_i2.SyncArticle>> getArticles({
+  _i6.Future<List<_i2.SyncArticle>> getArticles({
     DateTime? since,
     int? limit,
   }) =>
@@ -893,105 +901,105 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
           },
         ),
         returnValue:
-            _i12.Future<List<_i2.SyncArticle>>.value(<_i2.SyncArticle>[]),
-      ) as _i12.Future<List<_i2.SyncArticle>>);
+            _i6.Future<List<_i2.SyncArticle>>.value(<_i2.SyncArticle>[]),
+      ) as _i6.Future<List<_i2.SyncArticle>>);
 
   @override
-  _i12.Future<List<String>> getUnreadArticleIds() => (super.noSuchMethod(
+  _i6.Future<List<String>> getUnreadArticleIds() => (super.noSuchMethod(
         Invocation.method(
           #getUnreadArticleIds,
           [],
         ),
-        returnValue: _i12.Future<List<String>>.value(<String>[]),
-      ) as _i12.Future<List<String>>);
+        returnValue: _i6.Future<List<String>>.value(<String>[]),
+      ) as _i6.Future<List<String>>);
 
   @override
-  _i12.Future<List<String>> getStarredArticleIds() => (super.noSuchMethod(
+  _i6.Future<List<String>> getStarredArticleIds() => (super.noSuchMethod(
         Invocation.method(
           #getStarredArticleIds,
           [],
         ),
-        returnValue: _i12.Future<List<String>>.value(<String>[]),
-      ) as _i12.Future<List<String>>);
+        returnValue: _i6.Future<List<String>>.value(<String>[]),
+      ) as _i6.Future<List<String>>);
 
   @override
-  _i12.Future<void> markAsRead(List<String>? articleRemoteIds) =>
+  _i6.Future<void> markAsRead(List<String>? articleRemoteIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #markAsRead,
           [articleRemoteIds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnread(List<String>? articleRemoteIds) =>
+  _i6.Future<void> markAsUnread(List<String>? articleRemoteIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #markAsUnread,
           [articleRemoteIds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsStarred(List<String>? articleRemoteIds) =>
+  _i6.Future<void> markAsStarred(List<String>? articleRemoteIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #markAsStarred,
           [articleRemoteIds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnstarred(List<String>? articleRemoteIds) =>
+  _i6.Future<void> markAsUnstarred(List<String>? articleRemoteIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #markAsUnstarred,
           [articleRemoteIds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markFeedAsRead(String? feedRemoteId) => (super.noSuchMethod(
+  _i6.Future<void> markFeedAsRead(String? feedRemoteId) => (super.noSuchMethod(
         Invocation.method(
           #markFeedAsRead,
           [feedRemoteId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i2.SyncResult> fullSync() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> fullSync() => (super.noSuchMethod(
         Invocation.method(
           #fullSync,
           [],
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #fullSync,
             [],
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 
   @override
-  _i12.Future<_i2.SyncResult> incrementalSync({DateTime? since}) =>
+  _i6.Future<_i2.SyncResult> incrementalSync({DateTime? since}) =>
       (super.noSuchMethod(
         Invocation.method(
           #incrementalSync,
           [],
           {#since: since},
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #incrementalSync,
@@ -999,7 +1007,7 @@ class MockSyncService extends _i1.Mock implements _i10.SyncService {
             {#since: since},
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 }
 
 /// A class which mocks [AuthService].
@@ -1011,7 +1019,7 @@ class MockAuthService extends _i1.Mock implements _i15.AuthService {
   }
 
   @override
-  _i12.Future<void> saveCredentials(
+  _i6.Future<void> saveCredentials(
     int? accountId,
     _i2.SyncCredentials? credentials,
   ) =>
@@ -1023,32 +1031,32 @@ class MockAuthService extends _i1.Mock implements _i15.AuthService {
             credentials,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i2.SyncCredentials?> getCredentials(int? accountId) =>
+  _i6.Future<_i2.SyncCredentials?> getCredentials(int? accountId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getCredentials,
           [accountId],
         ),
-        returnValue: _i12.Future<_i2.SyncCredentials?>.value(),
-      ) as _i12.Future<_i2.SyncCredentials?>);
+        returnValue: _i6.Future<_i2.SyncCredentials?>.value(),
+      ) as _i6.Future<_i2.SyncCredentials?>);
 
   @override
-  _i12.Future<void> deleteCredentials(int? accountId) => (super.noSuchMethod(
+  _i6.Future<void> deleteCredentials(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #deleteCredentials,
           [accountId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> updateTokens(
+  _i6.Future<void> updateTokens(
     int? accountId, {
     required String? accessToken,
     String? refreshToken,
@@ -1064,28 +1072,28 @@ class MockAuthService extends _i1.Mock implements _i15.AuthService {
             #tokenExpiresAt: tokenExpiresAt,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> hasCredentials(int? accountId) => (super.noSuchMethod(
+  _i6.Future<bool> hasCredentials(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #hasCredentials,
           [accountId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> deleteAllCredentials() => (super.noSuchMethod(
+  _i6.Future<void> deleteAllCredentials() => (super.noSuchMethod(
         Invocation.method(
           #deleteAllCredentials,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }
 
 /// A class which mocks [FlutterSecureStorage].
@@ -1206,7 +1214,7 @@ class MockFlutterSecureStorage extends _i1.Mock
       );
 
   @override
-  _i12.Future<void> write({
+  _i6.Future<void> write({
     required String? key,
     required String? value,
     _i3.IOSOptions? iOptions,
@@ -1231,12 +1239,12 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<String?> read({
+  _i6.Future<String?> read({
     required String? key,
     _i3.IOSOptions? iOptions,
     _i3.AndroidOptions? aOptions,
@@ -1259,11 +1267,11 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<String?>.value(),
-      ) as _i12.Future<String?>);
+        returnValue: _i6.Future<String?>.value(),
+      ) as _i6.Future<String?>);
 
   @override
-  _i12.Future<bool> containsKey({
+  _i6.Future<bool> containsKey({
     required String? key,
     _i3.IOSOptions? iOptions,
     _i3.AndroidOptions? aOptions,
@@ -1286,11 +1294,11 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> delete({
+  _i6.Future<void> delete({
     required String? key,
     _i3.IOSOptions? iOptions,
     _i3.AndroidOptions? aOptions,
@@ -1313,12 +1321,12 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<Map<String, String>> readAll({
+  _i6.Future<Map<String, String>> readAll({
     _i3.IOSOptions? iOptions,
     _i3.AndroidOptions? aOptions,
     _i3.LinuxOptions? lOptions,
@@ -1339,11 +1347,11 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<Map<String, String>>.value(<String, String>{}),
-      ) as _i12.Future<Map<String, String>>);
+        returnValue: _i6.Future<Map<String, String>>.value(<String, String>{}),
+      ) as _i6.Future<Map<String, String>>);
 
   @override
-  _i12.Future<void> deleteAll({
+  _i6.Future<void> deleteAll({
     _i3.IOSOptions? iOptions,
     _i3.AndroidOptions? aOptions,
     _i3.LinuxOptions? lOptions,
@@ -1364,18 +1372,18 @@ class MockFlutterSecureStorage extends _i1.Mock
             #wOptions: wOptions,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool?> isCupertinoProtectedDataAvailable() => (super.noSuchMethod(
+  _i6.Future<bool?> isCupertinoProtectedDataAvailable() => (super.noSuchMethod(
         Invocation.method(
           #isCupertinoProtectedDataAvailable,
           [],
         ),
-        returnValue: _i12.Future<bool?>.value(),
-      ) as _i12.Future<bool?>);
+        returnValue: _i6.Future<bool?>.value(),
+      ) as _i6.Future<bool?>);
 }
 
 /// A class which mocks [Connectivity].
@@ -1387,22 +1395,22 @@ class MockConnectivity extends _i1.Mock implements _i17.Connectivity {
   }
 
   @override
-  _i12.Stream<List<_i18.ConnectivityResult>> get onConnectivityChanged =>
+  _i6.Stream<List<_i18.ConnectivityResult>> get onConnectivityChanged =>
       (super.noSuchMethod(
         Invocation.getter(#onConnectivityChanged),
-        returnValue: _i12.Stream<List<_i18.ConnectivityResult>>.empty(),
-      ) as _i12.Stream<List<_i18.ConnectivityResult>>);
+        returnValue: _i6.Stream<List<_i18.ConnectivityResult>>.empty(),
+      ) as _i6.Stream<List<_i18.ConnectivityResult>>);
 
   @override
-  _i12.Future<List<_i18.ConnectivityResult>> checkConnectivity() =>
+  _i6.Future<List<_i18.ConnectivityResult>> checkConnectivity() =>
       (super.noSuchMethod(
         Invocation.method(
           #checkConnectivity,
           [],
         ),
-        returnValue: _i12.Future<List<_i18.ConnectivityResult>>.value(
+        returnValue: _i6.Future<List<_i18.ConnectivityResult>>.value(
             <_i18.ConnectivityResult>[]),
-      ) as _i12.Future<List<_i18.ConnectivityResult>>);
+      ) as _i6.Future<List<_i18.ConnectivityResult>>);
 }
 
 /// A class which mocks [FeedRepository].
@@ -1414,7 +1422,7 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
   }
 
   @override
-  _i12.Future<_i4.Feed> addFeed(
+  _i6.Future<_i4.Feed> addFeed(
     String? feedUrl, {
     int? accountId,
     _i5.FeedParseResult? parsed,
@@ -1428,7 +1436,7 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
             #parsed: parsed,
           },
         ),
-        returnValue: _i12.Future<_i4.Feed>.value(_FakeFeed_9(
+        returnValue: _i6.Future<_i4.Feed>.value(_FakeFeed_9(
           this,
           Invocation.method(
             #addFeed,
@@ -1439,21 +1447,21 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
             },
           ),
         )),
-      ) as _i12.Future<_i4.Feed>);
+      ) as _i6.Future<_i4.Feed>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getAllFeeds({int? accountId}) =>
+  _i6.Future<List<_i4.Feed>> getAllFeeds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getAllFeeds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<_i4.Feed?> getFeedById(
+  _i6.Future<_i4.Feed?> getFeedById(
     int? id, {
     int? accountId,
   }) =>
@@ -1463,11 +1471,11 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [id],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Feed?>.value(),
-      ) as _i12.Future<_i4.Feed?>);
+        returnValue: _i6.Future<_i4.Feed?>.value(),
+      ) as _i6.Future<_i4.Feed?>);
 
   @override
-  _i12.Future<Map<int, _i4.Feed>> getFeedsByIds(
+  _i6.Future<Map<int, _i4.Feed>> getFeedsByIds(
     Set<int>? ids, {
     int? accountId,
   }) =>
@@ -1477,11 +1485,11 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [ids],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<int, _i4.Feed>>.value(<int, _i4.Feed>{}),
-      ) as _i12.Future<Map<int, _i4.Feed>>);
+        returnValue: _i6.Future<Map<int, _i4.Feed>>.value(<int, _i4.Feed>{}),
+      ) as _i6.Future<Map<int, _i4.Feed>>);
 
   @override
-  _i12.Future<_i4.Feed?> getFeedByUrl(
+  _i6.Future<_i4.Feed?> getFeedByUrl(
     String? feedUrl, {
     int? accountId,
   }) =>
@@ -1491,11 +1499,11 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [feedUrl],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Feed?>.value(),
-      ) as _i12.Future<_i4.Feed?>);
+        returnValue: _i6.Future<_i4.Feed?>.value(),
+      ) as _i6.Future<_i4.Feed?>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getFeedsByType(
+  _i6.Future<List<_i4.Feed>> getFeedsByType(
     _i20.FeedType? type, {
     int? accountId,
   }) =>
@@ -1505,11 +1513,11 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [type],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getFeedsByFolder(
+  _i6.Future<List<_i4.Feed>> getFeedsByFolder(
     int? folderId, {
     int? accountId,
   }) =>
@@ -1519,32 +1527,32 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [folderId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getRootFeeds({int? accountId}) =>
+  _i6.Future<List<_i4.Feed>> getRootFeeds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getRootFeeds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<int> getFeedCount({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<int> getFeedCount({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getFeedCount,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> updateFeed(
+  _i6.Future<void> updateFeed(
     _i4.FeedsCompanion? feed, {
     int? accountId,
   }) =>
@@ -1554,12 +1562,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [feed],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> renameFeed(
+  _i6.Future<void> renameFeed(
     int? feedId,
     String? newTitle, {
     int? accountId,
@@ -1573,12 +1581,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> moveFeedToFolder(
+  _i6.Future<void> moveFeedToFolder(
     int? feedId,
     int? folderId, {
     int? accountId,
@@ -1592,12 +1600,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setDefaultViewer(
+  _i6.Future<void> setDefaultViewer(
     int? feedId,
     _i20.ViewerType? viewer, {
     int? accountId,
@@ -1611,12 +1619,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> toggleAutoReaderView(
+  _i6.Future<void> toggleAutoReaderView(
     int? feedId, {
     int? accountId,
   }) =>
@@ -1626,12 +1634,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setNotificationsEnabled(
+  _i6.Future<void> setNotificationsEnabled(
     int? feedId,
     bool? enabled, {
     int? accountId,
@@ -1645,32 +1653,32 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> deleteFeed(int? feedId) => (super.noSuchMethod(
+  _i6.Future<void> deleteFeed(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #deleteFeed,
           [feedId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> deleteFeeds(List<int>? feedIds) => (super.noSuchMethod(
+  _i6.Future<void> deleteFeeds(List<int>? feedIds) => (super.noSuchMethod(
         Invocation.method(
           #deleteFeeds,
           [feedIds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> updateUnreadCount(
+  _i6.Future<void> updateUnreadCount(
     int? feedId,
     int? count,
   ) =>
@@ -1682,23 +1690,23 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
             count,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Stream<List<_i4.Feed>> watchAllFeeds({int? accountId}) =>
+  _i6.Stream<List<_i4.Feed>> watchAllFeeds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchAllFeeds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Stream<List<_i4.Feed>>.empty(),
-      ) as _i12.Stream<List<_i4.Feed>>);
+        returnValue: _i6.Stream<List<_i4.Feed>>.empty(),
+      ) as _i6.Stream<List<_i4.Feed>>);
 
   @override
-  _i12.Future<bool> isSubscribed(
+  _i6.Future<bool> isSubscribed(
     String? feedUrl, {
     int? accountId,
   }) =>
@@ -1708,11 +1716,11 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [feedUrl],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> updateFeedSortOrder(
+  _i6.Future<void> updateFeedSortOrder(
     int? feedId,
     int? sortOrder, {
     int? accountId,
@@ -1726,12 +1734,12 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<Map<_i20.FeedType, List<_i4.Feed>>> getFeedsGroupedByType(
+  _i6.Future<Map<_i20.FeedType, List<_i4.Feed>>> getFeedsGroupedByType(
           {int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1739,9 +1747,9 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<_i20.FeedType, List<_i4.Feed>>>.value(
+        returnValue: _i6.Future<Map<_i20.FeedType, List<_i4.Feed>>>.value(
             <_i20.FeedType, List<_i4.Feed>>{}),
-      ) as _i12.Future<Map<_i20.FeedType, List<_i4.Feed>>>);
+      ) as _i6.Future<Map<_i20.FeedType, List<_i4.Feed>>>);
 
   @override
   void setSyncEngine(_i21.SyncEngine? engine) => super.noSuchMethod(
@@ -1753,23 +1761,23 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
       );
 
   @override
-  _i12.Future<_i2.SyncResult?> syncFeeds() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult?> syncFeeds() => (super.noSuchMethod(
         Invocation.method(
           #syncFeeds,
           [],
         ),
-        returnValue: _i12.Future<_i2.SyncResult?>.value(),
-      ) as _i12.Future<_i2.SyncResult?>);
+        returnValue: _i6.Future<_i2.SyncResult?>.value(),
+      ) as _i6.Future<_i2.SyncResult?>);
 
   @override
-  _i12.Future<_i2.SyncResult?> syncSingleFeed(int? feedId) =>
+  _i6.Future<_i2.SyncResult?> syncSingleFeed(int? feedId) =>
       (super.noSuchMethod(
         Invocation.method(
           #syncSingleFeed,
           [feedId],
         ),
-        returnValue: _i12.Future<_i2.SyncResult?>.value(),
-      ) as _i12.Future<_i2.SyncResult?>);
+        returnValue: _i6.Future<_i2.SyncResult?>.value(),
+      ) as _i6.Future<_i2.SyncResult?>);
 }
 
 /// A class which mocks [ArticleRepository].
@@ -1781,7 +1789,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
   }
 
   @override
-  _i12.Future<_i4.FeedItem?> getArticleById(
+  _i6.Future<_i4.FeedItem?> getArticleById(
     int? id, {
     int? accountId,
   }) =>
@@ -1791,11 +1799,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [id],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.FeedItem?>.value(),
-      ) as _i12.Future<_i4.FeedItem?>);
+        returnValue: _i6.Future<_i4.FeedItem?>.value(),
+      ) as _i6.Future<_i4.FeedItem?>);
 
   @override
-  _i12.Future<_i4.FeedItem?> getArticleByUrl(
+  _i6.Future<_i4.FeedItem?> getArticleByUrl(
     String? url, {
     int? accountId,
   }) =>
@@ -1805,11 +1813,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [url],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.FeedItem?>.value(),
-      ) as _i12.Future<_i4.FeedItem?>);
+        returnValue: _i6.Future<_i4.FeedItem?>.value(),
+      ) as _i6.Future<_i4.FeedItem?>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticles({
+  _i6.Future<List<_i4.FeedItem>> getArticles({
     int? limit,
     int? offset,
     bool? unreadOnly = false,
@@ -1828,11 +1836,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticlesByFeed(
+  _i6.Future<List<_i4.FeedItem>> getArticlesByFeed(
     int? feedId, {
     int? limit,
     int? offset,
@@ -1852,11 +1860,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticlesByContentType(
+  _i6.Future<List<_i4.FeedItem>> getArticlesByContentType(
     _i23.ContentType? type, {
     int? limit,
     int? offset,
@@ -1876,11 +1884,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticlesByFeeds(
+  _i6.Future<List<_i4.FeedItem>> getArticlesByFeeds(
     List<int>? feedIds, {
     int? limit,
     int? offset,
@@ -1900,11 +1908,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> searchArticles(
+  _i6.Future<List<_i4.FeedItem>> searchArticles(
     String? query, {
     int? limit = 50,
     int? accountId,
@@ -1920,21 +1928,21 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #options: options,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<int> getArticleCount({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<int> getArticleCount({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getArticleCount,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> getUnreadCount(
+  _i6.Future<int> getUnreadCount(
     int? feedId, {
     int? accountId,
   }) =>
@@ -1944,11 +1952,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> recentUnreadCount(
+  _i6.Future<int> recentUnreadCount(
     DateTime? asOf, {
     int? accountId,
     DateTime? since,
@@ -1962,11 +1970,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #since: since,
           },
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<
+  _i6.Future<
       ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
     int? accountId,
     DateTime? since,
@@ -1980,16 +1988,16 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #since: since,
           },
         ),
-        returnValue: _i12.Future<
+        returnValue: _i6.Future<
             ({
               Map<int, int> feeds,
               Map<_i23.ContentType, int> types
             })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
-      ) as _i12
+      ) as _i6
           .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
 
   @override
-  _i12.Future<Map<int, int>> getUnreadCounts(
+  _i6.Future<Map<int, int>> getUnreadCounts(
     Set<int>? feedIds, {
     int? accountId,
   }) =>
@@ -1999,11 +2007,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [feedIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<int, int>>.value(<int, int>{}),
-      ) as _i12.Future<Map<int, int>>);
+        returnValue: _i6.Future<Map<int, int>>.value(<int, int>{}),
+      ) as _i6.Future<Map<int, int>>);
 
   @override
-  _i12.Future<Map<_i23.ContentType, int>> getUnreadCountsByContentType(
+  _i6.Future<Map<_i23.ContentType, int>> getUnreadCountsByContentType(
           {int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -2011,12 +2019,12 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<_i23.ContentType, int>>.value(
+        returnValue: _i6.Future<Map<_i23.ContentType, int>>.value(
             <_i23.ContentType, int>{}),
-      ) as _i12.Future<Map<_i23.ContentType, int>>);
+      ) as _i6.Future<Map<_i23.ContentType, int>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticlesByTag(
+  _i6.Future<List<_i4.FeedItem>> getArticlesByTag(
     int? tagId, {
     int? limit,
     int? offset,
@@ -2034,11 +2042,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getArticlesByIds(
+  _i6.Future<List<_i4.FeedItem>> getArticlesByIds(
     List<int>? ids, {
     int? offset = 0,
     int? limit = 50,
@@ -2054,11 +2062,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getTimelinePage({
+  _i6.Future<List<_i4.FeedItem>> getTimelinePage({
     required int? offset,
     required int? limit,
     required bool? oldestFirst,
@@ -2097,11 +2105,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #includeContent: includeContent,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<int?> getNextArticleId(
+  _i6.Future<int?> getNextArticleId(
     int? currentId, {
     required String? timelineId,
     required int? accountId,
@@ -2125,11 +2133,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #readingLength: readingLength,
           },
         ),
-        returnValue: _i12.Future<int?>.value(),
-      ) as _i12.Future<int?>);
+        returnValue: _i6.Future<int?>.value(),
+      ) as _i6.Future<int?>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getStarredArticles({
+  _i6.Future<List<_i4.FeedItem>> getStarredArticles({
     int? limit,
     int? offset,
     int? accountId,
@@ -2144,33 +2152,56 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<int>> getUnreadArticleIds({int? accountId}) =>
+  _i6.Future<List<int>> getUnreadArticleIds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getUnreadArticleIds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<List<int>> getStarredArticleIds({int? accountId}) =>
+  _i6.Future<List<int>> timelineUnreadIds({
+    required int? accountId,
+    int? feedId,
+    int? folderId,
+    _i23.ContentType? contentType,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #timelineUnreadIds,
+          [],
+          {
+            #accountId: accountId,
+            #feedId: feedId,
+            #folderId: folderId,
+            #contentType: contentType,
+            #since: since,
+          },
+        ),
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
+
+  @override
+  _i6.Future<List<int>> getStarredArticleIds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getStarredArticleIds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<int> saveArticle(
+  _i6.Future<int> saveArticle(
     _i4.FeedItemsCompanion? item, {
     int? accountId,
   }) =>
@@ -2180,11 +2211,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [item],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> saveArticles(
+  _i6.Future<void> saveArticles(
     List<_i4.FeedItemsCompanion>? items, {
     int? accountId,
   }) =>
@@ -2194,72 +2225,72 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [items],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsRead(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsRead(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsRead,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnread(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsUnread(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsUnread,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markMultipleAsRead(List<int>? ids) => (super.noSuchMethod(
+  _i6.Future<void> markMultipleAsRead(List<int>? ids) => (super.noSuchMethod(
         Invocation.method(
           #markMultipleAsRead,
           [ids],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markMultipleAsUnread(List<int>? ids) => (super.noSuchMethod(
+  _i6.Future<void> markMultipleAsUnread(List<int>? ids) => (super.noSuchMethod(
         Invocation.method(
           #markMultipleAsUnread,
           [ids],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsStarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsStarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsStarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnstarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsUnstarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsUnstarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAllAsReadForFeed(
+  _i6.Future<void> markAllAsReadForFeed(
     int? feedId, {
     int? accountId,
   }) =>
@@ -2269,12 +2300,12 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAllAsRead({
+  _i6.Future<void> markAllAsRead({
     int? accountId,
     List<int>? itemIds,
     String? contentType,
@@ -2289,71 +2320,71 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #contentType: contentType,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> toggleStarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> toggleStarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #toggleStarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> deleteArticle(int? id) => (super.noSuchMethod(
+  _i6.Future<bool> deleteArticle(int? id) => (super.noSuchMethod(
         Invocation.method(
           #deleteArticle,
           [id],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> deleteArticlesByFeed(int? feedId) => (super.noSuchMethod(
+  _i6.Future<void> deleteArticlesByFeed(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #deleteArticlesByFeed,
           [feedId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int> deleteOldArticles(int? days) => (super.noSuchMethod(
+  _i6.Future<int> deleteOldArticles(int? days) => (super.noSuchMethod(
         Invocation.method(
           #deleteOldArticles,
           [days],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Stream<List<_i4.FeedItem>> watchAllArticles({int? accountId}) =>
+  _i6.Stream<List<_i4.FeedItem>> watchAllArticles({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchAllArticles,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Stream<List<_i4.FeedItem>>.empty(),
-      ) as _i12.Stream<List<_i4.FeedItem>>);
+        returnValue: _i6.Stream<List<_i4.FeedItem>>.empty(),
+      ) as _i6.Stream<List<_i4.FeedItem>>);
 
   @override
-  _i12.Stream<List<_i4.FeedItem>> watchArticlesByFeed(int? feedId) =>
+  _i6.Stream<List<_i4.FeedItem>> watchArticlesByFeed(int? feedId) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchArticlesByFeed,
           [feedId],
         ),
-        returnValue: _i12.Stream<List<_i4.FeedItem>>.empty(),
-      ) as _i12.Stream<List<_i4.FeedItem>>);
+        returnValue: _i6.Stream<List<_i4.FeedItem>>.empty(),
+      ) as _i6.Stream<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<bool> articleExists(
+  _i6.Future<bool> articleExists(
     String? url, {
     int? accountId,
   }) =>
@@ -2363,8 +2394,8 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           [url],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 }
 
 /// A class which mocks [SettingsRepository].
@@ -2377,12 +2408,12 @@ class MockSettingsRepository extends _i1.Mock
   }
 
   @override
-  _i12.Future<_i4.AppSettingsTableData> getSettings() => (super.noSuchMethod(
+  _i6.Future<_i4.AppSettingsTableData> getSettings() => (super.noSuchMethod(
         Invocation.method(
           #getSettings,
           [],
         ),
-        returnValue: _i12.Future<_i4.AppSettingsTableData>.value(
+        returnValue: _i6.Future<_i4.AppSettingsTableData>.value(
             _FakeAppSettingsTableData_10(
           this,
           Invocation.method(
@@ -2390,27 +2421,26 @@ class MockSettingsRepository extends _i1.Mock
             [],
           ),
         )),
-      ) as _i12.Future<_i4.AppSettingsTableData>);
+      ) as _i6.Future<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Future<void> saveSettings(_i4.AppSettingsTableCompanion? settings) =>
+  _i6.Future<void> saveSettings(_i4.AppSettingsTableCompanion? settings) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveSettings,
           [settings],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.AppSettingsTableData> resetToDefaults() =>
-      (super.noSuchMethod(
+  _i6.Future<_i4.AppSettingsTableData> resetToDefaults() => (super.noSuchMethod(
         Invocation.method(
           #resetToDefaults,
           [],
         ),
-        returnValue: _i12.Future<_i4.AppSettingsTableData>.value(
+        returnValue: _i6.Future<_i4.AppSettingsTableData>.value(
             _FakeAppSettingsTableData_10(
           this,
           Invocation.method(
@@ -2418,255 +2448,255 @@ class MockSettingsRepository extends _i1.Mock
             [],
           ),
         )),
-      ) as _i12.Future<_i4.AppSettingsTableData>);
+      ) as _i6.Future<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Stream<_i4.AppSettingsTableData> watchSettings() => (super.noSuchMethod(
+  _i6.Stream<_i4.AppSettingsTableData> watchSettings() => (super.noSuchMethod(
         Invocation.method(
           #watchSettings,
           [],
         ),
-        returnValue: _i12.Stream<_i4.AppSettingsTableData>.empty(),
-      ) as _i12.Stream<_i4.AppSettingsTableData>);
+        returnValue: _i6.Stream<_i4.AppSettingsTableData>.empty(),
+      ) as _i6.Stream<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Future<_i26.ReederThemeMode> getThemeMode() => (super.noSuchMethod(
+  _i6.Future<_i26.ReederThemeMode> getThemeMode() => (super.noSuchMethod(
         Invocation.method(
           #getThemeMode,
           [],
         ),
         returnValue:
-            _i12.Future<_i26.ReederThemeMode>.value(_i26.ReederThemeMode.light),
-      ) as _i12.Future<_i26.ReederThemeMode>);
+            _i6.Future<_i26.ReederThemeMode>.value(_i26.ReederThemeMode.light),
+      ) as _i6.Future<_i26.ReederThemeMode>);
 
   @override
-  _i12.Future<void> setThemeMode(_i26.ReederThemeMode? mode) =>
+  _i6.Future<void> setThemeMode(_i26.ReederThemeMode? mode) =>
       (super.noSuchMethod(
         Invocation.method(
           #setThemeMode,
           [mode],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int> getFontSizeLevel() => (super.noSuchMethod(
+  _i6.Future<int> getFontSizeLevel() => (super.noSuchMethod(
         Invocation.method(
           #getFontSizeLevel,
           [],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> setFontSizeLevel(int? level) => (super.noSuchMethod(
+  _i6.Future<void> setFontSizeLevel(int? level) => (super.noSuchMethod(
         Invocation.method(
           #setFontSizeLevel,
           [level],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int> getLineHeightLevel() => (super.noSuchMethod(
+  _i6.Future<int> getLineHeightLevel() => (super.noSuchMethod(
         Invocation.method(
           #getLineHeightLevel,
           [],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> setLineHeightLevel(int? level) => (super.noSuchMethod(
+  _i6.Future<void> setLineHeightLevel(int? level) => (super.noSuchMethod(
         Invocation.method(
           #setLineHeightLevel,
           [level],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> toggleBionicReading() => (super.noSuchMethod(
+  _i6.Future<bool> toggleBionicReading() => (super.noSuchMethod(
         Invocation.method(
           #toggleBionicReading,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleDefaultFullscreenReading() => (super.noSuchMethod(
+  _i6.Future<bool> toggleDefaultFullscreenReading() => (super.noSuchMethod(
         Invocation.method(
           #toggleDefaultFullscreenReading,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleCompactMode() => (super.noSuchMethod(
+  _i6.Future<bool> toggleCompactMode() => (super.noSuchMethod(
         Invocation.method(
           #toggleCompactMode,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleShowThumbnails() => (super.noSuchMethod(
+  _i6.Future<bool> toggleShowThumbnails() => (super.noSuchMethod(
         Invocation.method(
           #toggleShowThumbnails,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleShowAvatars() => (super.noSuchMethod(
+  _i6.Future<bool> toggleShowAvatars() => (super.noSuchMethod(
         Invocation.method(
           #toggleShowAvatars,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> setSortOrder(String? order) => (super.noSuchMethod(
+  _i6.Future<void> setSortOrder(String? order) => (super.noSuchMethod(
         Invocation.method(
           #setSortOrder,
           [order],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> toggleGroupByFeed() => (super.noSuchMethod(
+  _i6.Future<bool> toggleGroupByFeed() => (super.noSuchMethod(
         Invocation.method(
           #toggleGroupByFeed,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleShowFolderIcons() => (super.noSuchMethod(
+  _i6.Future<bool> toggleShowFolderIcons() => (super.noSuchMethod(
         Invocation.method(
           #toggleShowFolderIcons,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleMarkReadOnScroll() => (super.noSuchMethod(
+  _i6.Future<bool> toggleMarkReadOnScroll() => (super.noSuchMethod(
         Invocation.method(
           #toggleMarkReadOnScroll,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleHideReadFeeds() => (super.noSuchMethod(
+  _i6.Future<bool> toggleHideReadFeeds() => (super.noSuchMethod(
         Invocation.method(
           #toggleHideReadFeeds,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> toggleHideReadArticles() => (super.noSuchMethod(
+  _i6.Future<bool> toggleHideReadArticles() => (super.noSuchMethod(
         Invocation.method(
           #toggleHideReadArticles,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> setContentExpiryDays(int? days) => (super.noSuchMethod(
+  _i6.Future<void> setContentExpiryDays(int? days) => (super.noSuchMethod(
         Invocation.method(
           #setContentExpiryDays,
           [days],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setMaxCacheSizeMB(int? mb) => (super.noSuchMethod(
+  _i6.Future<void> setMaxCacheSizeMB(int? mb) => (super.noSuchMethod(
         Invocation.method(
           #setMaxCacheSizeMB,
           [mb],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setAutoRefreshInterval(int? minutes) => (super.noSuchMethod(
+  _i6.Future<void> setAutoRefreshInterval(int? minutes) => (super.noSuchMethod(
         Invocation.method(
           #setAutoRefreshInterval,
           [minutes],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setNotificationsEnabled(bool? enabled) =>
+  _i6.Future<void> setNotificationsEnabled(bool? enabled) =>
       (super.noSuchMethod(
         Invocation.method(
           #setNotificationsEnabled,
           [enabled],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> toggleCacheImages() => (super.noSuchMethod(
+  _i6.Future<bool> toggleCacheImages() => (super.noSuchMethod(
         Invocation.method(
           #toggleCacheImages,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> setPlaybackSpeed(double? speed) => (super.noSuchMethod(
+  _i6.Future<void> setPlaybackSpeed(double? speed) => (super.noSuchMethod(
         Invocation.method(
           #setPlaybackSpeed,
           [speed],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setSkipForwardSeconds(int? seconds) => (super.noSuchMethod(
+  _i6.Future<void> setSkipForwardSeconds(int? seconds) => (super.noSuchMethod(
         Invocation.method(
           #setSkipForwardSeconds,
           [seconds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setSkipBackwardSeconds(int? seconds) => (super.noSuchMethod(
+  _i6.Future<void> setSkipBackwardSeconds(int? seconds) => (super.noSuchMethod(
         Invocation.method(
           #setSkipBackwardSeconds,
           [seconds],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 }
 
 /// A class which mocks [TagRepository].
@@ -2678,52 +2708,51 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
   }
 
   @override
-  _i12.Future<void> initializeBuiltInTags({int? accountId}) =>
+  _i6.Future<void> initializeBuiltInTags({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #initializeBuiltInTags,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<List<_i4.Tag>> getAllTags({int? accountId}) =>
-      (super.noSuchMethod(
+  _i6.Future<List<_i4.Tag>> getAllTags({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getAllTags,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
-      ) as _i12.Future<List<_i4.Tag>>);
+        returnValue: _i6.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
+      ) as _i6.Future<List<_i4.Tag>>);
 
   @override
-  _i12.Future<List<_i4.Tag>> getBuiltInTags({int? accountId}) =>
+  _i6.Future<List<_i4.Tag>> getBuiltInTags({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getBuiltInTags,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
-      ) as _i12.Future<List<_i4.Tag>>);
+        returnValue: _i6.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
+      ) as _i6.Future<List<_i4.Tag>>);
 
   @override
-  _i12.Future<List<_i4.Tag>> getCustomTags({int? accountId}) =>
+  _i6.Future<List<_i4.Tag>> getCustomTags({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getCustomTags,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
-      ) as _i12.Future<List<_i4.Tag>>);
+        returnValue: _i6.Future<List<_i4.Tag>>.value(<_i4.Tag>[]),
+      ) as _i6.Future<List<_i4.Tag>>);
 
   @override
-  _i12.Future<_i4.Tag?> getTagById(
+  _i6.Future<_i4.Tag?> getTagById(
     int? id, {
     int? accountId,
   }) =>
@@ -2733,11 +2762,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           [id],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Tag?>.value(),
-      ) as _i12.Future<_i4.Tag?>);
+        returnValue: _i6.Future<_i4.Tag?>.value(),
+      ) as _i6.Future<_i4.Tag?>);
 
   @override
-  _i12.Future<_i4.Tag?> getTagByName(
+  _i6.Future<_i4.Tag?> getTagByName(
     String? name, {
     int? accountId,
   }) =>
@@ -2747,11 +2776,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           [name],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Tag?>.value(),
-      ) as _i12.Future<_i4.Tag?>);
+        returnValue: _i6.Future<_i4.Tag?>.value(),
+      ) as _i6.Future<_i4.Tag?>);
 
   @override
-  _i12.Future<_i4.Tag> createTag({
+  _i6.Future<_i4.Tag> createTag({
     required String? name,
     String? iconName,
     int? accountId,
@@ -2766,7 +2795,7 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<_i4.Tag>.value(_FakeTag_11(
+        returnValue: _i6.Future<_i4.Tag>.value(_FakeTag_11(
           this,
           Invocation.method(
             #createTag,
@@ -2778,29 +2807,29 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             },
           ),
         )),
-      ) as _i12.Future<_i4.Tag>);
+      ) as _i6.Future<_i4.Tag>);
 
   @override
-  _i12.Future<void> updateTag(_i4.Tag? tag) => (super.noSuchMethod(
+  _i6.Future<void> updateTag(_i4.Tag? tag) => (super.noSuchMethod(
         Invocation.method(
           #updateTag,
           [tag],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> deleteTag(int? tagId) => (super.noSuchMethod(
+  _i6.Future<bool> deleteTag(int? tagId) => (super.noSuchMethod(
         Invocation.method(
           #deleteTag,
           [tagId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> tagItem(
+  _i6.Future<void> tagItem(
     int? tagId,
     int? itemId, {
     int? accountId,
@@ -2814,12 +2843,12 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> untagItem(
+  _i6.Future<void> untagItem(
     int? tagId,
     int? itemId,
   ) =>
@@ -2831,12 +2860,12 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             itemId,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<bool> toggleTag(
+  _i6.Future<bool> toggleTag(
     int? tagId,
     int? itemId,
   ) =>
@@ -2848,11 +2877,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             itemId,
           ],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<bool> isItemTagged(
+  _i6.Future<bool> isItemTagged(
     int? tagId,
     int? itemId,
   ) =>
@@ -2864,11 +2893,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             itemId,
           ],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<List<int>> getItemIdsByTag(
+  _i6.Future<List<int>> getItemIdsByTag(
     int? tagId, {
     int? accountId,
   }) =>
@@ -2878,11 +2907,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           [tagId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<List<int>> getTagIdsForItem(
+  _i6.Future<List<int>> getTagIdsForItem(
     int? itemId, {
     int? accountId,
   }) =>
@@ -2892,11 +2921,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           [itemId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<Map<int, int>> getTagItemCounts({
+  _i6.Future<Map<int, int>> getTagItemCounts({
     int? accountId,
     DateTime? since,
   }) =>
@@ -2909,11 +2938,11 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
             #since: since,
           },
         ),
-        returnValue: _i12.Future<Map<int, int>>.value(<int, int>{}),
-      ) as _i12.Future<Map<int, int>>);
+        returnValue: _i6.Future<Map<int, int>>.value(<int, int>{}),
+      ) as _i6.Future<Map<int, int>>);
 
   @override
-  _i12.Future<int> getTagItemCount(
+  _i6.Future<int> getTagItemCount(
     int? tagId, {
     int? accountId,
   }) =>
@@ -2923,70 +2952,68 @@ class MockTagRepository extends _i1.Mock implements _i27.TagRepository {
           [tagId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> removeAllTagsForItem(int? itemId) => (super.noSuchMethod(
+  _i6.Future<void> removeAllTagsForItem(int? itemId) => (super.noSuchMethod(
         Invocation.method(
           #removeAllTagsForItem,
           [itemId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Stream<List<_i4.Tag>> watchAllTags({int? accountId}) =>
+  _i6.Stream<List<_i4.Tag>> watchAllTags({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchAllTags,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Stream<List<_i4.Tag>>.empty(),
-      ) as _i12.Stream<List<_i4.Tag>>);
+        returnValue: _i6.Stream<List<_i4.Tag>>.empty(),
+      ) as _i6.Stream<List<_i4.Tag>>);
 
   @override
-  _i12.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
+  _i6.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
         Invocation.method(
           #isFavoritesTagId,
           [tagId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<_i4.Tag?> getLaterTag({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<_i4.Tag?> getLaterTag({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getLaterTag,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Tag?>.value(),
-      ) as _i12.Future<_i4.Tag?>);
+        returnValue: _i6.Future<_i4.Tag?>.value(),
+      ) as _i6.Future<_i4.Tag?>);
 
   @override
-  _i12.Future<_i4.Tag?> getBookmarksTag({int? accountId}) =>
-      (super.noSuchMethod(
+  _i6.Future<_i4.Tag?> getBookmarksTag({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getBookmarksTag,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Tag?>.value(),
-      ) as _i12.Future<_i4.Tag?>);
+        returnValue: _i6.Future<_i4.Tag?>.value(),
+      ) as _i6.Future<_i4.Tag?>);
 
   @override
-  _i12.Future<_i4.Tag?> getFavoritesTag({int? accountId}) =>
-      (super.noSuchMethod(
+  _i6.Future<_i4.Tag?> getFavoritesTag({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getFavoritesTag,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Tag?>.value(),
-      ) as _i12.Future<_i4.Tag?>);
+        returnValue: _i6.Future<_i4.Tag?>.value(),
+      ) as _i6.Future<_i4.Tag?>);
 }
 
 /// A class which mocks [ArticleLocalDataSource].
@@ -2999,7 +3026,7 @@ class MockArticleLocalDataSource extends _i1.Mock
   }
 
   @override
-  _i12.Future<int> upsert(
+  _i6.Future<int> upsert(
     _i4.FeedItemsCompanion? item, {
     int? accountId,
   }) =>
@@ -3009,11 +3036,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           [item],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> upsertAll(
+  _i6.Future<void> upsertAll(
     List<_i4.FeedItemsCompanion>? items, {
     int? accountId,
   }) =>
@@ -3023,12 +3050,12 @@ class MockArticleLocalDataSource extends _i1.Mock
           [items],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<Map<(int, String), int>> getIdsByUrl(
+  _i6.Future<Map<(int, String), int>> getIdsByUrl(
     List<String>? urls,
     int? accountId,
   ) =>
@@ -3041,11 +3068,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           ],
         ),
         returnValue:
-            _i12.Future<Map<(int, String), int>>.value(<(int, String), int>{}),
-      ) as _i12.Future<Map<(int, String), int>>);
+            _i6.Future<Map<(int, String), int>>.value(<(int, String), int>{}),
+      ) as _i6.Future<Map<(int, String), int>>);
 
   @override
-  _i12.Future<void> updateTranscripts(
+  _i6.Future<void> updateTranscripts(
     int? feedId,
     int? account,
     Map<String, String>? links,
@@ -3059,12 +3086,12 @@ class MockArticleLocalDataSource extends _i1.Mock
             links,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.FeedItem?> getById(
+  _i6.Future<_i4.FeedItem?> getById(
     int? id, {
     int? accountId,
   }) =>
@@ -3074,11 +3101,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           [id],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.FeedItem?>.value(),
-      ) as _i12.Future<_i4.FeedItem?>);
+        returnValue: _i6.Future<_i4.FeedItem?>.value(),
+      ) as _i6.Future<_i4.FeedItem?>);
 
   @override
-  _i12.Future<_i4.FeedItem?> getByUrl(
+  _i6.Future<_i4.FeedItem?> getByUrl(
     String? url, {
     int? accountId,
     int? feedId,
@@ -3092,11 +3119,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #feedId: feedId,
           },
         ),
-        returnValue: _i12.Future<_i4.FeedItem?>.value(),
-      ) as _i12.Future<_i4.FeedItem?>);
+        returnValue: _i6.Future<_i4.FeedItem?>.value(),
+      ) as _i6.Future<_i4.FeedItem?>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getByFeedId(
+  _i6.Future<List<_i4.FeedItem>> getByFeedId(
     int? feedId, {
     int? limit,
     int? offset,
@@ -3116,11 +3143,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getAll({
+  _i6.Future<List<_i4.FeedItem>> getAll({
     int? limit,
     int? offset,
     bool? unreadOnly = false,
@@ -3139,20 +3166,20 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
+  _i6.Future<bool> isFavoritesTagId(int? tagId) => (super.noSuchMethod(
         Invocation.method(
           #isFavoritesTagId,
           [tagId],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getByTagId(
+  _i6.Future<List<_i4.FeedItem>> getByTagId(
     int? tagId, {
     int? limit,
     int? offset,
@@ -3170,11 +3197,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getByContentType(
+  _i6.Future<List<_i4.FeedItem>> getByContentType(
     _i23.ContentType? type, {
     int? limit,
     int? offset,
@@ -3194,11 +3221,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getByFeedIds(
+  _i6.Future<List<_i4.FeedItem>> getByFeedIds(
     List<int>? feedIds, {
     int? limit,
     int? offset,
@@ -3218,11 +3245,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> search(
+  _i6.Future<List<_i4.FeedItem>> search(
     String? query, {
     int? limit = 50,
     int? accountId,
@@ -3238,21 +3265,21 @@ class MockArticleLocalDataSource extends _i1.Mock
             #options: options,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<int> count({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<int> count({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #count,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> unreadCountForFeed(
+  _i6.Future<int> unreadCountForFeed(
     int? feedId, {
     int? accountId,
   }) =>
@@ -3262,11 +3289,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> recentUnreadCount(
+  _i6.Future<int> recentUnreadCount(
     DateTime? asOf, {
     int? accountId,
     DateTime? since,
@@ -3280,11 +3307,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #since: since,
           },
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<
+  _i6.Future<
       ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
     int? accountId,
     DateTime? since,
@@ -3298,16 +3325,16 @@ class MockArticleLocalDataSource extends _i1.Mock
             #since: since,
           },
         ),
-        returnValue: _i12.Future<
+        returnValue: _i6.Future<
             ({
               Map<int, int> feeds,
               Map<_i23.ContentType, int> types
             })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
-      ) as _i12
+      ) as _i6
           .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
 
   @override
-  _i12.Future<Map<int, int>> unreadCountsForFeeds(
+  _i6.Future<Map<int, int>> unreadCountsForFeeds(
     Set<int>? feedIds, {
     int? accountId,
   }) =>
@@ -3317,11 +3344,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           [feedIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<int, int>>.value(<int, int>{}),
-      ) as _i12.Future<Map<int, int>>);
+        returnValue: _i6.Future<Map<int, int>>.value(<int, int>{}),
+      ) as _i6.Future<Map<int, int>>);
 
   @override
-  _i12.Future<Map<_i23.ContentType, int>> unreadCountsByContentType(
+  _i6.Future<Map<_i23.ContentType, int>> unreadCountsByContentType(
           {int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3329,12 +3356,12 @@ class MockArticleLocalDataSource extends _i1.Mock
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<Map<_i23.ContentType, int>>.value(
+        returnValue: _i6.Future<Map<_i23.ContentType, int>>.value(
             <_i23.ContentType, int>{}),
-      ) as _i12.Future<Map<_i23.ContentType, int>>);
+      ) as _i6.Future<Map<_i23.ContentType, int>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getByIds(
+  _i6.Future<List<_i4.FeedItem>> getByIds(
     List<int>? ids, {
     int? offset = 0,
     int? limit = 50,
@@ -3350,11 +3377,11 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getTimelinePage({
+  _i6.Future<List<_i4.FeedItem>> getTimelinePage({
     required int? offset,
     required int? limit,
     required bool? oldestFirst,
@@ -3393,71 +3420,71 @@ class MockArticleLocalDataSource extends _i1.Mock
             #includeContent: includeContent,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<void> markAsRead(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsRead(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsRead,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnread(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsUnread(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsUnread,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markMultipleAsRead(List<int>? ids) => (super.noSuchMethod(
+  _i6.Future<void> markMultipleAsRead(List<int>? ids) => (super.noSuchMethod(
         Invocation.method(
           #markMultipleAsRead,
           [ids],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markMultipleAsUnread(List<int>? ids) => (super.noSuchMethod(
+  _i6.Future<void> markMultipleAsUnread(List<int>? ids) => (super.noSuchMethod(
         Invocation.method(
           #markMultipleAsUnread,
           [ids],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsStarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsStarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsStarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnstarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> markAsUnstarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #markAsUnstarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAllAsReadForFeed(
+  _i6.Future<void> markAllAsReadForFeed(
     int? feedId, {
     int? accountId,
   }) =>
@@ -3467,12 +3494,12 @@ class MockArticleLocalDataSource extends _i1.Mock
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAllAsRead({
+  _i6.Future<void> markAllAsRead({
     int? accountId,
     List<int>? itemIds,
     String? contentType,
@@ -3487,12 +3514,12 @@ class MockArticleLocalDataSource extends _i1.Mock
             #contentType: contentType,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int?> getNextArticleId(
+  _i6.Future<int?> getNextArticleId(
     int? currentId, {
     required String? timelineId,
     required int? accountId,
@@ -3516,21 +3543,21 @@ class MockArticleLocalDataSource extends _i1.Mock
             #readingLength: readingLength,
           },
         ),
-        returnValue: _i12.Future<int?>.value(),
-      ) as _i12.Future<int?>);
+        returnValue: _i6.Future<int?>.value(),
+      ) as _i6.Future<int?>);
 
   @override
-  _i12.Future<void> toggleStarred(int? id) => (super.noSuchMethod(
+  _i6.Future<void> toggleStarred(int? id) => (super.noSuchMethod(
         Invocation.method(
           #toggleStarred,
           [id],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<List<_i4.FeedItem>> getStarred({
+  _i6.Future<List<_i4.FeedItem>> getStarred({
     int? limit,
     int? offset,
     int? accountId,
@@ -3545,89 +3572,112 @@ class MockArticleLocalDataSource extends _i1.Mock
             #accountId: accountId,
           },
         ),
-        returnValue: _i12.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
-      ) as _i12.Future<List<_i4.FeedItem>>);
+        returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
+      ) as _i6.Future<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<List<int>> getUnreadIds({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<List<int>> getUnreadIds({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getUnreadIds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<List<int>> getStarredIds({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<List<int>> timelineUnreadIds({
+    required int? accountId,
+    int? feedId,
+    int? folderId,
+    _i23.ContentType? contentType,
+    DateTime? since,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #timelineUnreadIds,
+          [],
+          {
+            #accountId: accountId,
+            #feedId: feedId,
+            #folderId: folderId,
+            #contentType: contentType,
+            #since: since,
+          },
+        ),
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
+
+  @override
+  _i6.Future<List<int>> getStarredIds({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getStarredIds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<int>>.value(<int>[]),
-      ) as _i12.Future<List<int>>);
+        returnValue: _i6.Future<List<int>>.value(<int>[]),
+      ) as _i6.Future<List<int>>);
 
   @override
-  _i12.Future<bool> delete(int? id) => (super.noSuchMethod(
+  _i6.Future<bool> delete(int? id) => (super.noSuchMethod(
         Invocation.method(
           #delete,
           [id],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> deleteByFeedId(int? feedId) => (super.noSuchMethod(
+  _i6.Future<void> deleteByFeedId(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #deleteByFeedId,
           [feedId],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<int> deleteByAccountId(int? accountId) => (super.noSuchMethod(
+  _i6.Future<int> deleteByAccountId(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #deleteByAccountId,
           [accountId],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> deleteOlderThan(DateTime? date) => (super.noSuchMethod(
+  _i6.Future<int> deleteOlderThan(DateTime? date) => (super.noSuchMethod(
         Invocation.method(
           #deleteOlderThan,
           [date],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Stream<List<_i4.FeedItem>> watchAll({int? accountId}) =>
+  _i6.Stream<List<_i4.FeedItem>> watchAll({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchAll,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Stream<List<_i4.FeedItem>>.empty(),
-      ) as _i12.Stream<List<_i4.FeedItem>>);
+        returnValue: _i6.Stream<List<_i4.FeedItem>>.empty(),
+      ) as _i6.Stream<List<_i4.FeedItem>>);
 
   @override
-  _i12.Stream<List<_i4.FeedItem>> watchByFeedId(int? feedId) =>
+  _i6.Stream<List<_i4.FeedItem>> watchByFeedId(int? feedId) =>
       (super.noSuchMethod(
         Invocation.method(
           #watchByFeedId,
           [feedId],
         ),
-        returnValue: _i12.Stream<List<_i4.FeedItem>>.empty(),
-      ) as _i12.Stream<List<_i4.FeedItem>>);
+        returnValue: _i6.Stream<List<_i4.FeedItem>>.empty(),
+      ) as _i6.Stream<List<_i4.FeedItem>>);
 
   @override
-  _i12.Future<bool> exists(
+  _i6.Future<bool> exists(
     String? url, {
     int? accountId,
   }) =>
@@ -3637,11 +3687,11 @@ class MockArticleLocalDataSource extends _i1.Mock
           [url],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<Set<String>> existingUrls(
+  _i6.Future<Set<String>> existingUrls(
     List<String>? urls, {
     int? accountId,
     int? feedId,
@@ -3655,8 +3705,8 @@ class MockArticleLocalDataSource extends _i1.Mock
             #feedId: feedId,
           },
         ),
-        returnValue: _i12.Future<Set<String>>.value(<String>{}),
-      ) as _i12.Future<Set<String>>);
+        returnValue: _i6.Future<Set<String>>.value(<String>{}),
+      ) as _i6.Future<Set<String>>);
 }
 
 /// A class which mocks [FeedLocalDataSource].
@@ -3669,7 +3719,7 @@ class MockFeedLocalDataSource extends _i1.Mock
   }
 
   @override
-  _i12.Future<int> upsert(
+  _i6.Future<int> upsert(
     _i4.FeedsCompanion? feed, {
     int? accountId,
   }) =>
@@ -3679,11 +3729,11 @@ class MockFeedLocalDataSource extends _i1.Mock
           [feed],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> upsertAll(
+  _i6.Future<void> upsertAll(
     List<_i4.FeedsCompanion>? feeds, {
     int? accountId,
   }) =>
@@ -3693,12 +3743,12 @@ class MockFeedLocalDataSource extends _i1.Mock
           [feeds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.Feed?> getById(
+  _i6.Future<_i4.Feed?> getById(
     int? id, {
     int? accountId,
   }) =>
@@ -3708,11 +3758,11 @@ class MockFeedLocalDataSource extends _i1.Mock
           [id],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Feed?>.value(),
-      ) as _i12.Future<_i4.Feed?>);
+        returnValue: _i6.Future<_i4.Feed?>.value(),
+      ) as _i6.Future<_i4.Feed?>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getByIds(
+  _i6.Future<List<_i4.Feed>> getByIds(
     List<int>? ids, {
     int? accountId,
   }) =>
@@ -3722,11 +3772,11 @@ class MockFeedLocalDataSource extends _i1.Mock
           [ids],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<_i4.Feed?> getByUrl(
+  _i6.Future<_i4.Feed?> getByUrl(
     String? feedUrl, {
     int? accountId,
   }) =>
@@ -3736,21 +3786,21 @@ class MockFeedLocalDataSource extends _i1.Mock
           [feedUrl],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Feed?>.value(),
-      ) as _i12.Future<_i4.Feed?>);
+        returnValue: _i6.Future<_i4.Feed?>.value(),
+      ) as _i6.Future<_i4.Feed?>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getAll({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<List<_i4.Feed>> getAll({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #getAll,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getByType(
+  _i6.Future<List<_i4.Feed>> getByType(
     _i20.FeedType? type, {
     int? accountId,
   }) =>
@@ -3760,11 +3810,11 @@ class MockFeedLocalDataSource extends _i1.Mock
           [type],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getByFolderId(
+  _i6.Future<List<_i4.Feed>> getByFolderId(
     int? folderId, {
     int? accountId,
   }) =>
@@ -3774,59 +3824,59 @@ class MockFeedLocalDataSource extends _i1.Mock
           [folderId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<List<_i4.Feed>> getRootFeeds({int? accountId}) =>
+  _i6.Future<List<_i4.Feed>> getRootFeeds({int? accountId}) =>
       (super.noSuchMethod(
         Invocation.method(
           #getRootFeeds,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
-      ) as _i12.Future<List<_i4.Feed>>);
+        returnValue: _i6.Future<List<_i4.Feed>>.value(<_i4.Feed>[]),
+      ) as _i6.Future<List<_i4.Feed>>);
 
   @override
-  _i12.Future<int> count({int? accountId}) => (super.noSuchMethod(
+  _i6.Future<int> count({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #count,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<bool> delete(int? id) => (super.noSuchMethod(
+  _i6.Future<bool> delete(int? id) => (super.noSuchMethod(
         Invocation.method(
           #delete,
           [id],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<int> deleteAll(List<int>? ids) => (super.noSuchMethod(
+  _i6.Future<int> deleteAll(List<int>? ids) => (super.noSuchMethod(
         Invocation.method(
           #deleteAll,
           [ids],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<int> deleteByAccountId(int? accountId) => (super.noSuchMethod(
+  _i6.Future<int> deleteByAccountId(int? accountId) => (super.noSuchMethod(
         Invocation.method(
           #deleteByAccountId,
           [accountId],
         ),
-        returnValue: _i12.Future<int>.value(0),
-      ) as _i12.Future<int>);
+        returnValue: _i6.Future<int>.value(0),
+      ) as _i6.Future<int>);
 
   @override
-  _i12.Future<void> updateLastFetched(
+  _i6.Future<void> updateLastFetched(
     int? id, {
     int? durationMs,
   }) =>
@@ -3836,12 +3886,12 @@ class MockFeedLocalDataSource extends _i1.Mock
           [id],
           {#durationMs: durationMs},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> updateUnreadCount(
+  _i6.Future<void> updateUnreadCount(
     int? id,
     int? count,
   ) =>
@@ -3853,22 +3903,22 @@ class MockFeedLocalDataSource extends _i1.Mock
             count,
           ],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Stream<List<_i4.Feed>> watchAll({int? accountId}) => (super.noSuchMethod(
+  _i6.Stream<List<_i4.Feed>> watchAll({int? accountId}) => (super.noSuchMethod(
         Invocation.method(
           #watchAll,
           [],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Stream<List<_i4.Feed>>.empty(),
-      ) as _i12.Stream<List<_i4.Feed>>);
+        returnValue: _i6.Stream<List<_i4.Feed>>.empty(),
+      ) as _i6.Stream<List<_i4.Feed>>);
 
   @override
-  _i12.Future<bool> exists(
+  _i6.Future<bool> exists(
     String? feedUrl, {
     int? accountId,
   }) =>
@@ -3878,8 +3928,8 @@ class MockFeedLocalDataSource extends _i1.Mock
           [feedUrl],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 }
 
 /// A class which mocks [SettingsLocalDataSource].
@@ -3892,12 +3942,12 @@ class MockSettingsLocalDataSource extends _i1.Mock
   }
 
   @override
-  _i12.Future<_i4.AppSettingsTableData> getSettings() => (super.noSuchMethod(
+  _i6.Future<_i4.AppSettingsTableData> getSettings() => (super.noSuchMethod(
         Invocation.method(
           #getSettings,
           [],
         ),
-        returnValue: _i12.Future<_i4.AppSettingsTableData>.value(
+        returnValue: _i6.Future<_i4.AppSettingsTableData>.value(
             _FakeAppSettingsTableData_10(
           this,
           Invocation.method(
@@ -3905,21 +3955,21 @@ class MockSettingsLocalDataSource extends _i1.Mock
             [],
           ),
         )),
-      ) as _i12.Future<_i4.AppSettingsTableData>);
+      ) as _i6.Future<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Future<void> saveSettings(_i4.AppSettingsTableCompanion? settings) =>
+  _i6.Future<void> saveSettings(_i4.AppSettingsTableCompanion? settings) =>
       (super.noSuchMethod(
         Invocation.method(
           #saveSettings,
           [settings],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.AppSettingsTableData> updateSettings(
+  _i6.Future<_i4.AppSettingsTableData> updateSettings(
           _i4.AppSettingsTableCompanion Function(_i4.AppSettingsTableData)?
               modifier) =>
       (super.noSuchMethod(
@@ -3927,7 +3977,7 @@ class MockSettingsLocalDataSource extends _i1.Mock
           #updateSettings,
           [modifier],
         ),
-        returnValue: _i12.Future<_i4.AppSettingsTableData>.value(
+        returnValue: _i6.Future<_i4.AppSettingsTableData>.value(
             _FakeAppSettingsTableData_10(
           this,
           Invocation.method(
@@ -3935,16 +3985,15 @@ class MockSettingsLocalDataSource extends _i1.Mock
             [modifier],
           ),
         )),
-      ) as _i12.Future<_i4.AppSettingsTableData>);
+      ) as _i6.Future<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Future<_i4.AppSettingsTableData> resetToDefaults() =>
-      (super.noSuchMethod(
+  _i6.Future<_i4.AppSettingsTableData> resetToDefaults() => (super.noSuchMethod(
         Invocation.method(
           #resetToDefaults,
           [],
         ),
-        returnValue: _i12.Future<_i4.AppSettingsTableData>.value(
+        returnValue: _i6.Future<_i4.AppSettingsTableData>.value(
             _FakeAppSettingsTableData_10(
           this,
           Invocation.method(
@@ -3952,16 +4001,16 @@ class MockSettingsLocalDataSource extends _i1.Mock
             [],
           ),
         )),
-      ) as _i12.Future<_i4.AppSettingsTableData>);
+      ) as _i6.Future<_i4.AppSettingsTableData>);
 
   @override
-  _i12.Stream<_i4.AppSettingsTableData> watchSettings() => (super.noSuchMethod(
+  _i6.Stream<_i4.AppSettingsTableData> watchSettings() => (super.noSuchMethod(
         Invocation.method(
           #watchSettings,
           [],
         ),
-        returnValue: _i12.Stream<_i4.AppSettingsTableData>.empty(),
-      ) as _i12.Stream<_i4.AppSettingsTableData>);
+        returnValue: _i6.Stream<_i4.AppSettingsTableData>.empty(),
+      ) as _i6.Stream<_i4.AppSettingsTableData>);
 }
 
 /// A class which mocks [RssRemoteDataSource].
@@ -3974,21 +4023,21 @@ class MockRssRemoteDataSource extends _i1.Mock
   }
 
   @override
-  _i12.Future<_i5.FeedParseResult> fetchFeed(String? feedUrl) =>
+  _i6.Future<_i5.FeedParseResult> fetchFeed(String? feedUrl) =>
       (super.noSuchMethod(
         Invocation.method(
           #fetchFeed,
           [feedUrl],
         ),
         returnValue:
-            _i12.Future<_i5.FeedParseResult>.value(_FakeFeedParseResult_12(
+            _i6.Future<_i5.FeedParseResult>.value(_FakeFeedParseResult_12(
           this,
           Invocation.method(
             #fetchFeed,
             [feedUrl],
           ),
         )),
-      ) as _i12.Future<_i5.FeedParseResult>);
+      ) as _i6.Future<_i5.FeedParseResult>);
 }
 
 /// A class which mocks [SyncBridge].
@@ -4000,7 +4049,7 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
   }
 
   @override
-  _i12.Future<_i4.Feed> addFeedWithSync(
+  _i6.Future<_i4.Feed> addFeedWithSync(
     String? feedUrl, {
     int? accountId,
     _i5.FeedParseResult? parsed,
@@ -4014,7 +4063,7 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
             #parsed: parsed,
           },
         ),
-        returnValue: _i12.Future<_i4.Feed>.value(_FakeFeed_9(
+        returnValue: _i6.Future<_i4.Feed>.value(_FakeFeed_9(
           this,
           Invocation.method(
             #addFeedWithSync,
@@ -4025,10 +4074,10 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
             },
           ),
         )),
-      ) as _i12.Future<_i4.Feed>);
+      ) as _i6.Future<_i4.Feed>);
 
   @override
-  _i12.Future<void> removeFeedWithSync(
+  _i6.Future<void> removeFeedWithSync(
     int? feedId, {
     int? accountId,
   }) =>
@@ -4038,12 +4087,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [feedId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> renameFeedWithSync(
+  _i6.Future<void> renameFeedWithSync(
     int? feedId,
     String? newTitle, {
     int? accountId,
@@ -4057,12 +4106,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> moveFeedWithSync(
+  _i6.Future<void> moveFeedWithSync(
     int? feedId,
     int? folderId, {
     int? accountId,
@@ -4076,12 +4125,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.Folder> createFolderWithSync(
+  _i6.Future<_i4.Folder> createFolderWithSync(
     String? name, {
     int? accountId,
   }) =>
@@ -4091,7 +4140,7 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [name],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<_i4.Folder>.value(_FakeFolder_13(
+        returnValue: _i6.Future<_i4.Folder>.value(_FakeFolder_13(
           this,
           Invocation.method(
             #createFolderWithSync,
@@ -4099,10 +4148,10 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
             {#accountId: accountId},
           ),
         )),
-      ) as _i12.Future<_i4.Folder>);
+      ) as _i6.Future<_i4.Folder>);
 
   @override
-  _i12.Future<void> deleteFolderWithSync(
+  _i6.Future<void> deleteFolderWithSync(
     int? folderId, {
     int? accountId,
   }) =>
@@ -4112,12 +4161,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [folderId],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> renameFolderWithSync(
+  _i6.Future<void> renameFolderWithSync(
     int? folderId,
     String? newName, {
     int? accountId,
@@ -4131,12 +4180,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsReadWithSync(
+  _i6.Future<void> markAsReadWithSync(
     List<int>? articleIds, {
     int? accountId,
   }) =>
@@ -4146,12 +4195,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [articleIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnreadWithSync(
+  _i6.Future<void> markAsUnreadWithSync(
     List<int>? articleIds, {
     int? accountId,
   }) =>
@@ -4161,12 +4210,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [articleIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsStarredWithSync(
+  _i6.Future<void> markAsStarredWithSync(
     List<int>? articleIds, {
     int? accountId,
   }) =>
@@ -4176,12 +4225,12 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [articleIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markAsUnstarredWithSync(
+  _i6.Future<void> markAsUnstarredWithSync(
     List<int>? articleIds, {
     int? accountId,
   }) =>
@@ -4191,75 +4240,62 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
           [articleIds],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> markFeedAsReadWithSync(
-    int? feedId, {
-    int? accountId,
+  _i6.Future<bool> markReadBatch(
+    List<int>? ids, {
+    required int? accountId,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
-          #markFeedAsReadWithSync,
-          [feedId],
+          #markReadBatch,
+          [ids],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<void> markAllAsReadWithSync({int? accountId}) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #markAllAsReadWithSync,
-          [],
-          {#accountId: accountId},
-        ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
-
-  @override
-  _i12.Future<_i2.SyncResult> triggerFullSync() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> triggerFullSync() => (super.noSuchMethod(
         Invocation.method(
           #triggerFullSync,
           [],
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #triggerFullSync,
             [],
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 
   @override
-  _i12.Future<bool> canSync() => (super.noSuchMethod(
+  _i6.Future<bool> canSync() => (super.noSuchMethod(
         Invocation.method(
           #canSync,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<_i2.SyncResult> triggerIncrementalSync() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> triggerIncrementalSync() => (super.noSuchMethod(
         Invocation.method(
           #triggerIncrementalSync,
           [],
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #triggerIncrementalSync,
             [],
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 }
 
 /// A class which mocks [SyncEngine].
@@ -4271,10 +4307,10 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
   }
 
   @override
-  _i12.Stream<_i2.SyncStatus> get syncStatusStream => (super.noSuchMethod(
+  _i6.Stream<_i2.SyncStatus> get syncStatusStream => (super.noSuchMethod(
         Invocation.getter(#syncStatusStream),
-        returnValue: _i12.Stream<_i2.SyncStatus>.empty(),
-      ) as _i12.Stream<_i2.SyncStatus>);
+        returnValue: _i6.Stream<_i2.SyncStatus>.empty(),
+      ) as _i6.Stream<_i2.SyncStatus>);
 
   @override
   _i2.SyncStatus get currentStatus => (super.noSuchMethod(
@@ -4292,46 +4328,72 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
       );
 
   @override
-  _i12.Future<bool> ensureActiveService() => (super.noSuchMethod(
+  _i6.Future<bool> ensureActiveService() => (super.noSuchMethod(
         Invocation.method(
           #ensureActiveService,
           [],
         ),
-        returnValue: _i12.Future<bool>.value(false),
-      ) as _i12.Future<bool>);
+        returnValue: _i6.Future<bool>.value(false),
+      ) as _i6.Future<bool>);
 
   @override
-  _i12.Future<_i2.SyncResult> sync() => (super.noSuchMethod(
+  _i6.Future<T> runExclusive<T>(_i6.Future<T> Function()? operation) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #runExclusive,
+          [operation],
+        ),
+        returnValue: _i14.ifNotNull(
+              _i14.dummyValueOrNull<T>(
+                this,
+                Invocation.method(
+                  #runExclusive,
+                  [operation],
+                ),
+              ),
+              (T v) => _i6.Future<T>.value(v),
+            ) ??
+            _FakeFuture_14<T>(
+              this,
+              Invocation.method(
+                #runExclusive,
+                [operation],
+              ),
+            ),
+      ) as _i6.Future<T>);
+
+  @override
+  _i6.Future<_i2.SyncResult> sync() => (super.noSuchMethod(
         Invocation.method(
           #sync,
           [],
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #sync,
             [],
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 
   @override
-  _i12.Future<_i2.SyncResult> syncFeed(int? feedId) => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> syncFeed(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #syncFeed,
           [feedId],
         ),
-        returnValue: _i12.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #syncFeed,
             [feedId],
           ),
         )),
-      ) as _i12.Future<_i2.SyncResult>);
+      ) as _i6.Future<_i2.SyncResult>);
 
   @override
-  _i12.Future<void> pushStateChange(
+  _i6.Future<void> pushStateChange(
     _i13.SyncQueueAction? action,
     List<String>? itemIds, {
     int? accountId,
@@ -4345,9 +4407,9 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
           ],
           {#accountId: accountId},
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
   void dispose() => super.noSuchMethod(
@@ -4363,60 +4425,59 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
 ///
 /// See the documentation for Mockito's code generation for more information.
 class MockFeedRefreshService extends _i1.Mock
-    implements _i6.FeedRefreshService {
+    implements _i7.FeedRefreshService {
   MockFeedRefreshService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i12.Future<_i6.RefreshResult> refreshAll() => (super.noSuchMethod(
+  _i6.Future<_i7.RefreshResult> refreshAll() => (super.noSuchMethod(
         Invocation.method(
           #refreshAll,
           [],
         ),
-        returnValue: _i12.Future<_i6.RefreshResult>.value(_FakeRefreshResult_14(
+        returnValue: _i6.Future<_i7.RefreshResult>.value(_FakeRefreshResult_15(
           this,
           Invocation.method(
             #refreshAll,
             [],
           ),
         )),
-      ) as _i12.Future<_i6.RefreshResult>);
+      ) as _i6.Future<_i7.RefreshResult>);
 
   @override
-  _i12.Future<_i6.RefreshResult> refreshFeed(int? feedId) =>
-      (super.noSuchMethod(
+  _i6.Future<_i7.RefreshResult> refreshFeed(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #refreshFeed,
           [feedId],
         ),
-        returnValue: _i12.Future<_i6.RefreshResult>.value(_FakeRefreshResult_14(
+        returnValue: _i6.Future<_i7.RefreshResult>.value(_FakeRefreshResult_15(
           this,
           Invocation.method(
             #refreshFeed,
             [feedId],
           ),
         )),
-      ) as _i12.Future<_i6.RefreshResult>);
+      ) as _i6.Future<_i7.RefreshResult>);
 
   @override
-  _i12.Future<_i6.RefreshResult> refreshFeeds(List<int>? feedIds) =>
+  _i6.Future<_i7.RefreshResult> refreshFeeds(List<int>? feedIds) =>
       (super.noSuchMethod(
         Invocation.method(
           #refreshFeeds,
           [feedIds],
         ),
-        returnValue: _i12.Future<_i6.RefreshResult>.value(_FakeRefreshResult_14(
+        returnValue: _i6.Future<_i7.RefreshResult>.value(_FakeRefreshResult_15(
           this,
           Invocation.method(
             #refreshFeeds,
             [feedIds],
           ),
         )),
-      ) as _i12.Future<_i6.RefreshResult>);
+      ) as _i6.Future<_i7.RefreshResult>);
 
   @override
-  _i12.Future<List<String>> storeItems(
+  _i6.Future<List<String>> storeItems(
     int? feedId,
     int? accountId,
     List<_i5.ParsedFeedItem>? items,
@@ -4430,8 +4491,8 @@ class MockFeedRefreshService extends _i1.Mock
             items,
           ],
         ),
-        returnValue: _i12.Future<List<String>>.value(<String>[]),
-      ) as _i12.Future<List<String>>);
+        returnValue: _i6.Future<List<String>>.value(<String>[]),
+      ) as _i6.Future<List<String>>);
 }
 
 /// A class which mocks [FeedDiscoveryService].
@@ -4444,15 +4505,15 @@ class MockFeedDiscoveryService extends _i1.Mock
   }
 
   @override
-  _i12.Future<List<_i32.DiscoveredFeedInfo>> discover(String? url) =>
+  _i6.Future<List<_i32.DiscoveredFeedInfo>> discover(String? url) =>
       (super.noSuchMethod(
         Invocation.method(
           #discover,
           [url],
         ),
-        returnValue: _i12.Future<List<_i32.DiscoveredFeedInfo>>.value(
+        returnValue: _i6.Future<List<_i32.DiscoveredFeedInfo>>.value(
             <_i32.DiscoveredFeedInfo>[]),
-      ) as _i12.Future<List<_i32.DiscoveredFeedInfo>>);
+      ) as _i6.Future<List<_i32.DiscoveredFeedInfo>>);
 }
 
 /// A class which mocks [ScrollPositionService].
@@ -4465,7 +4526,7 @@ class MockScrollPositionService extends _i1.Mock
   }
 
   @override
-  _i12.Future<void> savePosition({
+  _i6.Future<void> savePosition({
     required String? timelineId,
     required int? accountId,
     required _i4.FeedItem? item,
@@ -4484,19 +4545,19 @@ class MockScrollPositionService extends _i1.Mock
             #pixels: pixels,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<_i4.ScrollPosition?> getPosition(String? timelineId) =>
+  _i6.Future<_i4.ScrollPosition?> getPosition(String? timelineId) =>
       (super.noSuchMethod(
         Invocation.method(
           #getPosition,
           [timelineId],
         ),
-        returnValue: _i12.Future<_i4.ScrollPosition?>.value(),
-      ) as _i12.Future<_i4.ScrollPosition?>);
+        returnValue: _i6.Future<_i4.ScrollPosition?>.value(),
+      ) as _i6.Future<_i4.ScrollPosition?>);
 }
 
 /// A class which mocks [ReaderViewService].
@@ -4508,7 +4569,7 @@ class MockReaderViewService extends _i1.Mock implements _i34.ReaderViewService {
   }
 
   @override
-  _i12.Future<String> extractContent(
+  _i6.Future<String> extractContent(
     String? url, {
     String? articleTitle,
     String? fallbackContent,
@@ -4522,7 +4583,7 @@ class MockReaderViewService extends _i1.Mock implements _i34.ReaderViewService {
             #fallbackContent: fallbackContent,
           },
         ),
-        returnValue: _i12.Future<String>.value(_i14.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i14.dummyValue<String>(
           this,
           Invocation.method(
             #extractContent,
@@ -4533,51 +4594,51 @@ class MockReaderViewService extends _i1.Mock implements _i34.ReaderViewService {
             },
           ),
         )),
-      ) as _i12.Future<String>);
+      ) as _i6.Future<String>);
 }
 
 /// A class which mocks [PodcastService].
 ///
 /// See the documentation for Mockito's code generation for more information.
-class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
+class MockPodcastService extends _i1.Mock implements _i8.PodcastService {
   MockPodcastService() {
     _i1.throwOnMissingStub(this);
   }
 
   @override
-  _i12.Stream<_i7.PodcastPlayerState> get stateStream => (super.noSuchMethod(
+  _i6.Stream<_i8.PodcastPlayerState> get stateStream => (super.noSuchMethod(
         Invocation.getter(#stateStream),
-        returnValue: _i12.Stream<_i7.PodcastPlayerState>.empty(),
-      ) as _i12.Stream<_i7.PodcastPlayerState>);
+        returnValue: _i6.Stream<_i8.PodcastPlayerState>.empty(),
+      ) as _i6.Stream<_i8.PodcastPlayerState>);
 
   @override
-  _i7.PodcastPlayerState get currentState => (super.noSuchMethod(
+  _i8.PodcastPlayerState get currentState => (super.noSuchMethod(
         Invocation.getter(#currentState),
-        returnValue: _FakePodcastPlayerState_15(
+        returnValue: _FakePodcastPlayerState_16(
           this,
           Invocation.getter(#currentState),
         ),
-      ) as _i7.PodcastPlayerState);
+      ) as _i8.PodcastPlayerState);
 
   @override
-  _i12.Future<void> setShowEffects(_i4.PodcastPreference? prefs) =>
+  _i6.Future<void> setShowEffects(_i4.PodcastPreference? prefs) =>
       (super.noSuchMethod(
         Invocation.method(
           #setShowEffects,
           [prefs],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> play({
+  _i6.Future<void> play({
     required String? audioUrl,
     String? localPath,
     String? episodeTitle,
     String? feedTitle,
     String? artworkUrl,
-    List<_i7.PodcastChapter>? chapters,
+    List<_i8.PodcastChapter>? chapters,
     Duration? startPosition,
     double? showSpeed,
     _i4.PodcastPreference? effects,
@@ -4598,139 +4659,139 @@ class MockPodcastService extends _i1.Mock implements _i7.PodcastService {
             #effects: effects,
           },
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> resume() => (super.noSuchMethod(
+  _i6.Future<void> resume() => (super.noSuchMethod(
         Invocation.method(
           #resume,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> pause() => (super.noSuchMethod(
+  _i6.Future<void> pause() => (super.noSuchMethod(
         Invocation.method(
           #pause,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> togglePlayPause() => (super.noSuchMethod(
+  _i6.Future<void> togglePlayPause() => (super.noSuchMethod(
         Invocation.method(
           #togglePlayPause,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> seekTo(Duration? position) => (super.noSuchMethod(
+  _i6.Future<void> seekTo(Duration? position) => (super.noSuchMethod(
         Invocation.method(
           #seekTo,
           [position],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> seekRelative(Duration? offset) => (super.noSuchMethod(
+  _i6.Future<void> seekRelative(Duration? offset) => (super.noSuchMethod(
         Invocation.method(
           #seekRelative,
           [offset],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> skipBackward() => (super.noSuchMethod(
+  _i6.Future<void> skipBackward() => (super.noSuchMethod(
         Invocation.method(
           #skipBackward,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> skipForward() => (super.noSuchMethod(
+  _i6.Future<void> skipForward() => (super.noSuchMethod(
         Invocation.method(
           #skipForward,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setShowSpeed(double? speed) => (super.noSuchMethod(
+  _i6.Future<void> setShowSpeed(double? speed) => (super.noSuchMethod(
         Invocation.method(
           #setShowSpeed,
           [speed],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setSpeed(double? speed) => (super.noSuchMethod(
+  _i6.Future<void> setSpeed(double? speed) => (super.noSuchMethod(
         Invocation.method(
           #setSpeed,
           [speed],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> cycleSpeed() => (super.noSuchMethod(
+  _i6.Future<void> cycleSpeed() => (super.noSuchMethod(
         Invocation.method(
           #cycleSpeed,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> setVolume(double? volume) => (super.noSuchMethod(
+  _i6.Future<void> setVolume(double? volume) => (super.noSuchMethod(
         Invocation.method(
           #setVolume,
           [volume],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> seekToChapter(int? chapterIndex) => (super.noSuchMethod(
+  _i6.Future<void> seekToChapter(int? chapterIndex) => (super.noSuchMethod(
         Invocation.method(
           #seekToChapter,
           [chapterIndex],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
-  _i12.Future<void> stop() => (super.noSuchMethod(
+  _i6.Future<void> stop() => (super.noSuchMethod(
         Invocation.method(
           #stop,
           [],
         ),
-        returnValue: _i12.Future<void>.value(),
-        returnValueForMissingStub: _i12.Future<void>.value(),
-      ) as _i12.Future<void>);
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
 
   @override
   void dispose() => super.noSuchMethod(
@@ -4751,20 +4812,20 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
   }
 
   @override
-  _i8.Dio get dio => (super.noSuchMethod(
+  _i9.Dio get dio => (super.noSuchMethod(
         Invocation.getter(#dio),
-        returnValue: _FakeDio_16(
+        returnValue: _FakeDio_17(
           this,
           Invocation.getter(#dio),
         ),
-      ) as _i8.Dio);
+      ) as _i9.Dio);
 
   @override
-  _i12.Future<_i8.Response<T>> get<T>(
+  _i6.Future<_i9.Response<T>> get<T>(
     String? url, {
     Map<String, dynamic>? queryParameters,
-    _i8.Options? options,
-    _i8.CancelToken? cancelToken,
+    _i9.Options? options,
+    _i9.CancelToken? cancelToken,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4776,7 +4837,7 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             #cancelToken: cancelToken,
           },
         ),
-        returnValue: _i12.Future<_i8.Response<T>>.value(_FakeResponse_17<T>(
+        returnValue: _i6.Future<_i9.Response<T>>.value(_FakeResponse_18<T>(
           this,
           Invocation.method(
             #get,
@@ -4788,15 +4849,15 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             },
           ),
         )),
-      ) as _i12.Future<_i8.Response<T>>);
+      ) as _i6.Future<_i9.Response<T>>);
 
   @override
-  _i12.Future<_i8.Response<T>> post<T>(
+  _i6.Future<_i9.Response<T>> post<T>(
     String? url, {
     dynamic data,
     Map<String, dynamic>? queryParameters,
-    _i8.Options? options,
-    _i8.CancelToken? cancelToken,
+    _i9.Options? options,
+    _i9.CancelToken? cancelToken,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4809,7 +4870,7 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             #cancelToken: cancelToken,
           },
         ),
-        returnValue: _i12.Future<_i8.Response<T>>.value(_FakeResponse_17<T>(
+        returnValue: _i6.Future<_i9.Response<T>>.value(_FakeResponse_18<T>(
           this,
           Invocation.method(
             #post,
@@ -4822,12 +4883,12 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             },
           ),
         )),
-      ) as _i12.Future<_i8.Response<T>>);
+      ) as _i6.Future<_i9.Response<T>>);
 
   @override
-  _i12.Future<_i8.Response<List<int>>> getBytes(
+  _i6.Future<_i9.Response<List<int>>> getBytes(
     String? url, {
-    _i8.CancelToken? cancelToken,
+    _i9.CancelToken? cancelToken,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4835,8 +4896,8 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
           [url],
           {#cancelToken: cancelToken},
         ),
-        returnValue: _i12.Future<_i8.Response<List<int>>>.value(
-            _FakeResponse_17<List<int>>(
+        returnValue: _i6.Future<_i9.Response<List<int>>>.value(
+            _FakeResponse_18<List<int>>(
           this,
           Invocation.method(
             #getBytes,
@@ -4844,12 +4905,12 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             {#cancelToken: cancelToken},
           ),
         )),
-      ) as _i12.Future<_i8.Response<List<int>>>);
+      ) as _i6.Future<_i9.Response<List<int>>>);
 
   @override
-  _i12.Future<String> getString(
+  _i6.Future<String> getString(
     String? url, {
-    _i8.CancelToken? cancelToken,
+    _i9.CancelToken? cancelToken,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4857,7 +4918,7 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
           [url],
           {#cancelToken: cancelToken},
         ),
-        returnValue: _i12.Future<String>.value(_i14.dummyValue<String>(
+        returnValue: _i6.Future<String>.value(_i14.dummyValue<String>(
           this,
           Invocation.method(
             #getString,
@@ -4865,5 +4926,5 @@ class MockDioClient extends _i1.Mock implements _i35.DioClient {
             {#cancelToken: cancelToken},
           ),
         )),
-      ) as _i12.Future<String>);
+      ) as _i6.Future<String>);
 }

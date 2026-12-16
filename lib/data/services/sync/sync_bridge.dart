@@ -350,45 +350,31 @@ class SyncBridge {
     }
   }
 
-  /// Marks all articles in a feed as read locally and syncs to remote service.
-  Future<void> markFeedAsReadWithSync(int feedId, {int? accountId}) async {
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // 1. Mark all as read locally
-    await _articleRepo.markAllAsReadForFeed(feedId, accountId: activeAccountId);
-
-    // 2. Push to remote — same queue-backed path as single articles, so an
-    // offline "mark feed read" is replayed instead of being silently dropped.
-    if (activeAccountId != null) {
-      final remoteId = await _getRemoteId(activeAccountId, 'feed', feedId);
-      if (remoteId != null) {
-        await _syncEngine.pushStateChange(
-            SyncQueueAction.markFeedRead, [remoteId],
-            accountId: activeAccountId);
+  /// Keep queued operations tied to the IDs selected at confirmation time.
+  Future<bool> markReadBatch(List<int> ids, {required int? accountId}) async {
+    if (ids.isEmpty) return false;
+    if (accountId == null) {
+      for (var i = 0; i < ids.length; i += 500) {
+        await _articleRepo.markMultipleAsRead(ids.sublist(i, (i + 500).clamp(0, ids.length)));
       }
+      return false;
     }
-  }
-
-  /// Marks all articles as read locally and syncs to remote service.
-  Future<void> markAllAsReadWithSync({int? accountId}) async {
-    final activeAccountId = accountId ?? await _getActiveAccountId();
-
-    // 1. Mark all as read locally
-    await _articleRepo.markAllAsRead(accountId: activeAccountId);
-
-    // 2. For remote, we need to mark each feed as read.
-    // One queued action carrying every remote feed id, so the whole batch is
-    // replayed on reconnect instead of being lost when offline.
-    if (activeAccountId != null) {
-      final feeds = await _feedRepo.getAllFeeds(accountId: activeAccountId);
-      final remoteIds = await _resolveRemoteIds(
-          activeAccountId, 'feed', feeds.map((feed) => feed.id).toList());
-      if (remoteIds.isNotEmpty) {
-        await _syncEngine.pushStateChange(
-            SyncQueueAction.markFeedRead, remoteIds,
-            accountId: activeAccountId);
+    return _syncEngine.runExclusive(() async {
+      final before = await _syncQueue.getQueueSize(accountId);
+      final account = await _syncLocalDs.getAccountById(accountId);
+      final reader = account?.serviceType == SyncServiceType.reader.index;
+      final size = reader ? 500 : 200;
+      // Bound both the form size and simultaneous requests on self-hosted readers.
+      final stride = reader ? 2 * size : size;
+      for (var i = 0; i < ids.length; i += stride) {
+        await Future.wait([
+          for (var j = i; j < ids.length && j < i + stride; j += size)
+            markAsReadWithSync(ids.sublist(j, (j + size).clamp(0, ids.length)),
+                accountId: accountId),
+        ]);
       }
-    }
+      return await _syncQueue.getQueueSize(accountId) > before;
+    });
   }
 
   // ─── Sync Trigger Operations ──────────────────────────────

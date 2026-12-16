@@ -122,13 +122,24 @@ class SyncEngine {
     }
   }
 
+  // A refresh must not apply an older server snapshot mid-batch.
+  Future<void> _tail = Future.value();
+
+  Future<T> runExclusive<T>(Future<T> Function() operation) {
+    final result = _tail.then((_) => operation());
+    _tail = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
   /// 执行同步操作
   /// 1. 检查是否有活跃的同步服务
   /// 2. 获取活跃账户
   /// 3. 处理离线队列
   /// 4. 根据上次同步时间决定执行全量同步还是增量同步
   /// 5. 更新账户的同步时间
-  Future<SyncResult> sync() async {
+  Future<SyncResult> sync() => runExclusive(_sync);
+
+  Future<SyncResult> _sync() async {
     _updateStatus(SyncStatus.syncing);
     try {
       // Authentication on cold start is part of the visible refresh.
@@ -270,49 +281,12 @@ class SyncEngine {
     _log.info(
         'pushStateChange: executing $action for ${itemIds.length} items (online)');
     try {
-      await _executeRemoteAction(activeService, action, itemIds);
+      await SyncQueue.execute(activeService, action, itemIds);
       _log.info('pushStateChange: $action completed');
     } catch (e) {
       _log.warning(
           'pushStateChange: $action failed, enqueuing for retry (account $ownerId)');
       await enqueue();
-    }
-  }
-
-  /// 执行远程操作
-  Future<void> _executeRemoteAction(
-    SyncService syncService,
-    SyncQueueAction action,
-    List<String> itemIds,
-  ) async {
-    switch (action) {
-      case SyncQueueAction.markRead:
-        await syncService.markAsRead(itemIds);
-        break;
-      case SyncQueueAction.markUnread:
-        await syncService.markAsUnread(itemIds);
-        break;
-      case SyncQueueAction.star:
-        await syncService.markAsStarred(itemIds);
-        break;
-      case SyncQueueAction.unstar:
-        await syncService.markAsUnstarred(itemIds);
-        break;
-      case SyncQueueAction.addFeed:
-        for (final feedUrl in itemIds) {
-          await syncService.addFeed(feedUrl);
-        }
-        break;
-      case SyncQueueAction.removeFeed:
-        for (final feedRemoteId in itemIds) {
-          await syncService.removeFeed(feedRemoteId);
-        }
-        break;
-      case SyncQueueAction.markFeedRead:
-        for (final feedRemoteId in itemIds) {
-          await syncService.markFeedAsRead(feedRemoteId);
-        }
-        break;
     }
   }
 

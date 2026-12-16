@@ -790,6 +790,31 @@ class ArticleLocalDataSource {
     return results.map((r) => r.read(_db.feedItems.id)!).toList();
   }
 
+  /// Snapshot IDs without loading bodies, sorting, or paginating a whole feed.
+  Future<List<int>> timelineUnreadIds({
+    required int? accountId,
+    int? feedId,
+    int? folderId,
+    ContentType? contentType,
+    DateTime? since,
+  }) async {
+    final items = _db.feedItems;
+    final query = _db.selectOnly(items)
+      ..addColumns([items.id])
+      ..where(items.accountId.equalsNullable(accountId) & items.isRead.equals(false));
+    if (feedId != null) query.where(items.feedId.equals(feedId));
+    if (folderId != null) {
+      final feeds = _db.feeds;
+      final sources = _db.selectOnly(feeds)
+        ..addColumns([feeds.id])
+        ..where(feeds.folderId.equals(folderId) & feeds.accountId.equalsNullable(accountId));
+      query.where(items.feedId.isInQuery(sources));
+    }
+    if (contentType != null) query.where(items.contentType.equalsValue(contentType));
+    if (since != null) query.where(items.publishedAt.isBiggerOrEqualValue(since));
+    return query.map((row) => row.read(items.id)!).get();
+  }
+
   /// Gets all starred item IDs, optionally filtered by [accountId].
   Future<List<int>> getStarredIds({int? accountId}) async {
     final query = _db.selectOnly(_db.feedItems)

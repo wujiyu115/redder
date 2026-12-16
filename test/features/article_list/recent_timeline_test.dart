@@ -402,7 +402,7 @@ void main() {
                 createdAt: now,
               ));
       final ids = [
-        for (var i = 0; i < 201; i++)
+        for (var i = 0; i < 501; i++)
           await add('Item $i', now, account: account, type: type),
       ];
       final read =

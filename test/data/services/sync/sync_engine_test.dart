@@ -43,6 +43,20 @@ void main() {
   });
 
   group('sync()', () {
+    test('refresh waits for a read batch and still runs after failure', () async {
+      when(mockLocalDataSource.getActiveAccount()).thenAnswer((_) async => null);
+      final gate = Completer<void>();
+      final write = syncEngine.runExclusive(() => gate.future);
+      final refresh = syncEngine.sync();
+      await Future<void>.delayed(Duration.zero);
+      verifyNever(mockLocalDataSource.getActiveAccount());
+      final failure = expectLater(write, throwsStateError);
+      gate.completeError(StateError('write failed'));
+      await failure;
+      await refresh;
+      verify(mockLocalDataSource.getActiveAccount()).called(greaterThan(0));
+    });
+
     test('should return empty result when no active service', () async {
       when(mockRegistry.activeService).thenReturn(null);
       when(mockLocalDataSource.getActiveAccount())

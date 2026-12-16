@@ -366,15 +366,12 @@ class ArticleListController
           (edge == null || !item.publishedAt.isBefore(edge))) item.id];
   }
 
-  Future<void> markRangeAsRead(List<int> ids, Object expectedWindow) async {
-    if (!mounted || window != expectedWindow || ids.isEmpty) return;
-    for (var start = 0; start < ids.length; start += _filterScanStep) {
-      if (!mounted || window != expectedWindow) return;
-      await _syncBridge.markAsReadWithSync(
-        ids.skip(start).take(_filterScanStep).toList(), accountId: _accountId);
-    }
+  Future<bool> markRangeAsRead(List<int> ids, Object expectedWindow) async {
+    if (!mounted || window != expectedWindow || ids.isEmpty) return false;
+    final pending = await _syncBridge.markReadBatch(ids, accountId: _accountId);
     if (mounted) await reload();
     if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
+    return pending;
   }
 
   ContentType? get _contentType => switch (timelineId) {
@@ -388,81 +385,47 @@ class ArticleListController
   Future<bool> markAllAsRead() async {
     _log.info('markAllAsRead: timelineId=$timelineId');
     final accountId = _activeAccountId;
-    final queue = _ref.read(syncQueueProvider);
-    final pendingBefore =
-        accountId == null ? 0 : await queue.getQueueSize(accountId);
+    final generation = _loadGeneration;
+    final expectedWindow = window;
     try {
-      if (!mounted) return false;
-      if (accountId == null || _contentType != null ||
-          readingLength != null || timelineId == 'recent' ||
-          _ref.read(timelineSinceProvider) != null ||
-          SmartList.from(timelineId) != null || timelineId.startsWith('filter_')) {
-        // Limit remote read updates to IDs inside the visible scope.
-        final generation = _loadGeneration;
-        // A long-open list may contain rows that have aged out since opening.
-        final readSince = _recentAsOf == null
-            ? null
-            : _ref.read(timelineClockProvider)().subtract(const Duration(hours: 24));
-        FeedItem? cursor;
-        var offset = 0;
-        while (mounted && generation == _loadGeneration) {
-          final page = await _loadItems(
-            offset: offset,
-            limit: _filterScanStep,
-            after: cursor,
-            readSince: readSince,
-            accountId: accountId,
-            generation: generation,
-          );
-          if (!mounted || generation != _loadGeneration) break;
-          final ids = [
-            for (final item in page)
-              if (!item.isRead) item.id
-          ];
-          if (ids.isNotEmpty) {
-            await _syncBridge.markAsReadWithSync(ids, accountId: accountId);
-          }
-          if (page.length < _filterScanStep) break;
-          cursor = page.last;
-          offset += page.length;
-        }
-      } else if (timelineId == 'all' || timelineId == 'unread') {
-        await _syncBridge.markAllAsReadWithSync(accountId: accountId);
-      } else if (timelineId.startsWith('feed_')) {
-        final feedId = int.tryParse(timelineId.substring(5));
-        if (feedId != null) {
-          await _syncBridge.markFeedAsReadWithSync(feedId,
-              accountId: accountId);
-        }
-      } else if (timelineId.startsWith('folder_')) {
-        final folderId = int.tryParse(timelineId.substring(7));
-        if (folderId != null) {
-          final feeds =
-              await _feedRepo.getFeedsByFolder(folderId, accountId: accountId);
-          await Future.wait([
-            for (final feed in feeds)
-              _syncBridge.markFeedAsReadWithSync(feed.id, accountId: accountId),
-          ]);
-        }
-      } else if (timelineId.startsWith('tag_')) {
-        final tagId = int.tryParse(timelineId.substring(4));
-        if (tagId != null) {
-          final itemIds = await _tagRepo.getItemIdsByTag(
-            tagId,
-            accountId: await _tagScope(tagId, accountId),
-          );
-          if (itemIds.isNotEmpty) {
-            await _syncBridge.markAsReadWithSync(itemIds, accountId: accountId);
-          }
-        }
+      final feed = timelineId.startsWith('feed_') ? int.tryParse(timelineId.substring(5)) : null;
+      final folder = timelineId.startsWith('folder_') ? int.tryParse(timelineId.substring(7)) : null;
+      if (readingLength == null && (feed != null || folder != null ||
+          _contentType != null || timelineId == 'unread' || timelineId == 'all')) {
+        final ids = await _articleRepo.timelineUnreadIds(
+          accountId: accountId,
+          feedId: feed,
+          folderId: folder,
+          contentType: _contentType,
+          since: _ref.read(timelineSinceProvider),
+        );
+        return await markRangeAsRead(ids, expectedWindow);
       }
-      // Reload the list to reflect changes
-      if (mounted) await _loadInitial();
-      if (mounted) {
-        await _ref.read(sourceListControllerProvider.notifier).reload();
+      // Freeze the selection before writing so retries cannot include later arrivals.
+      final readSince = _recentAsOf == null
+          ? null
+          : _ref.read(timelineClockProvider)().subtract(const Duration(hours: 24));
+      final ids = <int>[];
+      FeedItem? cursor;
+      var offset = 0;
+      while (true) {
+        final page = await _loadItems(
+          offset: offset,
+          limit: _filterScanStep,
+          after: cursor,
+          readSince: readSince,
+          accountId: accountId,
+          generation: generation,
+        );
+        if (!mounted || generation != _loadGeneration) return false;
+        for (final item in page) {
+          if (!item.isRead && item.accountId == accountId) ids.add(item.id);
+        }
+        if (page.length < _filterScanStep) break;
+        cursor = page.last;
+        offset += page.length;
       }
-      return accountId != null &&
-          await queue.getQueueSize(accountId) > pendingBefore;
+      return await markRangeAsRead(ids, expectedWindow);
     } catch (e, st) {
       _log.error('markAllAsRead failed', error: e, stackTrace: st);
       rethrow;

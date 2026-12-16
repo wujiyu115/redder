@@ -14,7 +14,7 @@ enum SyncQueueAction {
   addFeed,
   removeFeed,
 
-  /// 把某个 feed 下的文章整体标记为已读（itemIds 存远程 feed ID）
+  /// 兼容旧版本已入队的整源已读操作。
   markFeedRead,
 }
 
@@ -73,7 +73,7 @@ class SyncQueue {
         );
         final itemIds = List<String>.from(jsonDecode(queueItem.itemIds));
 
-        await _executeAction(syncService, action, itemIds);
+        await execute(syncService, action, itemIds);
 
         // 成功后删除队列项
         await _localDataSource.deleteQueueItem(queueItem.id);
@@ -98,8 +98,8 @@ class SyncQueue {
     }
   }
 
-  /// 执行单个操作
-  Future<void> _executeAction(
+  /// 在线回写与离线重试使用同一份操作映射。
+  static Future<void> execute(
     SyncService syncService,
     SyncQueueAction action,
     List<String> itemIds,
