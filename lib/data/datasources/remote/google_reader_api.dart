@@ -892,7 +892,7 @@ class GReaderEnclosure {
 
   factory GReaderEnclosure.fromJson(Map<String, dynamic> json) {
     return GReaderEnclosure(
-      href: json['href'] as String?,
+      href: (json['href'] ?? json['url']) as String?,
       type: json['type'] as String?,
     );
   }

@@ -3,6 +3,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/article_local_ds.dart';
 import 'package:reeder/data/datasources/local/feed_local_ds.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
+import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/sync/reader_sync_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/data/services/sync/sync_queue.dart';
@@ -17,6 +18,7 @@ class _Reader extends ReaderSyncService {
     SyncFolder(remoteId: 'b', name: 'Folder B'),
   ];
   bool foldersUnavailable = false;
+  DateTime? lastSince;
   bool articlesUnavailable = false;
 
   @override
@@ -30,6 +32,7 @@ class _Reader extends ReaderSyncService {
 
   @override
   Future<List<SyncArticle>> getArticles({DateTime? since, int? limit}) async {
+    lastSince = since;
     if (articlesUnavailable) throw StateError('Articles unavailable');
     return articles;
   }
@@ -139,6 +142,51 @@ void main() {
     expect(rows.where((r) => r.isStarred).map((r) => r.title),
         unorderedEquals(['Old 2', 'Old 3']));
     expect((await reader.incrementalSync()).hasChanges, isFalse);
+  });
+
+  test(
+      'existing Reader accounts repair media on the first successful refresh only',
+      () async {
+    final now = DateTime(2026);
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Media',
+          feedUrl: 'https://example.org/rss')
+    ];
+    SyncArticle item(int id, {String? audio, String? video}) => SyncArticle(
+        remoteId: '$id',
+        feedRemoteId: '55',
+        title: 'Entry $id',
+        url: 'https://example.org/$id',
+        isRead: false,
+        isStarred: false,
+        publishedAt: now,
+        audioUrl: audio,
+        videoUrl: video);
+    reader.unread = ['1', '2'];
+    reader.articles = [item(1), item(2)];
+    await reader.fullSync();
+    final db = AppDatabase.instance;
+    final original = await db.select(db.feedItems).get();
+    await SyncLocalDataSource().upsertAccount(SyncAccountsCompanion.insert(
+        serviceType: SyncServiceType.reader.index, createdAt: now));
+    reader.articles = [
+      item(1, audio: 'https://example.org/a.mp3'),
+      item(2, video: 'https://example.org/v.mp4')
+    ];
+    final result = await reader.incrementalSync(since: now);
+    expect(result.updatedArticles, 2);
+    expect(reader.lastSince, isNull);
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.map((r) => r.id), original.map((r) => r.id));
+    expect(
+        rows.map((r) => r.contentType), [ContentType.audio, ContentType.video]);
+    expect(rows.first.audioUrl, 'https://example.org/a.mp3');
+    expect(rows.last.videoUrl, 'https://example.org/v.mp4');
+    expect((await reader.incrementalSync(since: now)).hasChanges, isFalse);
+    expect(reader.lastSince, now);
   });
 
   test('pending writes survive stale subscriptions and read states', () async {

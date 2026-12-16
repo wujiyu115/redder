@@ -196,6 +196,18 @@ void main() {
   });
 
   group('item parsing', () {
+    test('Miniflux enclosure url is used when Reader href is missing', () {
+      expect(
+          GReaderEnclosure.fromJson({'url': 'https://example.org/a.mp3'}).href,
+          'https://example.org/a.mp3');
+      expect(
+          GReaderEnclosure.fromJson({
+            'href': 'https://example.org/v.mp4',
+            'url': 'https://example.org/other'
+          }).href,
+          'https://example.org/v.mp4');
+    });
+
     test('uses the `alternate` link when `canonical` is absent', () async {
       api = buildApi((_) => {
             'id': 'stream',

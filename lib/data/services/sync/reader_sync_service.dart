@@ -548,6 +548,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     try {
       // Failed pushes are still queued. A stale pull must not resurrect an
       // unsubscribe or overwrite local read/star changes awaiting replay.
+      // Revisit one recent page on upgrade to repair Miniflux media classifications.
+      final account = await _syncLocalDs.getAccountById(acctId);
+      final checkMedia = account != null && account.syncState == null;
       final pending = await _syncLocalDs.getAllQueueItems(acctId);
       final unsubscribed = <String>{
         for (final item in pending)
@@ -566,7 +569,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         _syncSubscriptions(acctId, startTime, unsubscribed).then((changes) {
           (newFeeds, updatedFeeds, removedFeeds, foldersChanged) = changes;
         }),
-        getArticles(since: since, limit: 1000),
+        getArticles(since: checkMedia ? null : since, limit: 1000),
         _fetchStates(errors, pending: pendingStates),
       ).wait;
       _log.info('$operation: syncing ${remoteArticles.length} articles');
@@ -578,6 +581,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         updatedArticles += updated;
       }
       await _updateUnreadCounts(acctId);
+      if (checkMedia && errors.isEmpty) {
+        final db = AppDatabase.instance;
+        await (db.update(db.syncAccounts)
+              ..where((t) => t.id.equals(acctId) & t.syncState.isNull()))
+            .write(const SyncAccountsCompanion(syncState: Value('{"readerMedia":1}')));
+      }
     } catch (e) {
       _log.error('$operation: failed', error: e);
       errors[incremental ? 'incremental_sync' : 'full_sync'] = e.toString();
@@ -622,12 +631,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           if (article.url.isNotEmpty) article.url,
       }.toList();
       final table = db.feedItems;
-      final existing = <(int, String), (int, bool, bool)>{};
+      final existing = <(int, String), (int, bool, bool, ContentType)>{};
       const chunkSize = 400;
       for (var start = 0; start < urls.length; start += chunkSize) {
         final chunk = urls.skip(start).take(chunkSize);
         final rows = await (db.selectOnly(table)
-              ..addColumns([table.id, table.feedId, table.url, table.isRead, table.isStarred])
+              ..addColumns([table.id, table.feedId, table.url, table.isRead, table.isStarred, table.contentType])
               ..where(table.accountId.equals(accountId) & table.url.isIn(chunk)))
             .get();
         for (final row in rows) {
@@ -635,6 +644,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
             row.read(table.id)!,
             row.read(table.isRead)!,
             row.read(table.isStarred)!,
+            ContentType.values[row.read(table.contentType)!],
           );
         }
       }
@@ -652,11 +662,21 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         final key = (localFeedId, article.url);
         remoteIds[key] = article.remoteId;
         final previous = existing[key];
+        final type = article.audioUrl != null ? ContentType.audio
+            : article.videoUrl != null ? ContentType.video : ContentType.article;
         if (previous != null) {
-          if (preserveStates) continue;
-          final (id, isRead, isStarred) = previous;
-          if (isRead != article.isRead || isStarred != article.isStarred) {
-            updates[id] = states;
+          final (id, isRead, isStarred, oldType) = previous;
+          final repair = oldType == ContentType.article && type != oldType;
+          if (repair || (!preserveStates &&
+              (isRead != article.isRead || isStarred != article.isStarred))) {
+            final update = preserveStates ? const FeedItemsCompanion() : states;
+            updates[id] = repair ? update.copyWith(
+              contentType: Value(type),
+              audioUrl: Value(article.audioUrl),
+              videoUrl: Value(article.videoUrl),
+              wordCount: const Value(null),
+              readingTimeMinutes: const Value(null),
+            ) : update;
           } else {
             updates.remove(id);
           }
@@ -684,7 +704,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           url: article.url,
           imageUrl: Value(article.imageUrl),
           audioUrl: Value(article.audioUrl),
-          contentType: Value(article.audioUrl?.isNotEmpty == true ? ContentType.audio : ContentType.article),
+          contentType: Value(type),
           videoUrl: Value(article.videoUrl),
           audioDuration: Value(article.audioDuration),
           author: Value(article.author),
@@ -782,7 +802,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           missing.remove(id);
           final state = (!unread.contains(id), starred.contains(id));
           if (row.read(articles.isRead) == state.$1 &&
-              row.read(articles.isStarred) == state.$2) continue;
+              row.read(articles.isStarred) == state.$2) {
+            continue;
+          }
           (changes[state] ??= []).add(row.read(articles.id)!);
         }
         for (final entry in changes.entries) {
@@ -898,14 +920,23 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       }
     }
 
-    // Extract audio enclosure
     String? audioUrl;
-    int? audioDuration;
-    if (item.enclosure != null && item.enclosure!.isNotEmpty) {
-      final enclosure = item.enclosure!.first;
-      if (enclosure.type?.contains('audio') == true) {
-        audioUrl = enclosure.href;
-        audioDuration = null; // GReaderEnclosure doesn't have length field
+    String? videoUrl;
+    for (final enclosure in item.enclosure ?? const <GReaderEnclosure>[]) {
+      final href = enclosure.href;
+      final uri = href == null ? null : Uri.tryParse(href);
+      if (uri == null || !uri.hasAuthority || uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+          (uri.scheme != 'https' && uri.scheme != 'http')) {
+        continue;
+      }
+      final type = enclosure.type?.toLowerCase();
+      if (type?.startsWith('audio/') == true) {
+        audioUrl = href;
+        break;
+      }
+      if (type?.startsWith('video/') == true) {
+        videoUrl = href;
+        break;
       }
     }
 
@@ -922,7 +953,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       isStarred: isStarred,
       imageUrl: imageUrl,
       audioUrl: audioUrl,
-      audioDuration: audioDuration,
+      videoUrl: videoUrl,
     );
   }
 
