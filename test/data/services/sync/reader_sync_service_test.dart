@@ -57,8 +57,13 @@ class _Reader extends ReaderSyncService {
     ];
   }
 
+  bool invalidState = false;
+
   @override
-  Future<List<String>> getUnreadArticleIds() async => unread;
+  Future<List<String>> getUnreadArticleIds() async {
+    if (invalidState) throw const FormatException('Duplicate Reader item ID');
+    return unread;
+  }
 
   @override
   Future<List<String>> getStarredArticleIds() async => starred;
@@ -116,6 +121,30 @@ void main() {
     expect(next.errors, isEmpty);
     expect(next.hasChanges, isFalse);
     expect(reader.batches.length, 2);
+  });
+
+  test('incomplete state pages cannot replace existing read or star values',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Test',
+          feedUrl: 'https://example.org/rss')
+    ];
+    reader.unread = ['1'];
+    reader.starred = ['1'];
+    expect((await reader.fullSync()).newArticles, 1);
+    reader.unread = [];
+    reader.starred = [];
+    reader.articles = await reader.getArticlesByIds(['1']);
+    reader.invalidState = true;
+    final failed = await reader.incrementalSync();
+    expect(failed.errors, contains('sync_state'));
+    final db = AppDatabase.instance;
+    final item = await db.select(db.feedItems).getSingle();
+    expect(item.isRead, isFalse);
+    expect(item.isStarred, isTrue);
   });
 
   test('bulk state pull separates read and starred changes across SQL batches',

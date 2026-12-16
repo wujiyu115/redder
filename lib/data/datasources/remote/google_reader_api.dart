@@ -15,7 +15,8 @@ class GoogleReaderApi {
   String? _authToken;
   static const _log = AppLogger('GReaderAPI');
 
-  GoogleReaderApi({required String baseUrl, Dio? dio})
+  final int idPageSize;
+  GoogleReaderApi({required String baseUrl, Dio? dio, this.idPageSize = 1000})
       : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         _dio = dio ?? DioClient.instance.dio;
 
@@ -464,14 +465,14 @@ class GoogleReaderApi {
     int? count,
     String? excludeTarget,
   }) async {
-    final ids = <String>[];
+    final ids = <String>{};
     String? continuation;
 
     for (var page = 0; page < _maxIdPages; page++) {
       final queryParameters = <String, dynamic>{
         'output': 'json',
         's': streamId,
-        'n': (count ?? 1000).toString(),
+        'n': (count ?? idPageSize).toString(),
       };
       if (excludeTarget != null) {
         queryParameters['xt'] = excludeTarget;
@@ -487,17 +488,22 @@ class GoogleReaderApi {
       );
 
       final json = response.data as Map<String, dynamic>;
-      final itemRefs = json['itemRefs'] as List<dynamic>? ?? [];
-      ids.addAll(itemRefs.map((ref) => (ref as Map<String, dynamic>)['id'] as String));
-
-      final next = json['continuation'] as String?;
-      if (count != null || itemRefs.isEmpty || next == null || next.isEmpty) {
-        break;
+      final itemRefs = json['itemRefs'];
+      if (itemRefs is! List) throw const FormatException('Missing Reader item IDs');
+      for (final ref in itemRefs) {
+        final id = ref['id'] as String;
+        // Offset pages can overlap on tied publication times. Never infer read
+        // or unstarred status from a snapshot that may have skipped another ID.
+        if (id.isEmpty || !ids.add(id)) {
+          throw const FormatException('Invalid or duplicate Reader item ID');
+        }
       }
+      final next = json['continuation'] as String?;
+      if (count != null || next == null || next.isEmpty) return ids.toList();
+      if (itemRefs.isEmpty || next == continuation) break;
       continuation = next;
     }
-
-    return ids;
+    throw const FormatException('Incomplete Reader item ID pages');
   }
 
   /// Gets unread item IDs.

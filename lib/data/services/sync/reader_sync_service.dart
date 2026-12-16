@@ -574,7 +574,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       ).wait;
       _log.info('$operation: syncing ${remoteArticles.length} articles');
       (newArticles, updatedArticles) = await _syncArticles(
-          acctId, startTime, remoteArticles, preserveStates: pendingStates);
+          acctId, startTime, remoteArticles, preserveStates: states == null);
       if (states != null) {
         final (added, updated) = await _syncArticleStates(acctId, states, errors);
         newArticles += added;

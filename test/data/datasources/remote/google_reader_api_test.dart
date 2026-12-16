@@ -179,6 +179,43 @@ void main() {
       expect(adapter.requests[1].queryParameters['c'], 'next-page');
     });
 
+    test('never accepts an overlapping or incomplete state snapshot', () async {
+      for (final tail in [
+        {
+          'itemRefs': [
+            {'id': 'a'}
+          ]
+        },
+        {'itemRefs': [], 'continuation': 'more'},
+        {'error': 'missing itemRefs'},
+      ]) {
+        api = buildApi((request) => request.queryParameters.containsKey('c')
+            ? tail
+            : {
+                'itemRefs': [
+                  {'id': 'a'}
+                ],
+                'continuation': 'next'
+              });
+        await expectLater(api.getUnreadItemIds(), throwsFormatException);
+      }
+    });
+
+    test('Reader loads ten thousand IDs in one request', () async {
+      final dio = Dio()
+        ..httpClientAdapter = _RecordingAdapter((request) {
+          expect(request.queryParameters['n'], '10000');
+          return {
+            'itemRefs': List.generate(10000, (i) => {'id': '$i'})
+          };
+        });
+      final reader = GoogleReaderApi(
+          baseUrl: 'https://reader.example.com', dio: dio, idPageSize: 10000);
+      final ids = await reader.getUnreadItemIds();
+      expect(ids, hasLength(10000));
+      expect(ids.last, '9999');
+    });
+
     test('stops after the first page when a count is given', () async {
       api = buildApi((_) => {
             'itemRefs': [
