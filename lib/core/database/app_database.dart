@@ -12,6 +12,7 @@ import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
 import '../../data/models/home_entry.dart';
+import '../../data/models/reading_position.dart';
 import '../../data/models/scroll_position.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/sync_account.dart';
@@ -37,6 +38,7 @@ part 'app_database.g.dart';
   Filters,
   HomeEntries,
   ScrollPositions,
+  ReadingPositions,
   AppSettingsTable,
   SyncAccounts,
   SyncQueueItems,
@@ -59,7 +61,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -67,6 +69,7 @@ class AppDatabase extends _$AppDatabase {
           await m.createAll();
           await _createIndexes();
           await customStatement(_pendingEstimates);
+          await customStatement(_clearReadingPosition);
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -255,8 +258,17 @@ class AppDatabase extends _$AppDatabase {
                 'OR reading_time_minutes IS NOT NULL');
             await customStatement(_pendingEstimates);
           }
+          if (from < 15) {
+            await m.createTable(readingPositions);
+            await customStatement(_clearReadingPosition);
+          }
         },
       );
+
+  static const _clearReadingPosition = '''
+    CREATE TRIGGER IF NOT EXISTS clear_reading_position AFTER DELETE ON feed_items
+    BEGIN DELETE FROM reading_positions WHERE article_id = OLD.id; END
+  ''';
 
   // Sync and bulk deletions bypass the home screen. Remove pins atomically.
   Future<void> _createPinCleanupTriggers() async {
@@ -379,6 +391,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(tags).go();
       await delete(folders).go();
       await delete(filters).go();
+      await delete(readingPositions).go();
       await delete(scrollPositions).go();
       await delete(appSettingsTable).go();
       await delete(syncAccounts).go();

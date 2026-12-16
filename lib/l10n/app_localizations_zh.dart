@@ -232,7 +232,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -975,6 +975,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get last24Hours => '最近 24 小时';
+
+  @override
+  String get resumeReading => '继续阅读';
+
+  @override
+  String get dismissReading => '移除阅读进度';
 
   @override
   String get shortReads => '5 分钟内';

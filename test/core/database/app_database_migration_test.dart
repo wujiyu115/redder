@@ -192,7 +192,13 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeReadingSchema(AppDatabase db) async {
+    await db.customStatement('DROP TRIGGER clear_reading_position');
+    await db.customStatement('DROP TABLE reading_positions');
+  }
+
   Future<void> removeHomeSchema(AppDatabase db) async {
+    await removeReadingSchema(db);
     for (final type in ['feed', 'folder', 'filter']) {
       await db.customStatement('DROP TRIGGER unpin_$type');
     }
@@ -277,6 +283,7 @@ void main() {
         VALUES (?, 1, ?, 'Title', ?, 1, 1, 1, ?, ?, 1, ?)
       ''', [id + 1, 'url$id', body, id == 0 ? 1 : null, id == 0 ? 1 : null, id == 1 ? 8 : null]);
     }
+    await removeReadingSchema(legacy);
     await legacy.customStatement('DROP INDEX idx_pending_estimates');
     await legacy.customStatement('PRAGMA user_version = 13');
     await legacy.close();
@@ -291,6 +298,28 @@ void main() {
     expect(rows.map((row) => row.wordCount), [1000, 3000, 0, 1]);
     expect(rows[1].accountId, 8);
     expect(rows.every((row) => row.isStarred), isTrue);
+  });
+
+  test('v14 upgrade retains reading positions on reopen and deletes with article', () async {
+    final file = File('${tempDir.path}/progress.sqlite');
+    final legacy = openDatabase(file);
+    final now = DateTime.now();
+    final id = await legacy.into(legacy.feedItems).insert(FeedItemsCompanion.insert(
+      title: 'Story', feedId: 1, url: 'local', publishedAt: now, fetchedAt: now, createdAt: now,
+    ));
+    await removeReadingSchema(legacy);
+    await legacy.customStatement('PRAGMA user_version = 14');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    final position = ReadingPosition(articleId: id, fraction: .35, anchor: 'Paragraph',
+        anchorOffset: -8, readerView: false, updatedMs: 2000);
+    await upgraded.into(upgraded.readingPositions).insert(position);
+    await upgraded.close();
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    expect(await reopened.select(reopened.readingPositions).getSingle(), position);
+    await reopened.delete(reopened.feedItems).go();
+    expect(await reopened.select(reopened.readingPositions).get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {

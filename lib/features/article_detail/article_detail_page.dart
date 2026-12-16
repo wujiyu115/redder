@@ -20,6 +20,7 @@ import '../image_viewer/image_viewer_page.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_header.dart';
+import 'widgets/reading_progress.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
 
@@ -55,6 +56,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
 }
 
 class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
+  final _bodyKey = GlobalKey();
   final ScrollController _scrollController = ScrollController();
   late final ReederNavBarController _navBarController;
   double _dragStartX = 0.0;
@@ -257,7 +259,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     ? (constraints.maxWidth - maxContentWidth) / 2
                     : AppDimensions.pagePaddingH;
 
-                return CustomScrollView(
+                final view = CustomScrollView(
                   controller: _scrollController,
                   slivers: [
                     // Article header
@@ -286,6 +288,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       sliver: ReederTheme(
                         data: contentTheme,
                         child: ArticleContentView(
+                          key: _bodyKey,
                           content: state.isReaderView
                               ? (state.readerContent ?? state.displayContent)
                               : state.displayContent,
@@ -316,6 +319,14 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
                   ],
+                );
+                if (resolveMediaKind(state.article) != MediaKind.article) return view;
+                return ReadingProgress(
+                  article: state.article,
+                  controller: _scrollController,
+                  readerView: state.isReaderView,
+                  bodyKey: _bodyKey,
+                  child: view,
                 );
               },
             ),

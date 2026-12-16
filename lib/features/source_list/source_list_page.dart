@@ -24,6 +24,8 @@ import '../../shared/widgets/reeder_more_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_switch.dart';
+import '../../shared/widgets/reeder_list_tile.dart';
+import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
 import '../filter/filter_controller.dart';
 import 'home_layout.dart';
@@ -153,7 +155,27 @@ class SourceListPage extends ConsumerWidget {
               ? null
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
+    final resume = ref.watch(continueReadingProvider(state.accountId)).asData?.value;
     final shortcuts = <_SourceRow>[
+      if (resume case (final position, final title, final feedId))
+        _SourceRow.resume(ReederListTile(
+          title: title,
+          subtitle: '${l10n.resumeReading} · ${(position.fraction * 100).round().clamp(1, 99)}%',
+          leading: Icon(CupertinoIcons.book, color: theme.accentColor),
+          trailing: ReederButton.icon(
+            label: l10n.dismissReading,
+            icon: const Icon(CupertinoIcons.xmark_circle),
+            onPressed: () async {
+              try {
+                await ref.read(readingStoreProvider).remove(position.articleId);
+              } catch (_) {
+                if (context.mounted) ReederToast.show(context, l10n.homeSaveFailed, isError: true);
+              }
+            },
+          ),
+          onTap: () => context.push('/timeline/feed_$feedId/article/${position.articleId}',
+              extra: {'forceReader': position.readerView}),
+        )),
       header(HomeSection.reading, l10n.reading),
       if (expanded(HomeSection.reading)) ...[
         _SourceRow.home(
@@ -291,6 +313,8 @@ class SourceListPage extends ConsumerWidget {
     bool showCounts,
   ) {
     switch (row.type) {
+      case _SourceRowType.resume:
+        return row.trailing!;
       case _SourceRowType.header:
         return ReederSectionHeader(
           title: row.title!,
@@ -1100,6 +1124,8 @@ class _SourceRow {
     this.trailing,
   });
 
+  const _SourceRow.resume(Widget tile)
+      : this._(type: _SourceRowType.resume, trailing: tile);
   const _SourceRow.header({required String title, Widget? trailing,
       required bool expanded, required VoidCallback onTap})
       : this._(type: _SourceRowType.header, title: title, trailing: trailing,
@@ -1153,6 +1179,7 @@ class _SourceRow {
 }
 
 enum _SourceRowType {
+  resume,
   feedMessage,
   header,
   home,

@@ -4257,6 +4257,350 @@ class ScrollPositionsCompanion extends UpdateCompanion<ScrollPosition> {
   }
 }
 
+class $ReadingPositionsTable extends ReadingPositions
+    with TableInfo<$ReadingPositionsTable, ReadingPosition> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingPositionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _articleIdMeta =
+      const VerificationMeta('articleId');
+  @override
+  late final GeneratedColumn<int> articleId = GeneratedColumn<int>(
+      'article_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _fractionMeta =
+      const VerificationMeta('fraction');
+  @override
+  late final GeneratedColumn<double> fraction = GeneratedColumn<double>(
+      'fraction', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _anchorMeta = const VerificationMeta('anchor');
+  @override
+  late final GeneratedColumn<String> anchor = GeneratedColumn<String>(
+      'anchor', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _anchorOffsetMeta =
+      const VerificationMeta('anchorOffset');
+  @override
+  late final GeneratedColumn<double> anchorOffset = GeneratedColumn<double>(
+      'anchor_offset', aliasedName, false,
+      type: DriftSqlType.double, requiredDuringInsert: true);
+  static const VerificationMeta _readerViewMeta =
+      const VerificationMeta('readerView');
+  @override
+  late final GeneratedColumn<bool> readerView = GeneratedColumn<bool>(
+      'reader_view', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("reader_view" IN (0, 1))'));
+  static const VerificationMeta _updatedMsMeta =
+      const VerificationMeta('updatedMs');
+  @override
+  late final GeneratedColumn<int> updatedMs = GeneratedColumn<int>(
+      'updated_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [articleId, fraction, anchor, anchorOffset, readerView, updatedMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_positions';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReadingPosition> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('article_id')) {
+      context.handle(_articleIdMeta,
+          articleId.isAcceptableOrUnknown(data['article_id']!, _articleIdMeta));
+    }
+    if (data.containsKey('fraction')) {
+      context.handle(_fractionMeta,
+          fraction.isAcceptableOrUnknown(data['fraction']!, _fractionMeta));
+    } else if (isInserting) {
+      context.missing(_fractionMeta);
+    }
+    if (data.containsKey('anchor')) {
+      context.handle(_anchorMeta,
+          anchor.isAcceptableOrUnknown(data['anchor']!, _anchorMeta));
+    }
+    if (data.containsKey('anchor_offset')) {
+      context.handle(
+          _anchorOffsetMeta,
+          anchorOffset.isAcceptableOrUnknown(
+              data['anchor_offset']!, _anchorOffsetMeta));
+    } else if (isInserting) {
+      context.missing(_anchorOffsetMeta);
+    }
+    if (data.containsKey('reader_view')) {
+      context.handle(
+          _readerViewMeta,
+          readerView.isAcceptableOrUnknown(
+              data['reader_view']!, _readerViewMeta));
+    } else if (isInserting) {
+      context.missing(_readerViewMeta);
+    }
+    if (data.containsKey('updated_ms')) {
+      context.handle(_updatedMsMeta,
+          updatedMs.isAcceptableOrUnknown(data['updated_ms']!, _updatedMsMeta));
+    } else if (isInserting) {
+      context.missing(_updatedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {articleId};
+  @override
+  ReadingPosition map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingPosition(
+      articleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}article_id'])!,
+      fraction: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}fraction'])!,
+      anchor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}anchor']),
+      anchorOffset: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}anchor_offset'])!,
+      readerView: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}reader_view'])!,
+      updatedMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_ms'])!,
+    );
+  }
+
+  @override
+  $ReadingPositionsTable createAlias(String alias) {
+    return $ReadingPositionsTable(attachedDatabase, alias);
+  }
+}
+
+class ReadingPosition extends DataClass implements Insertable<ReadingPosition> {
+  final int articleId;
+  final double fraction;
+  final String? anchor;
+  final double anchorOffset;
+  final bool readerView;
+  final int updatedMs;
+  const ReadingPosition(
+      {required this.articleId,
+      required this.fraction,
+      this.anchor,
+      required this.anchorOffset,
+      required this.readerView,
+      required this.updatedMs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['article_id'] = Variable<int>(articleId);
+    map['fraction'] = Variable<double>(fraction);
+    if (!nullToAbsent || anchor != null) {
+      map['anchor'] = Variable<String>(anchor);
+    }
+    map['anchor_offset'] = Variable<double>(anchorOffset);
+    map['reader_view'] = Variable<bool>(readerView);
+    map['updated_ms'] = Variable<int>(updatedMs);
+    return map;
+  }
+
+  ReadingPositionsCompanion toCompanion(bool nullToAbsent) {
+    return ReadingPositionsCompanion(
+      articleId: Value(articleId),
+      fraction: Value(fraction),
+      anchor:
+          anchor == null && nullToAbsent ? const Value.absent() : Value(anchor),
+      anchorOffset: Value(anchorOffset),
+      readerView: Value(readerView),
+      updatedMs: Value(updatedMs),
+    );
+  }
+
+  factory ReadingPosition.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingPosition(
+      articleId: serializer.fromJson<int>(json['articleId']),
+      fraction: serializer.fromJson<double>(json['fraction']),
+      anchor: serializer.fromJson<String?>(json['anchor']),
+      anchorOffset: serializer.fromJson<double>(json['anchorOffset']),
+      readerView: serializer.fromJson<bool>(json['readerView']),
+      updatedMs: serializer.fromJson<int>(json['updatedMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'articleId': serializer.toJson<int>(articleId),
+      'fraction': serializer.toJson<double>(fraction),
+      'anchor': serializer.toJson<String?>(anchor),
+      'anchorOffset': serializer.toJson<double>(anchorOffset),
+      'readerView': serializer.toJson<bool>(readerView),
+      'updatedMs': serializer.toJson<int>(updatedMs),
+    };
+  }
+
+  ReadingPosition copyWith(
+          {int? articleId,
+          double? fraction,
+          Value<String?> anchor = const Value.absent(),
+          double? anchorOffset,
+          bool? readerView,
+          int? updatedMs}) =>
+      ReadingPosition(
+        articleId: articleId ?? this.articleId,
+        fraction: fraction ?? this.fraction,
+        anchor: anchor.present ? anchor.value : this.anchor,
+        anchorOffset: anchorOffset ?? this.anchorOffset,
+        readerView: readerView ?? this.readerView,
+        updatedMs: updatedMs ?? this.updatedMs,
+      );
+  ReadingPosition copyWithCompanion(ReadingPositionsCompanion data) {
+    return ReadingPosition(
+      articleId: data.articleId.present ? data.articleId.value : this.articleId,
+      fraction: data.fraction.present ? data.fraction.value : this.fraction,
+      anchor: data.anchor.present ? data.anchor.value : this.anchor,
+      anchorOffset: data.anchorOffset.present
+          ? data.anchorOffset.value
+          : this.anchorOffset,
+      readerView:
+          data.readerView.present ? data.readerView.value : this.readerView,
+      updatedMs: data.updatedMs.present ? data.updatedMs.value : this.updatedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPosition(')
+          ..write('articleId: $articleId, ')
+          ..write('fraction: $fraction, ')
+          ..write('anchor: $anchor, ')
+          ..write('anchorOffset: $anchorOffset, ')
+          ..write('readerView: $readerView, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      articleId, fraction, anchor, anchorOffset, readerView, updatedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingPosition &&
+          other.articleId == this.articleId &&
+          other.fraction == this.fraction &&
+          other.anchor == this.anchor &&
+          other.anchorOffset == this.anchorOffset &&
+          other.readerView == this.readerView &&
+          other.updatedMs == this.updatedMs);
+}
+
+class ReadingPositionsCompanion extends UpdateCompanion<ReadingPosition> {
+  final Value<int> articleId;
+  final Value<double> fraction;
+  final Value<String?> anchor;
+  final Value<double> anchorOffset;
+  final Value<bool> readerView;
+  final Value<int> updatedMs;
+  const ReadingPositionsCompanion({
+    this.articleId = const Value.absent(),
+    this.fraction = const Value.absent(),
+    this.anchor = const Value.absent(),
+    this.anchorOffset = const Value.absent(),
+    this.readerView = const Value.absent(),
+    this.updatedMs = const Value.absent(),
+  });
+  ReadingPositionsCompanion.insert({
+    this.articleId = const Value.absent(),
+    required double fraction,
+    this.anchor = const Value.absent(),
+    required double anchorOffset,
+    required bool readerView,
+    required int updatedMs,
+  })  : fraction = Value(fraction),
+        anchorOffset = Value(anchorOffset),
+        readerView = Value(readerView),
+        updatedMs = Value(updatedMs);
+  static Insertable<ReadingPosition> custom({
+    Expression<int>? articleId,
+    Expression<double>? fraction,
+    Expression<String>? anchor,
+    Expression<double>? anchorOffset,
+    Expression<bool>? readerView,
+    Expression<int>? updatedMs,
+  }) {
+    return RawValuesInsertable({
+      if (articleId != null) 'article_id': articleId,
+      if (fraction != null) 'fraction': fraction,
+      if (anchor != null) 'anchor': anchor,
+      if (anchorOffset != null) 'anchor_offset': anchorOffset,
+      if (readerView != null) 'reader_view': readerView,
+      if (updatedMs != null) 'updated_ms': updatedMs,
+    });
+  }
+
+  ReadingPositionsCompanion copyWith(
+      {Value<int>? articleId,
+      Value<double>? fraction,
+      Value<String?>? anchor,
+      Value<double>? anchorOffset,
+      Value<bool>? readerView,
+      Value<int>? updatedMs}) {
+    return ReadingPositionsCompanion(
+      articleId: articleId ?? this.articleId,
+      fraction: fraction ?? this.fraction,
+      anchor: anchor ?? this.anchor,
+      anchorOffset: anchorOffset ?? this.anchorOffset,
+      readerView: readerView ?? this.readerView,
+      updatedMs: updatedMs ?? this.updatedMs,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (articleId.present) {
+      map['article_id'] = Variable<int>(articleId.value);
+    }
+    if (fraction.present) {
+      map['fraction'] = Variable<double>(fraction.value);
+    }
+    if (anchor.present) {
+      map['anchor'] = Variable<String>(anchor.value);
+    }
+    if (anchorOffset.present) {
+      map['anchor_offset'] = Variable<double>(anchorOffset.value);
+    }
+    if (readerView.present) {
+      map['reader_view'] = Variable<bool>(readerView.value);
+    }
+    if (updatedMs.present) {
+      map['updated_ms'] = Variable<int>(updatedMs.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingPositionsCompanion(')
+          ..write('articleId: $articleId, ')
+          ..write('fraction: $fraction, ')
+          ..write('anchor: $anchor, ')
+          ..write('anchorOffset: $anchorOffset, ')
+          ..write('readerView: $readerView, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTableTable extends AppSettingsTable
     with TableInfo<$AppSettingsTableTable, AppSettingsTableData> {
   @override
@@ -6566,6 +6910,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $HomeEntriesTable homeEntries = $HomeEntriesTable(this);
   late final $ScrollPositionsTable scrollPositions =
       $ScrollPositionsTable(this);
+  late final $ReadingPositionsTable readingPositions =
+      $ReadingPositionsTable(this);
   late final $AppSettingsTableTable appSettingsTable =
       $AppSettingsTableTable(this);
   late final $SyncAccountsTable syncAccounts = $SyncAccountsTable(this);
@@ -6588,6 +6934,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         filters,
         homeEntries,
         scrollPositions,
+        readingPositions,
         appSettingsTable,
         syncAccounts,
         syncQueueItems,
@@ -8564,6 +8911,190 @@ typedef $$ScrollPositionsTableProcessedTableManager = ProcessedTableManager<
     ),
     ScrollPosition,
     PrefetchHooks Function()>;
+typedef $$ReadingPositionsTableCreateCompanionBuilder
+    = ReadingPositionsCompanion Function({
+  Value<int> articleId,
+  required double fraction,
+  Value<String?> anchor,
+  required double anchorOffset,
+  required bool readerView,
+  required int updatedMs,
+});
+typedef $$ReadingPositionsTableUpdateCompanionBuilder
+    = ReadingPositionsCompanion Function({
+  Value<int> articleId,
+  Value<double> fraction,
+  Value<String?> anchor,
+  Value<double> anchorOffset,
+  Value<bool> readerView,
+  Value<int> updatedMs,
+});
+
+class $$ReadingPositionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get fraction => $composableBuilder(
+      column: $table.fraction, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get anchor => $composableBuilder(
+      column: $table.anchor, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get anchorOffset => $composableBuilder(
+      column: $table.anchorOffset, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get readerView => $composableBuilder(
+      column: $table.readerView, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedMs => $composableBuilder(
+      column: $table.updatedMs, builder: (column) => ColumnFilters(column));
+}
+
+class $$ReadingPositionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get fraction => $composableBuilder(
+      column: $table.fraction, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get anchor => $composableBuilder(
+      column: $table.anchor, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get anchorOffset => $composableBuilder(
+      column: $table.anchorOffset,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get readerView => $composableBuilder(
+      column: $table.readerView, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedMs => $composableBuilder(
+      column: $table.updatedMs, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReadingPositionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingPositionsTable> {
+  $$ReadingPositionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get articleId =>
+      $composableBuilder(column: $table.articleId, builder: (column) => column);
+
+  GeneratedColumn<double> get fraction =>
+      $composableBuilder(column: $table.fraction, builder: (column) => column);
+
+  GeneratedColumn<String> get anchor =>
+      $composableBuilder(column: $table.anchor, builder: (column) => column);
+
+  GeneratedColumn<double> get anchorOffset => $composableBuilder(
+      column: $table.anchorOffset, builder: (column) => column);
+
+  GeneratedColumn<bool> get readerView => $composableBuilder(
+      column: $table.readerView, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedMs =>
+      $composableBuilder(column: $table.updatedMs, builder: (column) => column);
+}
+
+class $$ReadingPositionsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ReadingPositionsTable,
+    ReadingPosition,
+    $$ReadingPositionsTableFilterComposer,
+    $$ReadingPositionsTableOrderingComposer,
+    $$ReadingPositionsTableAnnotationComposer,
+    $$ReadingPositionsTableCreateCompanionBuilder,
+    $$ReadingPositionsTableUpdateCompanionBuilder,
+    (
+      ReadingPosition,
+      BaseReferences<_$AppDatabase, $ReadingPositionsTable, ReadingPosition>
+    ),
+    ReadingPosition,
+    PrefetchHooks Function()> {
+  $$ReadingPositionsTableTableManager(
+      _$AppDatabase db, $ReadingPositionsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingPositionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReadingPositionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReadingPositionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            Value<double> fraction = const Value.absent(),
+            Value<String?> anchor = const Value.absent(),
+            Value<double> anchorOffset = const Value.absent(),
+            Value<bool> readerView = const Value.absent(),
+            Value<int> updatedMs = const Value.absent(),
+          }) =>
+              ReadingPositionsCompanion(
+            articleId: articleId,
+            fraction: fraction,
+            anchor: anchor,
+            anchorOffset: anchorOffset,
+            readerView: readerView,
+            updatedMs: updatedMs,
+          ),
+          createCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            required double fraction,
+            Value<String?> anchor = const Value.absent(),
+            required double anchorOffset,
+            required bool readerView,
+            required int updatedMs,
+          }) =>
+              ReadingPositionsCompanion.insert(
+            articleId: articleId,
+            fraction: fraction,
+            anchor: anchor,
+            anchorOffset: anchorOffset,
+            readerView: readerView,
+            updatedMs: updatedMs,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ReadingPositionsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ReadingPositionsTable,
+    ReadingPosition,
+    $$ReadingPositionsTableFilterComposer,
+    $$ReadingPositionsTableOrderingComposer,
+    $$ReadingPositionsTableAnnotationComposer,
+    $$ReadingPositionsTableCreateCompanionBuilder,
+    $$ReadingPositionsTableUpdateCompanionBuilder,
+    (
+      ReadingPosition,
+      BaseReferences<_$AppDatabase, $ReadingPositionsTable, ReadingPosition>
+    ),
+    ReadingPosition,
+    PrefetchHooks Function()>;
 typedef $$AppSettingsTableTableCreateCompanionBuilder
     = AppSettingsTableCompanion Function({
   Value<int> id,
@@ -9648,6 +10179,8 @@ class $AppDatabaseManager {
       $$HomeEntriesTableTableManager(_db, _db.homeEntries);
   $$ScrollPositionsTableTableManager get scrollPositions =>
       $$ScrollPositionsTableTableManager(_db, _db.scrollPositions);
+  $$ReadingPositionsTableTableManager get readingPositions =>
+      $$ReadingPositionsTableTableManager(_db, _db.readingPositions);
   $$AppSettingsTableTableTableManager get appSettingsTable =>
       $$AppSettingsTableTableTableManager(_db, _db.appSettingsTable);
   $$SyncAccountsTableTableManager get syncAccounts =>

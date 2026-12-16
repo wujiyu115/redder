@@ -237,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -990,6 +990,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get last24Hours => 'Last 24 Hours';
+
+  @override
+  String get resumeReading => 'Continue Reading';
+
+  @override
+  String get dismissReading => 'Remove reading progress';
 
   @override
   String get shortReads => '5 min or less';

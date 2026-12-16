@@ -1,0 +1,169 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/app.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/core/router/app_router.dart';
+import 'package:reeder/features/article_detail/reading_store.dart';
+import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
+import 'package:reeder/features/source_list/source_list_page.dart';
+import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
+
+void main() {
+  late AppDatabase db;
+  late ProviderContainer container;
+  final now = DateTime.now();
+  late int id;
+  Future<int> insert(String title, String content, [int? account]) =>
+      db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+            feedId: 1,
+            title: title,
+            content: Value(content),
+            accountId: Value(account),
+            url: 'https://example.com/$title',
+            publishedAt: now,
+            fetchedAt: now,
+            createdAt: now,
+          ));
+
+  setUp(() async {
+    await AppDatabase.initializeForTesting();
+    db = AppDatabase.instance;
+    await db.into(db.feeds).insert(FeedsCompanion.insert(
+        title: 'Feed', feedUrl: 'feed', createdAt: now, updatedAt: now));
+    id = await insert(
+        'Story',
+        List.generate(80, (i) => '<p>Section $i ${'reading ' * 10}</p>')
+            .join());
+    container = ProviderContainer();
+  });
+  tearDown(() async {
+    container.dispose();
+    await AppDatabase.shutdown();
+  });
+
+  Future<void> start(WidgetTester tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(WidgetTester tester, int itemId) async {
+    container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'opening alone does not count, manual scrolling resumes after restart and font change',
+      (tester) async {
+    await start(tester);
+    await open(tester, id);
+    final store = container.read(readingStoreProvider);
+    final view = find.byType(ReadingProgress);
+    expect(await store.get(id), isNull);
+    await tester.drag(view, const Offset(0, -120));
+    await tester.pumpAndSettle();
+    expect(await store.get(id), isNull);
+    await tester.drag(view, const Offset(0, -1100));
+    await tester.pumpAndSettle();
+    final position = (await store.get(id))!;
+    expect(position.fraction, greaterThan(.05));
+    expect(position.anchor, isNotEmpty);
+    expect((await db.select(db.feedItems).getSingle()).isRead, isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await container.read(settingsProvider.notifier).setFontSizeLevel(5);
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    container = ProviderContainer();
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.textContaining(text.resumeReading));
+    await tester.pumpAndSettle();
+    final controller = tester.widget<ReadingProgress>(view).controller;
+    expect(controller.offset, greaterThan(0));
+    final paragraph =
+        find.textContaining(position.anchor!.trim(), findRichText: true);
+    expect(paragraph, findsOneWidget);
+    expect(tester.getTopLeft(paragraph).dy - tester.getTopLeft(view).dy,
+        closeTo(position.anchorOffset, 3));
+    expect(await container.read(readingStoreProvider).get(id), position);
+    await tester.drag(view, const Offset(0, -30000));
+    await tester.pumpAndSettle();
+    expect(await container.read(readingStoreProvider).get(id), isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.textContaining(text.resumeReading), findsNothing);
+  });
+
+  testWidgets('missing paragraph falls back to relative position',
+      (tester) async {
+    await container.read(readingStoreProvider).save(
+        ReadingPosition(
+          articleId: id,
+          fraction: .4,
+          anchor: 'Removed paragraph',
+          anchorOffset: 0,
+          readerView: false,
+          updatedMs: 1,
+        ),
+        null);
+    await start(tester);
+    await open(tester, id);
+    final position = tester
+        .widget<ReadingProgress>(find.byType(ReadingProgress))
+        .controller
+        .position;
+    expect(position.pixels / position.maxScrollExtent, closeTo(.4, .03));
+  });
+
+  testWidgets('short articles and programmatic scrolls do not create progress',
+      (tester) async {
+    final short = await insert('Short', '<p>Brief</p>');
+    await start(tester);
+    await open(tester, short);
+    await tester.drag(find.byType(ReadingProgress), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await open(tester, id);
+    tester
+        .widget<ReadingProgress>(find.byType(ReadingProgress))
+        .controller
+        .jumpTo(500);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.readingPositions).get(), isEmpty);
+  });
+
+  testWidgets(
+      'home isolates accounts and removal keeps read state and other accounts',
+      (tester) async {
+    final other = await insert('Other', 'Private', 2);
+    final store = container.read(readingStoreProvider);
+    final progress = ReadingPosition(
+        articleId: id,
+        fraction: .6,
+        anchorOffset: 0,
+        readerView: false,
+        updatedMs: 1);
+    await store.save(progress, null);
+    await store.save(progress.copyWith(articleId: other, updatedMs: 2), 2);
+    await store.save(progress.copyWith(articleId: other, fraction: .1), null);
+    await start(tester);
+    expect(find.text('Story'), findsOneWidget);
+    expect(find.text('Other'), findsNothing);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.bySemanticsLabel(text.dismissReading));
+    await tester.pumpAndSettle();
+    expect(find.text('Story'), findsNothing);
+    expect((await store.get(other))!.fraction, .6);
+    expect(
+        (await db.select(db.feedItems).get()).every((a) => !a.isRead), isTrue);
+    await db.clearAll();
+    expect(await store.get(other), isNull);
+  });
+}
