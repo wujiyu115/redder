@@ -77,12 +77,18 @@ void main() {
                     width: 20,
                     height: 20,
                     fallback: fallback),
+                ListImage(
+                    url: 'https://test/home-icon.jpg',
+                    width: 20,
+                    height: 20,
+                    fallback: fallback,
+                    showPlaceholderWhileCached: false),
                 ListImage(url: 'https://test/photo.jpg', width: 80, height: 80),
               ])),
         ),
       ));
       final images = tester.widgetList<Image>(find.byType(Image)).toList();
-      expect(images, hasLength(2));
+      expect(images, hasLength(3));
       for (final image in images) {
         final resize = image.image as ResizeImage;
         expect(resize.width, image.width! * 2);
@@ -104,6 +110,15 @@ void main() {
           same(decoded));
       expect(images.first.errorBuilder!(context, Exception(), null),
           same(fallback));
+      final homeIcon = images[1];
+      if (cached) {
+        expect(homeIcon.frameBuilder, isNull);
+      } else {
+        expect(homeIcon.frameBuilder!(context, decoded, null, false),
+            same(fallback));
+      }
+      expect(
+          homeIcon.errorBuilder!(context, Exception(), null), same(fallback));
       final failed =
           images.last.errorBuilder!(context, Exception(), null) as SizedBox;
       expect((failed.width, failed.height), (80, 80));

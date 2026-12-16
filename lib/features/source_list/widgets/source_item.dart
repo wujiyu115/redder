@@ -176,6 +176,7 @@ class _SourceItemState extends State<SourceItem> {
           width: AppDimensions.feedIconSize,
           height: AppDimensions.feedIconSize,
           fallback: _defaultIcon(theme),
+          showPlaceholderWhileCached: false,
         ),
       );
     }

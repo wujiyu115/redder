@@ -11,17 +11,22 @@ class ListImage extends ConsumerWidget {
     required this.width,
     required this.height,
     this.fallback,
+    this.showPlaceholderWhileCached = true,
   });
 
   final String url;
   final double width;
   final double height;
   final Widget? fallback;
+  final bool showPlaceholderWhileCached;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = reederImageProvider(ref, url);
     final pixels = (width * MediaQuery.devicePixelRatioOf(context)).round();
+    final placeholder = showPlaceholderWhileCached || provider is NetworkImage
+        ? fallback
+        : null;
     return Image(
       image: ResizeImage(provider, width: pixels),
       width: width,
@@ -29,9 +34,9 @@ class ListImage extends ConsumerWidget {
       fit: BoxFit.cover,
       // The bitmap is already decoded at display width. Skip mipmaps while scrolling.
       filterQuality: FilterQuality.low,
-      frameBuilder: fallback == null
+      frameBuilder: placeholder == null
           ? null
-          : (_, child, frame, __) => frame == null ? fallback! : child,
+          : (_, child, frame, __) => frame == null ? placeholder : child,
       errorBuilder: (_, __, ___) =>
           fallback ?? SizedBox(width: width, height: height),
     );
