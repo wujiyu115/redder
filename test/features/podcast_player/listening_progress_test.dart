@@ -11,6 +11,9 @@ import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/features/podcast_player/listening_progress.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:audio_service/audio_service.dart'
+    show AudioProcessingState, MediaAction;
+import 'package:reeder/features/podcast_player/system_playback.dart';
 import 'package:reeder/features/podcast_player/sleep_timer_button.dart';
 import 'package:reeder/features/podcast_player/episode_queue.dart';
 import 'package:reeder/shared/widgets/reeder_more_button.dart';
@@ -54,6 +57,20 @@ class FakeAudio implements PodcastService {
   Future<void> stop() async => emit(PlaybackStatus.idle);
   @override
   Future<void> pause() async => emit(PlaybackStatus.paused);
+  @override
+  Future<void> resume() async => emit(PlaybackStatus.playing);
+  @override
+  Future<void> seekTo(Duration to) async {
+    advance(to);
+    events.add(currentState);
+  }
+
+  @override
+  Future<void> skipForward() =>
+      seekTo(currentState.position + const Duration(seconds: 30));
+  @override
+  Future<void> skipBackward() =>
+      seekTo(currentState.position - const Duration(seconds: 15));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -343,6 +360,38 @@ void main() {
     await controller.stop();
     await tester.pumpAndSettle();
     expect(container.read(sleepTimerProvider), isNull);
+  });
+
+  testWidgets(
+      'system media controls share transport and clear old metadata on stop',
+      (tester) async {
+    final controller = container.read(podcastControllerProvider.notifier);
+    final handler = PodcastAudioHandler(controller);
+    container.listen(
+        podcastControllerProvider, (_, state) => handler.publish(state));
+    await controller.playEpisode(episode: episodes.first);
+    expect(handler.mediaItem.value?.title, 'A');
+    expect(handler.mediaItem.value?.id, isNot(contains('https')));
+    expect(
+        handler.playbackState.value.systemActions, contains(MediaAction.seek));
+    await handler.pause();
+    expect(player.currentState.status, PlaybackStatus.paused);
+    await handler.seek(point);
+    expect(handler.playbackState.value.updatePosition, point);
+    await handler.fastForward();
+    await handler.rewind();
+    expect(player.currentState.position, point + const Duration(seconds: 15));
+    await handler.play();
+    expect(player.currentState.isPlaying, isTrue);
+    await controller.playEpisode(episode: episodes[1]);
+    expect(handler.mediaItem.value?.title, 'B');
+    await handler.stop();
+    expect(handler.mediaItem.value, isNull);
+    expect(
+        handler.playbackState.value.processingState, AudioProcessingState.idle);
+    await handler.play();
+    expect(player.currentState.isPlaying, isFalse);
+    await tester.pumpAndSettle();
   });
 
   testWidgets(

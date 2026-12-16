@@ -10,6 +10,7 @@ import 'shared/providers/theme_provider.dart';
 import 'shared/providers/settings_provider.dart';
 import 'shared/widgets/sync_lifecycle_bridge.dart';
 import 'features/podcast_player/mini_player.dart';
+import 'features/podcast_player/system_playback.dart';
 import 'features/podcast_player/podcast_controller.dart';
 
 /// Reeder App root widget.
@@ -28,6 +29,7 @@ class ReederApp extends ConsumerWidget {
     // cache cap is re-enforced whenever settings load or the cap changes.
     ref.watch(imageCacheSizeCapEnforcerProvider);
     final theme = ref.watch(currentThemeProvider);
+    ref.watch(systemPlaybackProvider);
     final showMiniPlayer =
         ref.watch(podcastControllerProvider.select((state) => state.isActive));
 
