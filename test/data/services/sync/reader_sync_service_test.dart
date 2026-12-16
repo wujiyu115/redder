@@ -115,6 +115,32 @@ void main() {
     expect(reader.batches.length, 2);
   });
 
+  test('bulk state pull separates read and starred changes across SQL batches',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Batch',
+          feedUrl: 'https://example.org/feed',
+          folderId: 'a')
+    ];
+    reader.unread = List.generate(1000, (i) => '${i + 1}');
+    expect((await reader.fullSync()).newArticles, 1000);
+    reader.unread = ['1', '2'];
+    reader.starred = ['2', '3'];
+    final result = await reader.incrementalSync(since: DateTime(2026));
+    expect(result.errors, isEmpty);
+    expect(result.updatedArticles, 999);
+    final db = AppDatabase.instance;
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.where((r) => !r.isRead).map((r) => r.title),
+        unorderedEquals(['Old 1', 'Old 2']));
+    expect(rows.where((r) => r.isStarred).map((r) => r.title),
+        unorderedEquals(['Old 2', 'Old 3']));
+    expect((await reader.incrementalSync()).hasChanges, isFalse);
+  });
+
   test('pending writes survive stale subscriptions and read states', () async {
     final reader = _Reader()..bindAccount(1);
     final ds = SyncLocalDataSource();

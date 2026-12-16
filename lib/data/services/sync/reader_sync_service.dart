@@ -554,21 +554,26 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           if (item.action == SyncQueueAction.removeFeed.name)
             ...List<String>.from(jsonDecode(item.itemIds)),
       };
-      (newFeeds, updatedFeeds, removedFeeds, foldersChanged) =
-          await _syncSubscriptions(acctId, startTime, unsubscribed);
       if (pending.isNotEmpty) {
         errors['pending'] = 'Waiting for ${pending.length} local changes';
       }
 
-      final remoteArticles = await getArticles(since: since, limit: 1000);
-      _log.info('$operation: syncing ${remoteArticles.length} articles');
       final pendingStates = pending.any((item) =>
           item.action != SyncQueueAction.addFeed.name &&
           item.action != SyncQueueAction.removeFeed.name);
+      // Network reads are independent. Apply subscriptions before resolving item IDs.
+      final (_, remoteArticles, states) = await (
+        _syncSubscriptions(acctId, startTime, unsubscribed).then((changes) {
+          (newFeeds, updatedFeeds, removedFeeds, foldersChanged) = changes;
+        }),
+        getArticles(since: since, limit: 1000),
+        _fetchStates(errors, pending: pendingStates),
+      ).wait;
+      _log.info('$operation: syncing ${remoteArticles.length} articles');
       (newArticles, updatedArticles) = await _syncArticles(
           acctId, startTime, remoteArticles, preserveStates: pendingStates);
-      if (!pendingStates) {
-        final (added, updated) = await _syncArticleStates(acctId, errors);
+      if (states != null) {
+        final (added, updated) = await _syncArticleStates(acctId, states, errors);
         newArticles += added;
         updatedArticles += updated;
       }
@@ -732,12 +737,23 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     });
   }
 
-  Future<(int, int)> _syncArticleStates(int accountId, Map<String, String> errors) async {
+  Future<(List<String>, List<String>)?> _fetchStates(Map<String, String> errors,
+      {required bool pending}) async {
+    if (pending) return null;
+    try {
+      return await (getUnreadArticleIds(), getStarredArticleIds()).wait;
+    } catch (e) {
+      errors['sync_state'] = e.toString();
+      return null;
+    }
+  }
+
+  Future<(int, int)> _syncArticleStates(int accountId,
+      (List<String>, List<String>) states, Map<String, String> errors) async {
     var added = 0;
     var updated = 0;
     try {
-      final (unreadIds, starredIds) =
-          await (getUnreadArticleIds(), getStarredArticleIds()).wait;
+      final (unreadIds, starredIds) = states;
       final unread = unreadIds.map(_normalizeItemId).toSet();
       final starred = starredIds.map(_normalizeItemId).toSet();
       final db = AppDatabase.instance;
@@ -760,26 +776,25 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       final missing = {...unread, ...starred};
       await db.transaction(() async {
         final rows = await query.get();
-        await db.batch((batch) {
-          for (final row in rows) {
-            final id = _normalizeItemId(row.read(mappings.remoteId)!);
-            missing.remove(id);
-            final isRead = !unread.contains(id);
-            final isStarred = starred.contains(id);
-            if (row.read(articles.isRead) == isRead &&
-                row.read(articles.isStarred) == isStarred) {
-              continue;
-            }
-            final localId = row.read(articles.id)!;
-            batch.update(
-              articles,
-              FeedItemsCompanion(
-                  isRead: Value(isRead), isStarred: Value(isStarred)),
-              where: (t) => t.id.equals(localId),
-            );
-            updated++;
+        final changes = <(bool, bool), List<int>>{};
+        for (final row in rows) {
+          final id = _normalizeItemId(row.read(mappings.remoteId)!);
+          missing.remove(id);
+          final state = (!unread.contains(id), starred.contains(id));
+          if (row.read(articles.isRead) == state.$1 &&
+              row.read(articles.isStarred) == state.$2) continue;
+          (changes[state] ??= []).add(row.read(articles.id)!);
+        }
+        for (final entry in changes.entries) {
+          final (read, star) = entry.key;
+          final ids = entry.value;
+          for (var i = 0; i < ids.length; i += 400) {
+            updated += await (db.update(articles)
+                  ..where((t) => t.accountId.equals(accountId) &
+                      t.id.isIn(ids.skip(i).take(400))))
+                .write(FeedItemsCompanion(isRead: Value(read), isStarred: Value(star)));
           }
-        });
+        }
       });
       final ids = missing.toList();
       const batchSize = 200;
