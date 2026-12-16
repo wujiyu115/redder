@@ -129,73 +129,8 @@ class FeedRefreshService {
 
     try {
       final result = await _remoteDs.fetchFeed(feed.feedUrl);
-      int newItemCount = 0;
-      final newTitles = <String>[];
-
-      // Deduplicate by URL against the database in a single batch query
-      // (avoids an N+1 SELECT-per-item pattern).
-      final candidateUrls =
-          result.items.map((i) => i.url).where((u) => u.isNotEmpty).toList();
-      final existing = await _articleDs.existingUrls(
-        candidateUrls,
-        accountId: feed.accountId,
-        feedId: feed.id,
-      );
-
-      // Process each parsed item (mutable DTO)
-      final newItems = <FeedItemsCompanion>[];
-      final seenUrls = <String>{};
-      final transcripts = <String,String>{};
-      for (final item in result.items) {
-        // Skip items with empty URL
-        if (item.url.isEmpty) continue;
-
-        // Skip duplicates within the same batch
-        if (!seenUrls.add(item.url)) continue;
-
-        // Skip if already exists in database (deduplication by URL)
-        if (existing.contains(item.url)) {
-          if (item.transcriptUrl != null) transcripts[item.url] = item.transcriptUrl!;
-          continue;
-        }
-
-        // Set feed ID
-        item.feedId = feed.id;
-
-        // Extract image if not already set
-        if (item.imageUrl == null && item.content != null) {
-          item.imageUrl = HtmlParser.extractFirstImageUrl(item.content!);
-        }
-
-        // Extract image URLs from content
-        if (item.content != null) {
-          item.imageUrls = jsonEncode(HtmlParser.extractImageUrls(item.content!));
-        }
-
-        if (item.contentType == ContentType.article) {
-          final (words, minutes) = HtmlParser.readingEstimate(item.content);
-          item.wordCount = words;
-          item.readingTimeMinutes = minutes;
-        }
-
-        // Generate summary if not provided
-        if (item.summary == null && item.content != null) {
-          item.summary = HtmlParser.extractSummary(item.content!);
-        }
-
-        newItems.add(item.toCompanion());
-        newTitles.add(item.title);
-        newItemCount++;
-      }
-
-      // Batch save new items (scoped to the feed's account for isolation)
-      if (newItems.isNotEmpty) {
-        await _articleDs.upsertAll(newItems, accountId: feed.accountId);
-      }
-
-      if (transcripts.isNotEmpty) {
-        await _articleDs.updateTranscripts(feed.id, feed.accountId, transcripts);
-      }
+      final newTitles = await storeItems(feed.id, feed.accountId, result.items);
+      final newItemCount = newTitles.length;
 
       // Update feed metadata
       stopwatch.stop();
@@ -203,11 +138,6 @@ class FeedRefreshService {
         feed.id,
         durationMs: stopwatch.elapsedMilliseconds,
       );
-
-      // Update unread count
-      final unreadCount =
-          await _articleDs.unreadCountForFeed(feed.id, accountId: feed.accountId);
-      await _feedDs.updateUnreadCount(feed.id, unreadCount);
 
       // Fire local notifications for the new articles. The app-level master
       // toggle and the per-feed flag must both be on; the service just shows.
@@ -222,6 +152,83 @@ class FeedRefreshService {
       stopwatch.stop();
       rethrow;
     }
+  }
+
+  /// Stores the items already fetched for this feed and returns new titles.
+  Future<List<String>> storeItems(
+      int feedId, int? accountId, List<ParsedFeedItem> items) async {
+    final newTitles = <String>[];
+
+    // Deduplicate by URL against the database in a single batch query
+    // (avoids an N+1 SELECT-per-item pattern).
+    final candidateUrls =
+        items.map((i) => i.url).where((u) => u.isNotEmpty).toList();
+    final existing = await _articleDs.existingUrls(
+      candidateUrls,
+      accountId: accountId,
+      feedId: feedId,
+    );
+
+    // Process each parsed item (mutable DTO)
+    final newItems = <FeedItemsCompanion>[];
+    final seenUrls = <String>{};
+    final transcripts = <String, String>{};
+    for (final item in items) {
+      // Skip items with empty URL
+      if (item.url.isEmpty) continue;
+
+      // Skip duplicates within the same batch
+      if (!seenUrls.add(item.url)) continue;
+
+      // Skip if already exists in database (deduplication by URL)
+      if (existing.contains(item.url)) {
+        if (item.transcriptUrl != null) {
+          transcripts[item.url] = item.transcriptUrl!;
+        }
+        continue;
+      }
+
+      // Set feed ID
+      item.feedId = feedId;
+
+      // Extract image if not already set
+      if (item.imageUrl == null && item.content != null) {
+        item.imageUrl = HtmlParser.extractFirstImageUrl(item.content!);
+      }
+
+      // Extract image URLs from content
+      if (item.content != null) {
+        item.imageUrls = jsonEncode(HtmlParser.extractImageUrls(item.content!));
+      }
+
+      if (item.contentType == ContentType.article) {
+        final (words, minutes) = HtmlParser.readingEstimate(item.content);
+        item.wordCount = words;
+        item.readingTimeMinutes = minutes;
+      }
+
+      // Generate summary if not provided
+      if (item.summary == null && item.content != null) {
+        item.summary = HtmlParser.extractSummary(item.content!);
+      }
+
+      newItems.add(item.toCompanion());
+      newTitles.add(item.title);
+    }
+
+    // Batch save new items (scoped to the feed's account for isolation)
+    if (newItems.isNotEmpty) {
+      await _articleDs.upsertAll(newItems, accountId: accountId);
+    }
+
+    if (transcripts.isNotEmpty) {
+      await _articleDs.updateTranscripts(feedId, accountId, transcripts);
+    }
+
+    final unreadCount =
+        await _articleDs.unreadCountForFeed(feedId, accountId: accountId);
+    await _feedDs.updateUnreadCount(feedId, unreadCount);
+    return newTitles;
   }
 
   /// Fires local notifications for newly fetched articles.

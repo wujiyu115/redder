@@ -57,6 +57,7 @@ void main() {
       expect(result[0].description, 'Test Description');
       expect(result[0].type, FeedType.blog);
       expect(result[0].itemCount, 2);
+      expect(result[0].parsed, same(parseResult));
       verify(mockRemoteDs.fetchFeed(feedUrl)).called(1);
       verifyNever(mockClient.getString(any));
     });

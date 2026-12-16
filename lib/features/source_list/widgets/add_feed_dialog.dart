@@ -87,7 +87,7 @@ class _AddFeedDialogContentState
     try {
       await ref
           .read(sourceListControllerProvider.notifier)
-          .addFeed(feedInfo.feedUrl);
+          .addFeed(feedInfo.feedUrl, parsed: feedInfo.parsed);
 
       if (mounted) {
         Navigator.of(context).pop();

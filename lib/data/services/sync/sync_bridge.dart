@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
+import '../../datasources/remote/rss_remote_ds.dart';
 import '../../repositories/feed_repository.dart';
 import '../../repositories/article_repository.dart';
 import 'sync_engine.dart';
@@ -63,9 +64,11 @@ class SyncBridge {
   /// Adds a feed locally and syncs to remote service.
   ///
   /// Returns the locally saved [Feed].
-  Future<Feed> addFeedWithSync(String feedUrl, {int? accountId}) async {
+  Future<Feed> addFeedWithSync(String feedUrl,
+      {int? accountId, FeedParseResult? parsed}) async {
     // 1. Add feed locally
-    final feed = await _feedRepo.addFeed(feedUrl, accountId: accountId);
+    final feed =
+        await _feedRepo.addFeed(feedUrl, accountId: accountId, parsed: parsed);
 
     // 2. Push to remote if active service exists
     final service = _activeService;

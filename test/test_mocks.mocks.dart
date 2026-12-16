@@ -1417,19 +1417,26 @@ class MockFeedRepository extends _i1.Mock implements _i19.FeedRepository {
   _i12.Future<_i4.Feed> addFeed(
     String? feedUrl, {
     int? accountId,
+    _i5.FeedParseResult? parsed,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
           #addFeed,
           [feedUrl],
-          {#accountId: accountId},
+          {
+            #accountId: accountId,
+            #parsed: parsed,
+          },
         ),
         returnValue: _i12.Future<_i4.Feed>.value(_FakeFeed_9(
           this,
           Invocation.method(
             #addFeed,
             [feedUrl],
-            {#accountId: accountId},
+            {
+              #accountId: accountId,
+              #parsed: parsed,
+            },
           ),
         )),
       ) as _i12.Future<_i4.Feed>);
@@ -3996,19 +4003,26 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
   _i12.Future<_i4.Feed> addFeedWithSync(
     String? feedUrl, {
     int? accountId,
+    _i5.FeedParseResult? parsed,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
           #addFeedWithSync,
           [feedUrl],
-          {#accountId: accountId},
+          {
+            #accountId: accountId,
+            #parsed: parsed,
+          },
         ),
         returnValue: _i12.Future<_i4.Feed>.value(_FakeFeed_9(
           this,
           Invocation.method(
             #addFeedWithSync,
             [feedUrl],
-            {#accountId: accountId},
+            {
+              #accountId: accountId,
+              #parsed: parsed,
+            },
           ),
         )),
       ) as _i12.Future<_i4.Feed>);
@@ -4400,6 +4414,24 @@ class MockFeedRefreshService extends _i1.Mock
           ),
         )),
       ) as _i12.Future<_i6.RefreshResult>);
+
+  @override
+  _i12.Future<List<String>> storeItems(
+    int? feedId,
+    int? accountId,
+    List<_i5.ParsedFeedItem>? items,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #storeItems,
+          [
+            feedId,
+            accountId,
+            items,
+          ],
+        ),
+        returnValue: _i12.Future<List<String>>.value(<String>[]),
+      ) as _i12.Future<List<String>>);
 }
 
 /// A class which mocks [FeedDiscoveryService].

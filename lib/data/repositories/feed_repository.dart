@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 
 import '../../core/database/app_database.dart';
+import '../datasources/local/article_local_ds.dart';
 import '../datasources/local/feed_local_ds.dart';
 import '../datasources/remote/rss_remote_ds.dart';
 import '../models/feed.dart';
+import '../services/feed_refresh_service.dart';
 import '../services/sync/sync_engine.dart';
 import '../services/sync/sync_models.dart';
 
@@ -15,39 +17,50 @@ import '../services/sync/sync_models.dart';
 /// Uses Drift-generated [Feed] (immutable) for reads and
 /// [FeedsCompanion] for writes.
 class FeedRepository {
+  final AppDatabase? _dbOverride;
   final FeedLocalDataSource _localDs;
   final RssRemoteDataSource _remoteDs;
   SyncEngine? _syncEngine;
 
   FeedRepository({
+    AppDatabase? db,
     FeedLocalDataSource? localDs,
     RssRemoteDataSource? remoteDs,
     SyncEngine? syncEngine,
-  })  : _localDs = localDs ?? FeedLocalDataSource(),
+  })  : _dbOverride = db,
+        _localDs = localDs ?? FeedLocalDataSource(db: db),
         _remoteDs = remoteDs ?? RssRemoteDataSource(),
         _syncEngine = syncEngine;
 
-  /// Adds a new feed subscription by URL.
-  ///
-  /// Fetches the feed, saves metadata and items locally.
-  /// Returns the saved [Feed] with its assigned ID.
-  /// Throws if the feed URL already exists for the given account.
-  Future<Feed> addFeed(String feedUrl, {int? accountId}) async {
-    // Check if already subscribed (scoped to account)
+  /// Adds a subscription and imports its first batch of items in local mode.
+  /// The remote sync service owns item IDs and read state for sync accounts.
+  Future<Feed> addFeed(String feedUrl,
+      {int? accountId, FeedParseResult? parsed}) async {
     if (await _localDs.exists(feedUrl, accountId: accountId)) {
       throw Exception('Already subscribed to this feed');
     }
 
-    // Fetch and parse the feed
-    final result = await _remoteDs.fetchFeed(feedUrl);
-
-    // Convert ParsedFeed DTO to FeedsCompanion and save
+    final result = parsed != null && parsed.feed.feedUrl == feedUrl
+        ? parsed
+        : await _remoteDs.fetchFeed(feedUrl);
     final companion = result.feed.toCompanion();
-    final feedId = await _localDs.upsert(companion, accountId: accountId);
+    if (accountId != null) {
+      final feedId = await _localDs.upsert(companion, accountId: accountId);
+      return (await _localDs.getById(feedId))!;
+    }
 
-    // Return the saved feed data
-    final saved = await _localDs.getById(feedId);
-    return saved!;
+    final db = _dbOverride ?? AppDatabase.instance;
+    final refresh = FeedRefreshService(
+      feedDs: _localDs,
+      articleDs: ArticleLocalDataSource(db: db),
+    );
+    return db.transaction(() async {
+      final feedId = await _localDs.upsert(
+        companion.copyWith(lastFetched: Value(DateTime.now())),
+      );
+      await refresh.storeItems(feedId, null, result.items);
+      return (await _localDs.getById(feedId))!;
+    });
   }
 
   /// Gets all feeds, optionally filtered by [accountId].

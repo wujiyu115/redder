@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/utils/app_logger.dart';
 import '../../core/utils/opml_parser.dart';
+import '../../data/datasources/remote/rss_remote_ds.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/repositories/feed_repository.dart';
@@ -280,10 +281,13 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   }
 
   /// Adds a new feed subscription (with remote sync).
-  Future<Feed> addFeed(String feedUrl) async {
+  Future<Feed> addFeed(String feedUrl, {FeedParseResult? parsed}) async {
     _log.info('addFeed: feedUrl=$feedUrl');
-    final feed =
-        await _syncBridge.addFeedWithSync(feedUrl, accountId: _activeAccountId);
+    final feed = await _syncBridge.addFeedWithSync(feedUrl,
+        accountId: _activeAccountId, parsed: parsed);
+    if (mounted && feed.accountId == null && feed.unreadCount > 0) {
+      _refreshOffline();
+    }
     await _loadData();
     return feed;
   }

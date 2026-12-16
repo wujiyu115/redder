@@ -35,7 +35,7 @@ class FeedDiscoveryService {
         title: result.feed.title,
         description: result.feed.description,
         type: result.feed.type,
-        itemCount: result.items.length,
+        parsed: result,
       ));
       return results; // Direct feed URL, no need to search further
     } catch (_) {
@@ -58,7 +58,7 @@ class FeedDiscoveryService {
                 : result.feed.title,
             description: result.feed.description,
             type: result.feed.type,
-            itemCount: result.items.length,
+            parsed: result,
           ));
         } catch (_) {
           // Feed URL found but couldn't be parsed, skip
@@ -95,7 +95,7 @@ class FeedDiscoveryService {
               title: result.feed.title,
               description: result.feed.description,
               type: result.feed.type,
-              itemCount: result.items.length,
+              parsed: result,
             ));
             break; // Found one, stop trying
           } catch (_) {
@@ -143,14 +143,16 @@ class DiscoveredFeedInfo {
   /// The detected feed type.
   final FeedType type;
 
-  /// Number of items found in the feed.
-  final int itemCount;
+  /// The fetched feed, reused if the user subscribes.
+  final FeedParseResult parsed;
+
+  int get itemCount => parsed.items.length;
 
   const DiscoveredFeedInfo({
     required this.feedUrl,
     required this.title,
     this.description,
     this.type = FeedType.blog,
-    this.itemCount = 0,
+    required this.parsed,
   });
 }

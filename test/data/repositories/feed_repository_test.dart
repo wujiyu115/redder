@@ -6,6 +6,7 @@ import 'package:reeder/data/datasources/remote/rss_remote_ds.dart';
 import 'package:reeder/data/repositories/feed_repository.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/data/models/feed.dart';
+import 'package:reeder/data/models/feed_item.dart';
 import '../../test_mocks.mocks.dart';
 
 void main() {
@@ -29,6 +30,64 @@ void main() {
   group('addFeed', () {
     const testFeedUrl = 'https://example.com/feed.xml';
     const testAccountId = 1;
+
+    FeedParseResult podcast() => FeedParseResult(
+          feed: ParsedFeed()
+            ..title = 'Test Podcast'
+            ..feedUrl = testFeedUrl
+            ..type = FeedType.podcast,
+          items: [
+            ParsedFeedItem()
+              ..title = 'First episode'
+              ..url = 'https://example.com/episode'
+              ..contentType = ContentType.audio
+              ..audioUrl = 'https://example.com/episode.m4a'
+              ..audioDuration = 300,
+            ParsedFeedItem()..url = 'https://example.com/episode',
+            ParsedFeedItem(),
+          ],
+        );
+
+    test('imports playable episodes from discovery without a second request',
+        () async {
+      final db = AppDatabase.forTesting();
+      addTearDown(db.close);
+      final repo = FeedRepository(db: db, remoteDs: mockRemoteDs);
+      final parsed = podcast();
+
+      final local = await repo.addFeed(testFeedUrl, parsed: parsed);
+      expect(local.unreadCount, 1);
+      expect(local.lastFetched, isNotNull);
+      final item = await db.select(db.feedItems).getSingle();
+      expect(item.feedId, local.id);
+      expect(item.accountId, isNull);
+      expect(item.contentType, ContentType.audio);
+      expect(item.audioUrl, 'https://example.com/episode.m4a');
+      expect(item.audioDuration, 300);
+
+      final synced = await repo.addFeed(testFeedUrl,
+          accountId: testAccountId, parsed: parsed);
+      expect(synced.accountId, testAccountId);
+      expect(await db.select(db.feedItems).get(), [item]);
+      verifyZeroInteractions(mockRemoteDs);
+    });
+
+    test('rolls back the subscription if importing its episodes fails',
+        () async {
+      final db = AppDatabase.forTesting();
+      addTearDown(db.close);
+      await db.customStatement('''
+        CREATE TRIGGER reject_initial_item BEFORE INSERT ON feed_items
+        BEGIN SELECT RAISE(ABORT, 'import failed'); END
+      ''');
+      final repo = FeedRepository(db: db, remoteDs: mockRemoteDs);
+      when(mockRemoteDs.fetchFeed(testFeedUrl))
+          .thenAnswer((_) async => podcast());
+
+      await expectLater(repo.addFeed(testFeedUrl), throwsException);
+      expect(await db.select(db.feeds).get(), isEmpty);
+      verify(mockRemoteDs.fetchFeed(testFeedUrl)).called(1);
+    });
 
     test('should successfully add a new feed', () async {
       // Arrange
