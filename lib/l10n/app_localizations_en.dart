@@ -475,6 +475,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search titles, summaries and saved text.';
 
   @override
+  String get saveSearch => 'Save search';
+
+  @override
+  String get thisWeek => 'This week';
+
+  @override
   String get searchScope => 'Search in';
 
   @override

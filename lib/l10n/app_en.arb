@@ -202,6 +202,8 @@
   "searchArticles": "Search articles...",
   "searchYourArticles": "Search your articles",
   "searchByTitleContentAuthor": "Search titles, summaries and saved text.",
+  "saveSearch": "Save search",
+  "thisWeek": "This week",
   "searchScope": "Search in",
   "searchTitle": "Title",
   "searchSummary": "Summary",

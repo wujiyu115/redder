@@ -678,7 +678,13 @@ class ArticleLocalDataSource {
       final filter = await (_db.select(_db.filters)
             ..where((t) => t.id.equals(filterId)))
           .getSingleOrNull();
-      if (filter == null) return null;
+      if (filter == null || filter.accountId != accountId) return null;
+      if (filter.savedSearch != null) {
+        final search = SavedSearch.decode(filter.savedSearch!);
+        final rows = await ArticleSearch(_db).find(search.query, 1, accountId, search.options,
+          after: cursor, oldestFirst: oldestFirst, readingLength: readingLength);
+        return rows.firstOrNull?.id;
+      }
       matcher = FilterMatcher(filter);
       for (final feed in await _db.select(_db.feeds).get()) {
         feedTypes[feed.id] = feed.type;

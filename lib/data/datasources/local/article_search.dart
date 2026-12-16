@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/extensions/string_ext.dart';
+import '../../models/feed_item.dart';
 import '../../models/search_options.dart';
 
 /// Keep search text separate so list queries never fetch full articles.
@@ -70,7 +71,11 @@ class ArticleSearch {
   }
 
   Future<List<FeedItem>> find(
-      String text, int limit, int? accountId, SearchOptions options) async {
+      String text, int limit, int? accountId, SearchOptions options,
+      {FeedItem? after,
+      bool oldestFirst = false,
+      int? insertedAfter,
+      ReadingLength? readingLength}) async {
     if (text.isEmpty || limit < 1) return [];
     final titleOnly = options.field == SearchField.title;
     if (!titleOnly) await indexBatch();
@@ -83,7 +88,19 @@ class ArticleSearch {
       return '?${variables.length}';
     }
 
+    final since = options.since(DateTime.now());
+    final order = oldestFirst ? 'ASC' : 'DESC';
+    final compare = oldestFirst ? '>' : '<';
     final conditions = [
+      if (after != null)
+        '(a.published_at,a.id) $compare (${bindInt(after.publishedAt.millisecondsSinceEpoch ~/ 1000)},${bindInt(after.id)})',
+      if (insertedAfter != null) 'a.id > ${bindInt(insertedAfter)}',
+      if (readingLength != null) ...[
+        'a.content_type = 0 AND a.audio_url IS NULL AND a.video_url IS NULL',
+        readingLength == ReadingLength.short
+            ? 'a.reading_time_minutes BETWEEN 1 AND 5'
+            : 'a.reading_time_minutes >= 15',
+      ],
       accountId == null
           ? 'a.account_id IS NULL'
           : 'a.account_id = ${bindInt(accountId)}',
@@ -94,8 +111,8 @@ class ArticleSearch {
         'a.id IN (SELECT item_id FROM tagged_items WHERE tag_id = ${bindInt(options.tagId!)})',
       if (options.starred) 'a.is_starred = 1',
       if (options.unread) 'a.is_read = 0',
-      if (options.days > 0)
-        'a.published_at >= ${bindInt(DateTime.now().subtract(Duration(days: options.days)).millisecondsSinceEpoch ~/ 1000)}',
+      if (since != null)
+        'a.published_at >= ${bindInt(since.millisecondsSinceEpoch ~/ 1000)}',
     ];
     variables.add(Variable<String>(text));
     final term = '?${variables.length}';
@@ -142,7 +159,7 @@ class ArticleSearch {
           '${fields.contains('content') ? 'WHEN ${hit(body)}>0 THEN ${snippet(body)}' : ''} ELSE $preview END';
     }
     final sql =
-        'SELECT $columns,$summary AS summary FROM feed_items a $join WHERE ${conditions.join(' AND ')} ORDER BY a.published_at DESC,a.id DESC LIMIT ${bindInt(limit)}';
+        'SELECT $columns,$summary AS summary FROM feed_items a $join WHERE ${conditions.join(' AND ')} ORDER BY a.published_at $order,a.id $order LIMIT ${bindInt(limit)}';
     return db
         .customSelect(sql, variables: variables)
         .map((r) => db.feedItems.map(r.data))

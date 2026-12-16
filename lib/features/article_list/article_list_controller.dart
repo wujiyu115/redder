@@ -7,6 +7,8 @@ import '../../core/database/app_database.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/feed_item.dart';
+import '../../data/datasources/local/article_search.dart';
+import '../../data/models/search_options.dart';
 import '../../data/models/filter_matcher.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
@@ -488,6 +490,7 @@ class ArticleListController
     final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
     if (timelineId.startsWith('filter_')) {
       return _loadFilterItems(
+        after: after,
         insertedAfter: insertedAfter,
         offset: offset,
         limit: limit,
@@ -555,6 +558,7 @@ class ArticleListController
   /// `(offset + limit) * 3` rows from the top for *every* page and re-matched
   /// all of them — a 200-item filtered timeline re-scanned ~600 rows per page.
   Future<List<FeedItem>> _loadFilterItems({
+    FeedItem? after,
     int? insertedAfter,
     required int offset,
     required int limit,
@@ -574,7 +578,12 @@ class ArticleListController
     final filter = await (db.select(db.filters)
           ..where((t) => t.id.equals(filterId)))
         .getSingleOrNull();
-    if (!mounted || generation != _loadGeneration || filter == null) return [];
+    if (!mounted || generation != _loadGeneration || filter == null || filter.accountId != accountId) return [];
+    if (filter.savedSearch != null) {
+      final search = SavedSearch.decode(filter.savedSearch!);
+      return ArticleSearch(db).find(search.query, limit, accountId, search.options,
+        after: after, oldestFirst: oldestFirst, insertedAfter: insertedAfter, readingLength: readingLength);
+    }
 
     var feedTypes = _filterFeedTypes;
     if (feedTypes == null) {

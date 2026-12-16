@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../data/models/feed.dart';
+import '../../data/models/search_options.dart';
 import '../../data/models/filter_helpers.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
+import '../article_list/article_list_controller.dart';
 import '../source_list/source_list_controller.dart';
 
 /// Provider for the list of all filters.
@@ -53,6 +55,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
 
   /// Creates a new filter.
   Future<Filter> createFilter({
+    SavedSearch? search,
     required String name,
     List<String> includeKeywords = const [],
     List<String> excludeKeywords = const [],
@@ -71,6 +74,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
           FiltersCompanion.insert(
             name: name,
             accountId: Value(accountId),
+            savedSearch: Value(search?.encode()),
             includeKeywords: Value(jsonEncode(includeKeywords)),
             excludeKeywords: Value(jsonEncode(excludeKeywords)),
             mediaTypes: Value(jsonEncode(mediaTypes)),
@@ -92,6 +96,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
   /// Updates an existing filter.
   Future<void> updateFilter(
     int filterId, {
+    SavedSearch? search,
     required String name,
     List<String> includeKeywords = const [],
     List<String> excludeKeywords = const [],
@@ -102,6 +107,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     await (_db.update(_db.filters)..where((t) => t.id.equals(filterId)))
         .write(FiltersCompanion(
       name: Value(name),
+      savedSearch: search == null ? const Value.absent() : Value(search.encode()),
       includeKeywords: Value(jsonEncode(includeKeywords)),
       excludeKeywords: Value(jsonEncode(excludeKeywords)),
       mediaTypes: Value(jsonEncode(mediaTypes)),
@@ -120,6 +126,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
 
   Future<void> _refreshHome(int filterId) async {
     _ref.invalidate(filterByIdProvider(filterId));
+    _ref.invalidate(articleListControllerProvider('filter_$filterId'));
     _ref.invalidate(sourceListControllerProvider);
     await _load();
   }

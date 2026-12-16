@@ -3154,6 +3154,12 @@ class $FiltersTable extends Filters with TableInfo<$FiltersTable, Filter> {
   late final GeneratedColumn<int> accountId = GeneratedColumn<int>(
       'account_id', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _savedSearchMeta =
+      const VerificationMeta('savedSearch');
+  @override
+  late final GeneratedColumn<String> savedSearch = GeneratedColumn<String>(
+      'saved_search', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _includeKeywordsMeta =
       const VerificationMeta('includeKeywords');
   @override
@@ -3221,6 +3227,7 @@ class $FiltersTable extends Filters with TableInfo<$FiltersTable, Filter> {
         id,
         name,
         accountId,
+        savedSearch,
         includeKeywords,
         excludeKeywords,
         mediaTypes,
@@ -3252,6 +3259,12 @@ class $FiltersTable extends Filters with TableInfo<$FiltersTable, Filter> {
     if (data.containsKey('account_id')) {
       context.handle(_accountIdMeta,
           accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta));
+    }
+    if (data.containsKey('saved_search')) {
+      context.handle(
+          _savedSearchMeta,
+          savedSearch.isAcceptableOrUnknown(
+              data['saved_search']!, _savedSearchMeta));
     }
     if (data.containsKey('include_keywords')) {
       context.handle(
@@ -3312,6 +3325,8 @@ class $FiltersTable extends Filters with TableInfo<$FiltersTable, Filter> {
           .read(DriftSqlType.string, data['${effectivePrefix}name'])!,
       accountId: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}account_id']),
+      savedSearch: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}saved_search']),
       includeKeywords: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}include_keywords'])!,
       excludeKeywords: attachedDatabase.typeMapping.read(
@@ -3341,6 +3356,7 @@ class Filter extends DataClass implements Insertable<Filter> {
   final int id;
   final String name;
   final int? accountId;
+  final String? savedSearch;
 
   /// JSON-encoded List<String> of include keywords.
   final String includeKeywords;
@@ -3361,6 +3377,7 @@ class Filter extends DataClass implements Insertable<Filter> {
       {required this.id,
       required this.name,
       this.accountId,
+      this.savedSearch,
       required this.includeKeywords,
       required this.excludeKeywords,
       required this.mediaTypes,
@@ -3376,6 +3393,9 @@ class Filter extends DataClass implements Insertable<Filter> {
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || accountId != null) {
       map['account_id'] = Variable<int>(accountId);
+    }
+    if (!nullToAbsent || savedSearch != null) {
+      map['saved_search'] = Variable<String>(savedSearch);
     }
     map['include_keywords'] = Variable<String>(includeKeywords);
     map['exclude_keywords'] = Variable<String>(excludeKeywords);
@@ -3395,6 +3415,9 @@ class Filter extends DataClass implements Insertable<Filter> {
       accountId: accountId == null && nullToAbsent
           ? const Value.absent()
           : Value(accountId),
+      savedSearch: savedSearch == null && nullToAbsent
+          ? const Value.absent()
+          : Value(savedSearch),
       includeKeywords: Value(includeKeywords),
       excludeKeywords: Value(excludeKeywords),
       mediaTypes: Value(mediaTypes),
@@ -3413,6 +3436,7 @@ class Filter extends DataClass implements Insertable<Filter> {
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
       accountId: serializer.fromJson<int?>(json['accountId']),
+      savedSearch: serializer.fromJson<String?>(json['savedSearch']),
       includeKeywords: serializer.fromJson<String>(json['includeKeywords']),
       excludeKeywords: serializer.fromJson<String>(json['excludeKeywords']),
       mediaTypes: serializer.fromJson<String>(json['mediaTypes']),
@@ -3430,6 +3454,7 @@ class Filter extends DataClass implements Insertable<Filter> {
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
       'accountId': serializer.toJson<int?>(accountId),
+      'savedSearch': serializer.toJson<String?>(savedSearch),
       'includeKeywords': serializer.toJson<String>(includeKeywords),
       'excludeKeywords': serializer.toJson<String>(excludeKeywords),
       'mediaTypes': serializer.toJson<String>(mediaTypes),
@@ -3445,6 +3470,7 @@ class Filter extends DataClass implements Insertable<Filter> {
           {int? id,
           String? name,
           Value<int?> accountId = const Value.absent(),
+          Value<String?> savedSearch = const Value.absent(),
           String? includeKeywords,
           String? excludeKeywords,
           String? mediaTypes,
@@ -3457,6 +3483,7 @@ class Filter extends DataClass implements Insertable<Filter> {
         id: id ?? this.id,
         name: name ?? this.name,
         accountId: accountId.present ? accountId.value : this.accountId,
+        savedSearch: savedSearch.present ? savedSearch.value : this.savedSearch,
         includeKeywords: includeKeywords ?? this.includeKeywords,
         excludeKeywords: excludeKeywords ?? this.excludeKeywords,
         mediaTypes: mediaTypes ?? this.mediaTypes,
@@ -3471,6 +3498,8 @@ class Filter extends DataClass implements Insertable<Filter> {
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      savedSearch:
+          data.savedSearch.present ? data.savedSearch.value : this.savedSearch,
       includeKeywords: data.includeKeywords.present
           ? data.includeKeywords.value
           : this.includeKeywords,
@@ -3495,6 +3524,7 @@ class Filter extends DataClass implements Insertable<Filter> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('accountId: $accountId, ')
+          ..write('savedSearch: $savedSearch, ')
           ..write('includeKeywords: $includeKeywords, ')
           ..write('excludeKeywords: $excludeKeywords, ')
           ..write('mediaTypes: $mediaTypes, ')
@@ -3512,6 +3542,7 @@ class Filter extends DataClass implements Insertable<Filter> {
       id,
       name,
       accountId,
+      savedSearch,
       includeKeywords,
       excludeKeywords,
       mediaTypes,
@@ -3527,6 +3558,7 @@ class Filter extends DataClass implements Insertable<Filter> {
           other.id == this.id &&
           other.name == this.name &&
           other.accountId == this.accountId &&
+          other.savedSearch == this.savedSearch &&
           other.includeKeywords == this.includeKeywords &&
           other.excludeKeywords == this.excludeKeywords &&
           other.mediaTypes == this.mediaTypes &&
@@ -3541,6 +3573,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
   final Value<int> id;
   final Value<String> name;
   final Value<int?> accountId;
+  final Value<String?> savedSearch;
   final Value<String> includeKeywords;
   final Value<String> excludeKeywords;
   final Value<String> mediaTypes;
@@ -3553,6 +3586,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.accountId = const Value.absent(),
+    this.savedSearch = const Value.absent(),
     this.includeKeywords = const Value.absent(),
     this.excludeKeywords = const Value.absent(),
     this.mediaTypes = const Value.absent(),
@@ -3566,6 +3600,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
     this.id = const Value.absent(),
     required String name,
     this.accountId = const Value.absent(),
+    this.savedSearch = const Value.absent(),
     this.includeKeywords = const Value.absent(),
     this.excludeKeywords = const Value.absent(),
     this.mediaTypes = const Value.absent(),
@@ -3581,6 +3616,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
     Expression<int>? id,
     Expression<String>? name,
     Expression<int>? accountId,
+    Expression<String>? savedSearch,
     Expression<String>? includeKeywords,
     Expression<String>? excludeKeywords,
     Expression<String>? mediaTypes,
@@ -3594,6 +3630,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (accountId != null) 'account_id': accountId,
+      if (savedSearch != null) 'saved_search': savedSearch,
       if (includeKeywords != null) 'include_keywords': includeKeywords,
       if (excludeKeywords != null) 'exclude_keywords': excludeKeywords,
       if (mediaTypes != null) 'media_types': mediaTypes,
@@ -3609,6 +3646,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
       {Value<int>? id,
       Value<String>? name,
       Value<int?>? accountId,
+      Value<String?>? savedSearch,
       Value<String>? includeKeywords,
       Value<String>? excludeKeywords,
       Value<String>? mediaTypes,
@@ -3621,6 +3659,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
       id: id ?? this.id,
       name: name ?? this.name,
       accountId: accountId ?? this.accountId,
+      savedSearch: savedSearch ?? this.savedSearch,
       includeKeywords: includeKeywords ?? this.includeKeywords,
       excludeKeywords: excludeKeywords ?? this.excludeKeywords,
       mediaTypes: mediaTypes ?? this.mediaTypes,
@@ -3643,6 +3682,9 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
     }
     if (accountId.present) {
       map['account_id'] = Variable<int>(accountId.value);
+    }
+    if (savedSearch.present) {
+      map['saved_search'] = Variable<String>(savedSearch.value);
     }
     if (includeKeywords.present) {
       map['include_keywords'] = Variable<String>(includeKeywords.value);
@@ -3677,6 +3719,7 @@ class FiltersCompanion extends UpdateCompanion<Filter> {
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('accountId: $accountId, ')
+          ..write('savedSearch: $savedSearch, ')
           ..write('includeKeywords: $includeKeywords, ')
           ..write('excludeKeywords: $excludeKeywords, ')
           ..write('mediaTypes: $mediaTypes, ')
@@ -9488,6 +9531,7 @@ typedef $$FiltersTableCreateCompanionBuilder = FiltersCompanion Function({
   Value<int> id,
   required String name,
   Value<int?> accountId,
+  Value<String?> savedSearch,
   Value<String> includeKeywords,
   Value<String> excludeKeywords,
   Value<String> mediaTypes,
@@ -9501,6 +9545,7 @@ typedef $$FiltersTableUpdateCompanionBuilder = FiltersCompanion Function({
   Value<int> id,
   Value<String> name,
   Value<int?> accountId,
+  Value<String?> savedSearch,
   Value<String> includeKeywords,
   Value<String> excludeKeywords,
   Value<String> mediaTypes,
@@ -9528,6 +9573,9 @@ class $$FiltersTableFilterComposer
 
   ColumnFilters<int> get accountId => $composableBuilder(
       column: $table.accountId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get savedSearch => $composableBuilder(
+      column: $table.savedSearch, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get includeKeywords => $composableBuilder(
       column: $table.includeKeywords,
@@ -9575,6 +9623,9 @@ class $$FiltersTableOrderingComposer
   ColumnOrderings<int> get accountId => $composableBuilder(
       column: $table.accountId, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get savedSearch => $composableBuilder(
+      column: $table.savedSearch, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get includeKeywords => $composableBuilder(
       column: $table.includeKeywords,
       builder: (column) => ColumnOrderings(column));
@@ -9620,6 +9671,9 @@ class $$FiltersTableAnnotationComposer
 
   GeneratedColumn<int> get accountId =>
       $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<String> get savedSearch => $composableBuilder(
+      column: $table.savedSearch, builder: (column) => column);
 
   GeneratedColumn<String> get includeKeywords => $composableBuilder(
       column: $table.includeKeywords, builder: (column) => column);
@@ -9672,6 +9726,7 @@ class $$FiltersTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             Value<String> name = const Value.absent(),
             Value<int?> accountId = const Value.absent(),
+            Value<String?> savedSearch = const Value.absent(),
             Value<String> includeKeywords = const Value.absent(),
             Value<String> excludeKeywords = const Value.absent(),
             Value<String> mediaTypes = const Value.absent(),
@@ -9685,6 +9740,7 @@ class $$FiltersTableTableManager extends RootTableManager<
             id: id,
             name: name,
             accountId: accountId,
+            savedSearch: savedSearch,
             includeKeywords: includeKeywords,
             excludeKeywords: excludeKeywords,
             mediaTypes: mediaTypes,
@@ -9698,6 +9754,7 @@ class $$FiltersTableTableManager extends RootTableManager<
             Value<int> id = const Value.absent(),
             required String name,
             Value<int?> accountId = const Value.absent(),
+            Value<String?> savedSearch = const Value.absent(),
             Value<String> includeKeywords = const Value.absent(),
             Value<String> excludeKeywords = const Value.absent(),
             Value<String> mediaTypes = const Value.absent(),
@@ -9711,6 +9768,7 @@ class $$FiltersTableTableManager extends RootTableManager<
             id: id,
             name: name,
             accountId: accountId,
+            savedSearch: savedSearch,
             includeKeywords: includeKeywords,
             excludeKeywords: excludeKeywords,
             mediaTypes: mediaTypes,

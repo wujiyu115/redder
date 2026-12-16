@@ -151,6 +151,8 @@
   "searchArticles": "搜索文章...",
   "searchYourArticles": "搜索您的文章",
   "searchByTitleContentAuthor": "按标题、摘要或已保存的正文搜索。",
+  "saveSearch": "保存搜索",
+  "thisWeek": "本周",
   "searchScope": "搜索范围",
   "searchTitle": "标题",
   "searchSummary": "摘要",

@@ -938,6 +938,18 @@ abstract class AppLocalizations {
   /// **'Search titles, summaries and saved text.'**
   String get searchByTitleContentAuthor;
 
+  /// No description provided for @saveSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Save search'**
+  String get saveSearch;
+
+  /// No description provided for @thisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
   /// No description provided for @searchScope.
   ///
   /// In en, this message translates to:

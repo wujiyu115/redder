@@ -8,6 +8,11 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/models/filter_helpers.dart';
+import '../../data/models/search_options.dart';
+import '../../shared/providers/account_provider.dart';
+import '../../shared/widgets/reeder_list_tile.dart';
+import '../search/search_options_dialog.dart';
+import '../source_list/source_list_controller.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_text_field.dart';
@@ -30,10 +35,12 @@ import 'filter_controller.dart';
 class FilterEditorPage extends ConsumerStatefulWidget {
   /// The filter ID to edit. Null for creating a new filter.
   final int? filterId;
+  final SavedSearch? search;
 
   const FilterEditorPage({
     super.key,
     this.filterId,
+    this.search,
   });
 
   @override
@@ -51,6 +58,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   Set<String> _selectedFeedTypes = {};
   bool _matchWholeWord = false;
   bool _isLoading = true;
+  SearchOptions? _searchOptions;
   bool _isSaving = false;
 
   bool get _isEditing => widget.filterId != null;
@@ -58,6 +66,11 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   @override
   void initState() {
     super.initState();
+    if (widget.search != null) {
+      _nameController.text = widget.search!.query;
+      _includeKeywordController.text = widget.search!.query;
+      _searchOptions = widget.search!.options;
+    }
     if (_isEditing) {
       _loadFilter();
     } else {
@@ -70,6 +83,11 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
     if (filter != null && mounted) {
       setState(() {
         _nameController.text = filter.name;
+        if (filter.savedSearch != null) {
+          final saved = SavedSearch.decode(filter.savedSearch!);
+          _includeKeywordController.text = saved.query;
+          _searchOptions = saved.options;
+        }
         _includeKeywords = List.from(filter.includeKeywordsList);
         _excludeKeywords = List.from(filter.excludeKeywordsList);
         _selectedMediaTypes = Set.from(filter.mediaTypesList);
@@ -91,6 +109,9 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
+    ref.listen(accountSwitchProvider, (_, __) {
+      if (ModalRoute.of(context)?.isCurrent == true) context.pop();
+    });
     final l10n = AppLocalizations.of(context)!;
 
     return ReederScaffold(
@@ -129,6 +150,15 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           ),
         ),
 
+        if (_searchOptions != null) ...[
+          ReederSectionHeader(title: l10n.search),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: AppDimensions.listItemPaddingH),
+              child: ReederTextField(controller: _includeKeywordController, placeholder: l10n.searchArticles)),
+          ReederListTile(title: l10n.searchFilters, showDisclosure: true, onTap: () async {
+            final options = await chooseSearchOptions(context, _searchOptions!, ref.read(sourceListControllerProvider).valueOrNull);
+            if (mounted && options != null) setState(() => _searchOptions = options);
+          }),
+        ] else ...[
         // ─── Include Keywords ─────────────────────────────
         ReederSectionHeader(title: l10n.includeKeywords),
         Padding(
@@ -282,6 +312,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           ),
         ),
 
+        ],
         // ─── Delete Button (edit mode only) ───────────────
         if (_isEditing) ...[
           const SizedBox(height: AppDimensions.spacingXL),
@@ -402,6 +433,12 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   /// Saves the filter (create or update).
   Future<void> _saveFilter() async {
     final l10n = AppLocalizations.of(context)!;
+    final query = _includeKeywordController.text.trim();
+    if (_searchOptions != null && query.isEmpty) {
+      _showError(l10n.searchArticles);
+      return;
+    }
+    final search = _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       _showError(l10n.pleaseEnterFilterName);
@@ -416,6 +453,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
       if (_isEditing) {
         await notifier.updateFilter(
           widget.filterId!,
+          search: search,
           name: name,
           includeKeywords: _includeKeywords,
           excludeKeywords: _excludeKeywords,
@@ -425,6 +463,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
         );
       } else {
         await notifier.createFilter(
+          search: search,
           name: name,
           includeKeywords: _includeKeywords,
           excludeKeywords: _excludeKeywords,

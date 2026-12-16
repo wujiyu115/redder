@@ -466,6 +466,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchByTitleContentAuthor => '按标题、摘要或已保存的正文搜索。';
 
   @override
+  String get saveSearch => '保存搜索';
+
+  @override
+  String get thisWeek => '本周';
+
+  @override
   String get searchScope => '搜索范围';
 
   @override

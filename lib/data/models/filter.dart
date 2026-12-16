@@ -13,6 +13,7 @@ class Filters extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text()();
   IntColumn get accountId => integer().nullable()();
+  TextColumn get savedSearch => text().nullable()();
   /// JSON-encoded List<String> of include keywords.
   TextColumn get includeKeywords => text().withDefault(const Constant('[]'))();
   /// JSON-encoded List<String> of exclude keywords.

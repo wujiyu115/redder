@@ -487,6 +487,24 @@ void main() {
     expect(await db.customSelect('SELECT rowid FROM article_search').get(), isEmpty);
   });
 
+  test('v22 keeps existing filters without saved search conditions', () async {
+    final file = File('${tempDir.path}/filter.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement("INSERT INTO filters(name,created_at,updated_at) VALUES ('old',1,1)");
+    await legacy.customStatement('''CREATE TABLE old_filters AS SELECT id,name,account_id,
+      include_keywords,exclude_keywords,media_types,feed_types,match_whole_word,
+      sort_order,created_at,updated_at FROM filters''');
+    await legacy.customStatement('DROP TABLE filters');
+    await legacy.customStatement('ALTER TABLE old_filters RENAME TO filters');
+    await legacy.customStatement('PRAGMA user_version = 22');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final filter = await db.select(db.filters).getSingle();
+    expect(filter.name, 'old');
+    expect(filter.savedSearch, isNull);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

@@ -20,6 +20,7 @@ import '../../features/settings/service_login_page.dart';
 import '../../features/settings/edit_account_page.dart';
 import '../../features/history/history_page.dart';
 import '../../features/search/search_page.dart';
+import '../../data/models/search_options.dart';
 import '../../features/filter/filter_editor_page.dart';
 import '../../features/image_viewer/image_viewer_page.dart';
 import '../../features/podcast_player/queue_page.dart';
@@ -216,7 +217,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: 'filterNew',
             pageBuilder: (context, state) => ReederPage(
               key: state.pageKey,
-              child: const FilterEditorPage(),
+              child: FilterEditorPage(search: state.extra as SavedSearch?),
             ),
           ),
           GoRoute(

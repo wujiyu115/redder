@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -301,6 +301,12 @@ class AppDatabase extends _$AppDatabase {
             await _createPodcastTriggers();
           }
           if (from < 22) await ArticleSearch.create(this);
+          if (from < 23) {
+            final columns = await customSelect('PRAGMA table_info(filters)').get();
+            if (columns.isNotEmpty && !columns.any((c) => c.read<String>('name') == 'saved_search')) {
+              await m.addColumn(filters, filters.savedSearch);
+            }
+          }
         },
       );
 

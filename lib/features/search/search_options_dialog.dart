@@ -96,8 +96,20 @@ Future<SearchOptions?> chooseSearchOptions(
                   SettingsPicker<int>(
                       title: text.searchDates,
                       value: days,
-                      options: const [0, 1, 7, 30, 90, 365],
-                      label: (n) => n == 0 ? text.all : text.dayCount(n),
+                      options: const [
+                        0,
+                        SearchOptions.thisWeek,
+                        1,
+                        7,
+                        30,
+                        90,
+                        365
+                      ],
+                      label: (n) => n == 0
+                          ? text.all
+                          : n == SearchOptions.thisWeek
+                              ? text.thisWeek
+                              : text.dayCount(n),
                       onChanged: (v) => update(() => days = v)),
                   SettingsToggle(
                       title: text.favorite,

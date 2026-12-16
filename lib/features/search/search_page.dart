@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../source_list/source_list_controller.dart';
+import '../../data/models/search_options.dart';
 import 'search_options_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +61,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       navBar: ReederNavBar(
         title: l10n.search,
         actions: [
+          if (searchState.query.trim().isNotEmpty)
+            ReederButton.icon(
+                label: l10n.saveSearch,
+                icon: const Icon(CupertinoIcons.bookmark),
+                onPressed: () => context.pushNamed('filterNew',
+                    extra: SavedSearch(searchState.query.trim(), options))),
           ReederButton.icon(
               label: l10n.searchFilters,
               icon: Icon(options.active

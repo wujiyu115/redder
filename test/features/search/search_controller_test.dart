@@ -23,6 +23,8 @@ class _DelayedArticleRepository extends ArticleRepository {
 
 void main() {
   test('clearing a search discards a response already in flight', () async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
     final articles = _DelayedArticleRepository();
     final container = ProviderContainer(overrides: [
       activeAccountIdProvider.overrideWith((ref) => null),
