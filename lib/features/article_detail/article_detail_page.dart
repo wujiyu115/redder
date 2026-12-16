@@ -52,6 +52,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
   /// `ViewerType.reader` in [launchMedia]).
   final bool forceReader;
   final String? findText;
+  final int? excerptId;
 
   const ArticleDetailPage({
     super.key,
@@ -59,6 +60,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
     required this.timelineId,
     this.forceReader = false,
     this.findText,
+    this.excerptId,
   });
 
   @override
@@ -74,7 +76,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   List<Excerpt>? _highlights;
   String? _markedSource;
   (String, String?)? _marked;
-  int? _target;
+  late int? _target = widget.excerptId;
 
   Future<void> _chooseExcerpt(ArticleDetailState state, List<Excerpt> entries) async {
     final entry = await chooseHighlight(context, ref, entries);
@@ -316,16 +318,18 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final highlights = resolveMediaKind(state.article) == MediaKind.article
         ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
         : const <Excerpt>[];
-    if (content != _markedSource || highlights != _highlights) {
+    final canLocate = highlights.isNotEmpty && !state.isReaderLoading &&
+        (!widget.forceReader || _forceReaderApplied && state.isReaderView);
+    if (content != _markedSource || highlights != _highlights || (_target != null && canLocate)) {
       _highlights = highlights;
       _markedSource = content;
-      _marked = markedArticle(content, highlights, _target);
-      if (_target != null && _marked!.$2 == null && !state.isReaderLoading && highlights.isNotEmpty) {
+      _marked = markedArticle(content, highlights, canLocate ? _target : null);
+      if (_target != null && _marked!.$2 == null && canLocate) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) ReederToast.show(context, l10n.noArticleHit);
         });
       }
-      _target = null;
+      if (canLocate) _target = null;
     }
     return Column(
       children: [

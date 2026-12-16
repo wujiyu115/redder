@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 30;
+  int get schemaVersion => 31;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -328,6 +328,7 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 29) await _createExcerpts();
           if (from == 29) await _addTimestamps();
+          if (from >= 29 && from < 31) await _addExcerptTags();
         },
       );
 
@@ -337,10 +338,18 @@ class AppDatabase extends _$AppDatabase {
       title TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, quote TEXT NOT NULL,
       context TEXT NOT NULL, note TEXT NOT NULL, reader INTEGER NOT NULL, saved_ms INTEGER NOT NULL)''');
     await _addTimestamps();
+    await _addExcerptTags();
     await customStatement('CREATE INDEX IF NOT EXISTS excerpts_article ON excerpts(scope, article_id)');
     if (await customSelect("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_accounts'").getSingleOrNull() == null) return;
     await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_account_excerpts AFTER DELETE ON sync_accounts
         BEGIN DELETE FROM excerpts WHERE scope=OLD.id; END''');
+  }
+
+  Future<void> _addExcerptTags() async {
+    final columns = await customSelect('PRAGMA table_info(excerpts)').get();
+    if (!columns.any((r) => r.read<String>('name') == 'labels')) {
+      await customStatement("ALTER TABLE excerpts ADD COLUMN labels TEXT NOT NULL DEFAULT ''");
+    }
   }
 
   Future<void> _addTimestamps() async {

@@ -18,6 +18,7 @@ import '../../features/settings/accounts_page.dart';
 import '../../features/settings/add_account_page.dart';
 import '../../features/settings/service_login_page.dart';
 import '../../features/settings/edit_account_page.dart';
+import '../../features/excerpts/excerpts_page.dart';
 import '../../features/history/history_page.dart';
 import '../../features/search/search_page.dart';
 import '../../data/models/search_options.dart';
@@ -68,6 +69,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           ) ??
                           0,
                       timelineId: state.pathParameters['id'] ?? 'all',
+                      excerptId: extra['excerptId'] as int?,
                       findText: extra['findText'] as String?,
                       forceReader: (extra['forceReader'] as bool?) ?? false,
                     ),
@@ -197,6 +199,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ],
               ),
             ],
+          ),
+          GoRoute(
+            path: 'excerpts',
+            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage()),
           ),
           GoRoute(
             path: 'history',

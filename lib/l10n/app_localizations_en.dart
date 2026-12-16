@@ -517,6 +517,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privateNote => 'Private note';
 
   @override
+  String get editExcerpt => 'Edit excerpt';
+
+  @override
+  String get excerptLabels => 'Tags, separated by commas';
+
+  @override
+  String get exportMarkdown => 'Export results as Markdown';
+
+  @override
+  String get excerptUnavailable =>
+      'The original is unavailable. Your excerpt and note are still here.';
+
+  @override
   String get myExcerpts => 'My excerpts';
 
   @override

@@ -623,6 +623,22 @@ void main() {
     expect(await db.customSelect('SELECT id FROM excerpts').get(),hasLength(3));
   });
 
+  test('v30 adds empty labels without changing a timestamp and note', () async {
+    final file = File('${tempDir.path}/labels.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TABLE excerpts');
+    await legacy.customStatement('CREATE TABLE excerpts(id INTEGER PRIMARY KEY, scope INTEGER, article_id INTEGER, second INTEGER,note TEXT)');
+    await legacy.customStatement("INSERT INTO excerpts VALUES(1,0,2,1338,'kept')");
+    await legacy.customStatement('PRAGMA user_version = 30');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final row = await db.customSelect('SELECT * FROM excerpts').getSingle();
+    expect(row.read<int>('second'),1338);
+    expect(row.read<String>('note'),'kept');
+    expect(row.read<String>('labels'),isEmpty);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

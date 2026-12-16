@@ -229,6 +229,77 @@ void main() {
     expect(await db.customSelect('SELECT * FROM excerpts').get(), isEmpty);
   });
 
+  testWidgets(
+      'unified excerpts search, label, export, jump to text and retain missing sources',
+      (tester) async {
+    final item = await db.select(db.feedItems).getSingle();
+    await saveHighlight(
+        item, 'Section 75', 'Section 75 reading', 'Saved phrase', false);
+    await db.customStatement(
+        "INSERT INTO feed_items(id,feed_id,title,url,audio_url,published_at,fetched_at,created_at) VALUES(2,1,'Talk','https://example.com/show','clip',1,1,1)");
+    await saveTimestamp(2, null, 'clip', 1338, 'Interview');
+    await start(tester);
+    final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.bySemanticsLabel(t.myExcerpts));
+    await tester.pumpAndSettle();
+    const audio = '22:18 · Interview';
+    expect(tester.getTopLeft(find.text(audio)).dy,
+        lessThan(tester.getTopLeft(find.text('Section 75')).dy));
+    await tester.enterText(find.byType(EditableText), '22:18');
+    await tester.pumpAndSettle();
+    expect(find.text('Section 75'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(t.editExcerpt));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).at(1), 'listen again');
+    await tester.enterText(find.byType(EditableText).last, 'Music，Work,Music');
+    await tester.tap(find.text(t.save));
+    await tester.pumpAndSettle();
+    final entries = await container.read(excerptsProvider((null, null)).future);
+    expect(entries.first.tags, ['Music', 'Work']);
+    final export = excerptsMarkdown(entries);
+    for (final value in [
+      '## Talk',
+      'Feed',
+      '22:18',
+      'Interview',
+      'listen again',
+      '#Music',
+      'Section 75',
+      'Saved phrase',
+      '<https://example.com/show>'
+    ]) {
+      expect(export, contains(value));
+    }
+    await tester.enterText(find.byType(EditableText), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('#Music'));
+    await tester.pumpAndSettle();
+    expect(find.text('Section 75'), findsNothing);
+    await tester.tap(find.text('✓ Music'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'saved phrase');
+    await tester.pumpAndSettle();
+    expect(find.text(audio), findsNothing);
+    await tester.tap(find.text('Section 75'));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<ReadingProgress>(find.byType(ReadingProgress))
+            .controller
+            .offset,
+        greaterThan(1000));
+    container.read(appRouterProvider).pop();
+    await tester.pumpAndSettle();
+    await db.delete(db.feedItems).go();
+    await tester.tap(find.text('Section 75'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(t.excerptUnavailable), findsOneWidget);
+    expect(find.text('Saved phrase'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
   for (final enable in [false, true]) {
     testWidgets('reader suggestion waits for consent, enable=$enable',
         (tester) async {

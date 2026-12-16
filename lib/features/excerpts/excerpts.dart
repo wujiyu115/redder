@@ -15,9 +15,15 @@ class Excerpt {
         quote = row.read<String>('quote'),
         context = row.read<String>('context'),
         reader = row.read<int>('reader') == 1,
+        tags = row
+            .read<String>('labels')
+            .split(',')
+            .where((tag) => tag.isNotEmpty)
+            .toList(),
         second = row.readNullable<int>('second'),
         note = row.read<String>('note');
   final int id, scope, articleId;
+  final List<String> tags;
   final String title, source, url, quote, context, note;
   final bool reader;
   final int? second;
@@ -90,10 +96,45 @@ Future<Excerpt> saveTimestamp(
   });
 }
 
-Future<void> updateNote(Excerpt entry, String note) =>
+Future<void> updateNote(Excerpt entry, String note, {String? tags}) =>
     AppDatabase.instance.customStatement(
-        'UPDATE excerpts SET note=? WHERE scope=? AND id=?',
-        [note.trim(), entry.scope, entry.id]);
+        'UPDATE excerpts SET note=?,labels=COALESCE(?,labels) WHERE scope=? AND id=?',
+        [
+          note.trim(),
+          tags
+              ?.split(RegExp('[,，]'))
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toSet()
+              .join(','),
+          entry.scope,
+          entry.id
+        ]);
+
+String excerptsMarkdown(List<Excerpt> entries) {
+  final buffer = StringBuffer();
+  String plain(String s) => s
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAllMapped(RegExp(r'[\\`*_\[\]#]'), (m) => '\\${m[0]}');
+  for (final e in entries) {
+    buffer.writeln('## ${plain(e.title)}');
+    buffer.writeln();
+    buffer.writeln(plain(e.source));
+    buffer.writeln();
+    final uri = Uri.tryParse(e.url);
+    if (uri != null && (uri.isScheme('http') || uri.isScheme('https'))) {
+      buffer.writeln('<$uri>\n');
+    }
+    buffer.writeln('> ${plain(e.label).replaceAll('\n', '\n> ')}\n');
+    if (e.note.isNotEmpty) buffer.writeln('${plain(e.note)}\n');
+    if (e.tags.isNotEmpty) {
+      buffer.writeln('${e.tags.map((tag) => '#${plain(tag)}').join(' ')}\n');
+    }
+  }
+  return buffer.toString();
+}
 
 Future<void> deleteExcerpt(Excerpt entry) =>
     AppDatabase.instance.customStatement(

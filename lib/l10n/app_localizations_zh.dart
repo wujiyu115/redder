@@ -507,6 +507,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get privateNote => '私人笔记';
 
   @override
+  String get editExcerpt => '编辑摘录';
+
+  @override
+  String get excerptLabels => '标签（逗号分隔）';
+
+  @override
+  String get exportMarkdown => '导出当前结果为 Markdown';
+
+  @override
+  String get excerptUnavailable => '原内容已失效，摘录和笔记已保留。';
+
+  @override
   String get myExcerpts => '我的摘录';
 
   @override

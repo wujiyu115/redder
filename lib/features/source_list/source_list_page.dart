@@ -201,6 +201,11 @@ class SourceListPage extends ConsumerWidget {
         )),
       header(HomeSection.reading, l10n.reading,
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          ReederButton.icon(
+            label: l10n.myExcerpts,
+            icon: const Icon(CupertinoIcons.quote_bubble),
+            onPressed: () => context.push('/excerpts'),
+          ),
           SmartListsButton(state.accountId),
           ReederButton.icon(
             label: l10n.readingHistory,

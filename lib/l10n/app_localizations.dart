@@ -1010,6 +1010,30 @@ abstract class AppLocalizations {
   /// **'Private note'**
   String get privateNote;
 
+  /// No description provided for @editExcerpt.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit excerpt'**
+  String get editExcerpt;
+
+  /// No description provided for @excerptLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags, separated by commas'**
+  String get excerptLabels;
+
+  /// No description provided for @exportMarkdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Export results as Markdown'**
+  String get exportMarkdown;
+
+  /// No description provided for @excerptUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The original is unavailable. Your excerpt and note are still here.'**
+  String get excerptUnavailable;
+
   /// No description provided for @myExcerpts.
   ///
   /// In en, this message translates to:
