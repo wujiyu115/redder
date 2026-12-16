@@ -304,6 +304,68 @@ void main() {
     expect((await db.select(db.homeEntries).getSingle()).name, 'feeds');
   });
 
+  testWidgets('home feed and folder menus confirm and scope mark all read',
+      (tester) async {
+    for (final title in ['Weekly', 'Outside']) {
+      final feed = await db.into(db.feeds).insert(FeedsCompanion.insert(
+            title: title,
+            feedUrl: 'https://example.org/$title',
+            folderId: Value(title == 'Weekly' ? 1 : null),
+            createdAt: now,
+            updatedAt: now,
+          ));
+      await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+            feedId: feed,
+            title: title,
+            url: 'https://example.org/$title/story',
+            publishedAt: now,
+            fetchedAt: now,
+            createdAt: now,
+          ));
+    }
+    await open(tester);
+    Future<void> choose(String name, {bool cancel = false}) async {
+      final y = tester.getCenter(find.text(name).first).dy;
+      final button = find.byType(ReederMoreButton).evaluate().singleWhere(
+          (e) => (tester.getCenter(find.byWidget(e.widget)).dy - y).abs() < 10);
+      await tester.tap(find.byWidget(button.widget));
+      await tester.pumpAndSettle();
+      await tap(tester, text.markAllAsRead);
+      expect(find.text(text.markAsReadInTimeline(name)), findsOneWidget);
+      await tester
+          .tap(find.text(cancel ? text.cancel : text.markAllAsRead).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<String>> unread() async => (await db.select(db.feedItems).get())
+        .where((row) => !row.isRead)
+        .map((row) => row.title)
+        .toList();
+    await choose('Tech', cancel: true);
+    expect(await unread(), hasLength(3));
+    await choose('Daily');
+    expect(await unread(), unorderedEquals(['Weekly', 'Outside']));
+    expect(
+        container
+            .read(sourceListControllerProvider)
+            .requireValue
+            .folders
+            .single
+            .unreadCount,
+        1);
+    await choose('Tech');
+    expect(await unread(), ['Outside']);
+    expect(
+        container
+            .read(sourceListControllerProvider)
+            .requireValue
+            .folders
+            .single
+            .unreadCount,
+        0);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('large landscape menus keep the last feed action reachable',
       (tester) async {
     await open(tester);

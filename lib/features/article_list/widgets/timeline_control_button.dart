@@ -64,8 +64,11 @@ class TimelineControlButton extends ConsumerWidget {
           window != controller.window) {
         return;
       }
-      await controller.markRangeAsRead(ids, window);
-      if (context.mounted) ReederToast.show(context, text.markedAsRead);
+      final pending = await controller.markRangeAsRead(ids, window);
+      if (context.mounted) {
+        ReederToast.show(
+            context, pending ? text.readSyncPending : text.markedAsRead);
+      }
     } catch (_) {
       if (context.mounted) {
         ReederToast.show(context, text.markReadFailed, isError: true);
@@ -88,7 +91,9 @@ class TimelineControlButton extends ConsumerWidget {
         position: position,
         items: [
           ReederPopupMenuItem(id: 'top', label: l10n.scrollToTop),
-          if (SmartList.from(timelineId) == null && timelineId != 'podcasts' && timelineId != 'videos') ...[
+          if (SmartList.from(timelineId) == null &&
+              timelineId != 'podcasts' &&
+              timelineId != 'videos') ...[
             for (final entry in lengths.entries)
               ReederPopupMenuItem(
                   id: entry.key.name,
@@ -116,42 +121,45 @@ class TimelineControlButton extends ConsumerWidget {
           await _markRange(context, ref, anchor, selected == 'above');
         }
       } else if (selected == 'read') {
-        ReederDialog.show(
-          context: context,
-          builder: (_) => ReederDialog(
-            title: l10n.markAllAsRead,
-            message: l10n.markAsReadInTimeline(
-                length == null ? title : '$title · ${lengths[length]}'),
-            actions: [
-              ReederDialogAction(label: l10n.cancel, isDefault: true),
-              ReederDialogAction(
-                label: l10n.markAllAsRead,
-                isDestructive: true,
-                onPressed: () async {
-                  try {
-                    final pending = await ref
-                        .read(
-                            articleListControllerProvider(timelineId).notifier)
-                        .markAllAsRead();
-                    if (context.mounted) {
-                      ReederToast.show(context,
-                          pending ? l10n.readSyncPending : l10n.markedAsRead);
-                    }
-                  } catch (_) {
-                    if (context.mounted) {
-                      ReederToast.show(context, l10n.markReadFailed,
-                          isError: true);
-                    }
-                  }
-                },
-              ),
-            ],
-          ),
-        );
+        final controller =
+            ref.read(articleListControllerProvider(timelineId).notifier);
+        await confirmMarkAllRead(
+            context,
+            length == null ? title : '$title · ${lengths[length]}',
+            controller.markAllAsRead);
       } else {
         ref.read(readingLengthProvider(timelineId).notifier).state =
             selected == 'any' ? null : ReadingLength.values.byName(selected);
       }
     });
+  }
+}
+
+Future<void> confirmMarkAllRead(
+    BuildContext context, String title, Future<bool> Function() apply) async {
+  final text = AppLocalizations.of(context)!;
+  final confirmed = await ReederDialog.show<bool>(
+    context: context,
+    builder: (_) => ReederDialog(
+      title: text.markAllAsRead,
+      message: text.markAsReadInTimeline(title),
+      actions: [
+        ReederDialogAction(label: text.cancel, isDefault: true),
+        ReederDialogAction(
+            label: text.markAllAsRead, value: true, isDestructive: true),
+      ],
+    ),
+  );
+  if (confirmed != true || !context.mounted) return;
+  try {
+    final pending = await apply();
+    if (context.mounted) {
+      ReederToast.show(
+          context, pending ? text.readSyncPending : text.markedAsRead);
+    }
+  } catch (_) {
+    if (context.mounted) {
+      ReederToast.show(context, text.markReadFailed, isError: true);
+    }
   }
 }

@@ -31,6 +31,7 @@ import '../podcast_player/listening_progress.dart';
 import '../podcast_player/podcast_controller.dart';
 import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
+import '../article_list/widgets/timeline_control_button.dart' show confirmMarkAllRead;
 import '../filter/filter_controller.dart';
 import 'smart_lists.dart';
 import 'home_layout.dart';
@@ -628,6 +629,7 @@ class SourceListPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final selected = await _showSourceMenu(
       context, ref, position, 'feed_${feed.id}', [
+        ReederPopupMenuItem(id: 'read', label: l10n.markAllAsRead),
         ReederPopupMenuItem(
           id: 'settings',
           label: l10n.feedSettings,
@@ -656,6 +658,11 @@ class SourceListPage extends ConsumerWidget {
     if (selected == null || !context.mounted) return;
 
     switch (selected) {
+      case 'read':
+        final controller = ref.read(sourceListControllerProvider.notifier);
+        await confirmMarkAllRead(context, feed.title,
+            () => controller.markSourceRead(feedId: feed.id));
+        break;
       case 'settings':
         _showFeedSettingsDialog(context, ref, feed, theme);
         break;
@@ -827,6 +834,7 @@ class SourceListPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final selected = await _showSourceMenu(
       context, ref, position, 'folder_${folder.id}', [
+        ReederPopupMenuItem(id: 'read', label: l10n.markAllAsRead),
         ReederPopupMenuItem(
           id: 'rename',
           label: l10n.rename,
@@ -842,6 +850,11 @@ class SourceListPage extends ConsumerWidget {
     if (selected == null || !context.mounted) return;
 
     switch (selected) {
+      case 'read':
+        final controller = ref.read(sourceListControllerProvider.notifier);
+        await confirmMarkAllRead(context, folder.name,
+            () => controller.markSourceRead(folderId: folder.id));
+        break;
       case 'rename':
         _showRenameFolderDialog(context, ref, folder, theme);
         break;

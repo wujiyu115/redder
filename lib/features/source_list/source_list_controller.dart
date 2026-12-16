@@ -274,6 +274,22 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     return result;
   }
 
+  Future<bool> markSourceRead({int? feedId, int? folderId}) async {
+    if ((feedId == null) == (folderId == null)) {
+      throw ArgumentError('Select exactly one feed or folder');
+    }
+    final account = state.requireValue.accountId;
+    final ids = await _articleRepo.timelineUnreadIds(
+      accountId: account,
+      feedId: feedId,
+      folderId: folderId,
+    );
+    if (!mounted || account != _activeAccountId) throw StateError('Account changed');
+    final pending = await _syncBridge.markReadBatch(ids, accountId: account);
+    if (mounted && account == _activeAccountId) await _loadData();
+    return pending;
+  }
+
   /// Refreshes a single feed.
   Future<void> refreshFeed(int feedId) async {
     _log.info('refreshFeed: feedId=$feedId');
