@@ -34,6 +34,26 @@ class _Reader extends ReaderSyncService {
     return articles;
   }
 
+  final batches = <List<String>>[];
+
+  @override
+  Future<List<SyncArticle>> getArticlesByIds(List<String> ids) async {
+    batches.add(ids);
+    return [
+      for (final id in ids)
+        SyncArticle(
+          remoteId:
+              'tag:google.com,2005:reader/item/${int.parse(id).toRadixString(16).padLeft(16, '0')}',
+          feedRemoteId: '55',
+          title: 'Old $id',
+          url: 'https://example.org/$id',
+          isRead: !unread.contains(id),
+          isStarred: starred.contains(id),
+          publishedAt: DateTime(2020),
+        )
+    ];
+  }
+
   @override
   Future<List<String>> getUnreadArticleIds() async => unread;
 
@@ -65,6 +85,34 @@ void main() {
     reader.folders = [];
     expect((await reader.fullSync()).hasChanges, isTrue);
     expect(await db.select(db.folders).get(), isEmpty);
+  });
+
+  test(
+      'incremental refresh recovers old unread and starred items once in batches',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Podcast',
+          feedUrl: 'https://example.org/podcast',
+          folderId: 'b')
+    ];
+    final since = DateTime(2026);
+    await reader.incrementalSync(since: since);
+    reader.unread = List.generate(200, (i) => '${i + 1}');
+    reader.starred = ['1', '201'];
+    final result = await reader.incrementalSync(since: since);
+    expect(result.errors, isEmpty);
+    expect(result.newArticles, 201);
+    expect(reader.batches.map((ids) => ids.length), [200, 1]);
+    expect(
+        (await FeedLocalDataSource().getAll(accountId: 1)).single.unreadCount,
+        200);
+    final next = await reader.incrementalSync(since: since);
+    expect(next.errors, isEmpty);
+    expect(next.hasChanges, isFalse);
+    expect(reader.batches.length, 2);
   });
 
   test('pending writes survive stale subscriptions and read states', () async {

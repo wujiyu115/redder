@@ -295,6 +295,13 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     return articles;
   }
 
+  Future<List<SyncArticle>> getArticlesByIds(List<String> ids) async {
+    final remote = _remoteDataSource;
+    if (remote == null) throw StateError('Not authenticated');
+    final contents = await remote.getItemsByIds(ids);
+    return contents.items.map(_convertItemToSyncArticle).toList();
+  }
+
   @override
   Future<List<String>> getUnreadArticleIds() async {
     if (_remoteDataSource == null) {
@@ -561,7 +568,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       (newArticles, updatedArticles) = await _syncArticles(
           acctId, startTime, remoteArticles, preserveStates: pendingStates);
       if (!pendingStates) {
-        updatedArticles += await _syncArticleStates(acctId, errors);
+        final (added, updated) = await _syncArticleStates(acctId, errors);
+        newArticles += added;
+        updatedArticles += updated;
       }
       await _updateUnreadCounts(acctId);
     } catch (e) {
@@ -723,7 +732,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     });
   }
 
-  Future<int> _syncArticleStates(int accountId, Map<String, String> errors) async {
+  Future<(int, int)> _syncArticleStates(int accountId, Map<String, String> errors) async {
+    var added = 0;
+    var updated = 0;
     try {
       final (unreadIds, starredIds) =
           await (getUnreadArticleIds(), getStarredArticleIds()).wait;
@@ -744,12 +755,15 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         ..where(articles.accountId.equals(accountId) &
             mappings.accountId.equals(accountId) &
             mappings.localType.equals('article'));
-      return await db.transaction(() async {
+      // Miniflux filters `ot` by publication date, even on a newly added feed.
+      // Use the complete state lists to recover older items missed by the window.
+      final missing = {...unread, ...starred};
+      await db.transaction(() async {
         final rows = await query.get();
-        var updated = 0;
         await db.batch((batch) {
           for (final row in rows) {
             final id = _normalizeItemId(row.read(mappings.remoteId)!);
+            missing.remove(id);
             final isRead = !unread.contains(id);
             final isStarred = starred.contains(id);
             if (row.read(articles.isRead) == isRead &&
@@ -766,12 +780,21 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
             updated++;
           }
         });
-        return updated;
       });
+      final ids = missing.toList();
+      const batchSize = 200;
+      for (var i = 0; i < ids.length; i += batchSize) {
+        final batch = ids.sublist(i, (i + batchSize).clamp(0, ids.length));
+        final fetched = await getArticlesByIds(batch);
+        final counts = await _syncArticles(accountId, DateTime.now(), fetched,
+            preserveStates: false);
+        added += counts.$1;
+        updated += counts.$2;
+      }
     } catch (e) {
       errors['sync_state'] = e.toString();
-      return 0;
     }
+    return (added, updated);
   }
 
   String _normalizeItemId(String id) {

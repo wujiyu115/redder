@@ -99,6 +99,9 @@ class ReaderRemoteDataSource {
     );
   }
 
+  Future<GReaderStreamContents> getItemsByIds(List<String> ids) =>
+      _api.getItemsByIds(ids);
+
   /// Gets unread article IDs.
   Future<List<String>> getUnreadItemIds({int? count}) async {
     return await _api.getUnreadItemIds(count: count);

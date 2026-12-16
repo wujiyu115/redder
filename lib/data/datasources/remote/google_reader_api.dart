@@ -339,13 +339,7 @@ class GoogleReaderApi {
           excludeTarget: excludeTarget,
         );
         if (ids.isEmpty) return GReaderStreamContents(id: streamId, items: []);
-        final contents = await _postForm('/reader/api/0/stream/items/contents', {
-          'output': 'json',
-          'i': ids,
-        });
-        return GReaderStreamContents.fromJson(
-          contents.data as Map<String, dynamic>,
-        );
+        return await getItemsByIds(ids);
       }
       return GReaderStreamContents.fromJson(data as Map<String, dynamic>);
     } on DioException catch (e) {
@@ -357,6 +351,14 @@ class GoogleReaderApi {
         error: 'Failed to get stream contents: ${e.message}',
       );
     }
+  }
+
+  Future<GReaderStreamContents> getItemsByIds(List<String> ids) async {
+    final contents = await _postForm('/reader/api/0/stream/items/contents', {
+      'output': 'json',
+      'i': ids,
+    });
+    return GReaderStreamContents.fromJson(contents.data as Map<String, dynamic>);
   }
 
   /// GET /reader/api/0/stream/items/ids
