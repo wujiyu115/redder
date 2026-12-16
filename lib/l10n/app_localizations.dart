@@ -1964,6 +1964,24 @@ abstract class AppLocalizations {
   /// **'Mark {count} unread items as read, excluding the current item “{title}”?'**
   String confirmReadRange(String title, int count);
 
+  /// No description provided for @collapsePlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse player'**
+  String get collapsePlayer;
+
+  /// No description provided for @pauseEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause episode'**
+  String get pauseEpisode;
+
+  /// No description provided for @stopEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop playback'**
+  String get stopEpisode;
+
   /// No description provided for @sleepTimer.
   ///
   /// In en, this message translates to:

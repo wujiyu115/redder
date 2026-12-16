@@ -1,3 +1,6 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:reeder/shared/providers/theme_provider.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +20,9 @@ import 'package:reeder/l10n/app_localizations.dart';
 class _FakeController extends StateNotifier<PodcastPlayerState>
     implements PodcastController {
   _FakeController(super.state);
+
+  void advance() =>
+      state = state.copyWith(position: const Duration(seconds: 20));
 
   int toggleCalls = 0;
   int stopCalls = 0;
@@ -70,6 +76,64 @@ void main() {
     expect(find.byType(FullPlayerPage), findsOneWidget);
   });
 
+  for (final locale in ['zh', 'en']) {
+    testWidgets(
+        '$locale compact player isolates ticks, collapses and keeps playback across theme change',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      tester.platformDispatcher.localeTestValue = Locale(locale);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      await AppDatabase.initializeForTesting();
+      addTearDown(AppDatabase.shutdown);
+      final fake = _FakeController(const PodcastPlayerState(
+          status: PlaybackStatus.playing,
+          episodeTitle: 'Episode One',
+          feedTitle: 'Test Show',
+          duration: Duration(hours: 1),
+          currentChapterIndex: 0,
+          chapters: [
+            PodcastChapter(title: 'Interview', startTime: Duration.zero)
+          ]));
+      final container = ProviderContainer(overrides: [
+        podcastControllerProvider.overrideWith((_) => fake),
+        skipForwardSecondsProvider.overrideWithValue(45)
+      ]);
+      addTearDown(container.dispose);
+      await tester.pumpWidget(UncontrolledProviderScope(
+          container: container, child: const ReederApp()));
+      await tester.pumpAndSettle();
+      final title = tester.widget(find.text('Episode One'));
+      fake.advance();
+      await tester.pump();
+      expect(tester.widget(find.text('Episode One')), same(title));
+      await tester.tap(find.text('Episode One'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MiniPlayer), findsNothing);
+      expect(find.text('Interview'), findsOneWidget);
+      expect(find.text('45'), findsOneWidget);
+      expect(find.text('0:20'), findsOneWidget);
+      container
+          .read(themeModeProvider.notifier)
+          .setThemeMode(ReederThemeMode.dark);
+      await tester.pumpAndSettle();
+      expect(find.byType(FullPlayerPage), findsOneWidget);
+      await tester.drag(
+          find.byIcon(CupertinoIcons.mic_fill), const Offset(0, 165));
+      await tester.pumpAndSettle();
+      expect(find.byType(FullPlayerPage), findsNothing);
+      expect(find.byType(MiniPlayer), findsOneWidget);
+      expect(fake.stopCalls, 0);
+      expect(fake.toggleCalls, 0);
+      expect(container.read(podcastControllerProvider).position,
+          const Duration(seconds: 20));
+    });
+  }
+
   testWidgets('renders episode and feed title when active', (tester) async {
     final fake = _FakeController(const PodcastPlayerState(
       status: PlaybackStatus.playing,
@@ -94,8 +158,8 @@ void main() {
 
     expect(find.text('Episode One'), findsNothing);
     // Pause/play glyphs absent when not active.
-    expect(find.text('⏸'), findsNothing);
-    expect(find.text('▶'), findsNothing);
+    expect(find.byIcon(CupertinoIcons.pause_fill), findsNothing);
+    expect(find.byIcon(CupertinoIcons.play_fill), findsNothing);
   });
 
   testWidgets('shows pause glyph while playing', (tester) async {
@@ -107,7 +171,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(_wrap(container, const MiniPlayer()));
-    expect(find.text('⏸'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.pause_fill), findsOneWidget);
   });
 
   testWidgets('shows play glyph while paused', (tester) async {
@@ -119,7 +183,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(_wrap(container, const MiniPlayer()));
-    expect(find.text('▶'), findsOneWidget);
+    expect(find.byIcon(CupertinoIcons.play_fill), findsOneWidget);
   });
 
   testWidgets('tap play/pause calls controller', (tester) async {
@@ -131,7 +195,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(_wrap(container, const MiniPlayer()));
-    await tester.tap(find.text('⏸'));
+    await tester.tap(find.byIcon(CupertinoIcons.pause_fill));
     await tester.pump();
 
     expect(fake.toggleCalls, 1);
@@ -146,7 +210,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(_wrap(container, const MiniPlayer()));
-    await tester.tap(find.text('✕'));
+    await tester.tap(find.byIcon(CupertinoIcons.xmark));
     await tester.pump();
 
     expect(fake.stopCalls, 1);

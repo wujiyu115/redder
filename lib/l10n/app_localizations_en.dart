@@ -1027,6 +1027,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get collapsePlayer => 'Collapse player';
+
+  @override
+  String get pauseEpisode => 'Pause episode';
+
+  @override
+  String get stopEpisode => 'Stop playback';
+
+  @override
   String get sleepTimer => 'Sleep Timer';
 
   @override

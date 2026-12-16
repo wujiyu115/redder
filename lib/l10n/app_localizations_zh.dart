@@ -1011,6 +1011,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get collapsePlayer => '收起播放器';
+
+  @override
+  String get pauseEpisode => '暂停播放';
+
+  @override
+  String get stopEpisode => '停止播放';
+
+  @override
   String get sleepTimer => '睡眠定时';
 
   @override

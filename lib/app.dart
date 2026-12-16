@@ -196,10 +196,18 @@ class _AppShellState extends ConsumerState<_AppShell>
         Expanded(child: widget.child),
 
         // Mini player (slides up from bottom)
-        SlideTransition(
-          position: _miniPlayerSlide,
-          child: MiniPlayer(
-            onTap: _openFullPlayer,
+        ListenableBuilder(
+          listenable: ref.watch(appRouterProvider).routerDelegate,
+          builder: (context, child) {
+            final routes = ref.read(appRouterProvider).routerDelegate.currentConfiguration;
+            if (routes.isNotEmpty && routes.last.matchedLocation == '/podcast-player') {
+              return const SizedBox.shrink();
+            }
+            return child!;
+          },
+          child: SlideTransition(
+            position: _miniPlayerSlide,
+            child: MiniPlayer(onTap: _openFullPlayer),
           ),
         ),
       ],

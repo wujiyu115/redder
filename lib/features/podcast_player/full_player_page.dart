@@ -35,6 +35,24 @@ class FullPlayerPage extends ConsumerStatefulWidget {
 
 class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
   bool _showChapters = false;
+  double _pull = 0;
+
+  bool _handlePull(ScrollNotification event) {
+    if (event.depth != 0 || event.metrics.axis != Axis.vertical) return false;
+    if (event is ScrollStartNotification || event is ScrollUpdateNotification) {
+      _pull = 0;
+    }
+    if (event is OverscrollNotification &&
+        event.dragDetails != null &&
+        event.overscroll < 0) {
+      _pull -= event.overscroll;
+    }
+    if (event is ScrollEndNotification && _pull >= 64) {
+      _pull = 0;
+      if (ModalRoute.of(context)?.isCurrent == true) context.pop();
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,13 +67,21 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
     return ReederScaffold(
       navBar: ReederNavBar(
         title: l10n.nowPlaying,
-        actions: [ReederButton.icon(icon: const Icon(CupertinoIcons.list_bullet),
-            label: l10n.episodeQueue, onPressed: () => context.push('/episode-queue'))],
-        showBackButton: true,
-        onBack: () => context.pop(),
+        actions: [
+          ReederButton.icon(
+              icon: const Icon(CupertinoIcons.list_bullet),
+              label: l10n.episodeQueue,
+              onPressed: () => context.push('/episode-queue'))
+        ],
+        leading: ReederButton.icon(
+            icon: const Icon(CupertinoIcons.chevron_down),
+            label: l10n.collapsePlayer,
+            onPressed: () => context.pop()),
       ),
       body: isActive
-          ? _buildPlayer(context, theme, mediaQuery, l10n)
+          ? NotificationListener<ScrollNotification>(
+              onNotification: _handlePull,
+              child: _buildPlayer(context, theme, mediaQuery, l10n))
           : _buildEmpty(theme, l10n),
     );
   }
@@ -65,7 +91,7 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('🎙', style: TextStyle(fontSize: 64)),
+          Icon(CupertinoIcons.mic_fill, color: theme.accentColor, size: 64),
           const SizedBox(height: AppDimensions.spacing),
           Text(
             l10n.noEpisodePlaying,
@@ -96,6 +122,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
         ref.watch(podcastControllerProvider.select((s) => s.chapters));
 
     return SingleChildScrollView(
+      physics:
+          const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
       padding: const EdgeInsets.symmetric(
         horizontal: AppDimensions.spacingXL,
       ),
@@ -132,21 +160,34 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             overflow: TextOverflow.ellipsis,
           ),
 
-          const SizedBox(height: AppDimensions.spacingXL),
+          if (chapters.isNotEmpty)
+            Consumer(builder: (context, ref, _) {
+              final index = ref.watch(podcastControllerProvider
+                  .select((s) => s.currentChapterIndex));
+              if (index == null || index < 0 || index >= chapters.length) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                  padding: const EdgeInsets.only(top: AppDimensions.spacingS),
+                  child: Text(chapters[index].title,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.body
+                          .copyWith(color: theme.accentColor)));
+            }),
+          const SizedBox(height: AppDimensions.spacing),
 
           // ─── Progress Slider (isolated rebuild scope) ───
           Consumer(
             builder: (context, ref, _) {
-              final position = ref.watch(
-                  podcastControllerProvider.select((s) => s.position));
-              final duration = ref.watch(
-                  podcastControllerProvider.select((s) => s.duration));
-              final buffered = ref.watch(podcastControllerProvider
-                  .select((s) => s.bufferedPosition));
+              final position = ref
+                  .watch(podcastControllerProvider.select((s) => s.position));
+              final duration = ref
+                  .watch(podcastControllerProvider.select((s) => s.duration));
               return _ProgressSlider(
                 position: position,
                 duration: duration,
-                bufferedPosition: buffered,
                 onSeek: (p) {
                   ref.read(podcastControllerProvider.notifier).seekTo(p);
                 },
@@ -155,16 +196,18 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             },
           ),
 
-          const SizedBox(height: AppDimensions.spacingXL),
+          const SizedBox(height: AppDimensions.spacingS),
 
           // ─── Transport Controls (isolated rebuild scope) ─
           Consumer(
             builder: (context, ref, _) {
-              final isPlaying = ref.watch(
-                  podcastControllerProvider.select((s) => s.isPlaying));
+              final isPlaying = ref
+                  .watch(podcastControllerProvider.select((s) => s.isPlaying));
               final isLoading = ref.watch(podcastControllerProvider
                   .select((s) => s.status == PlaybackStatus.loading));
               return _TransportControls(
+                backward: ref.watch(skipBackwardSecondsProvider),
+                forward: ref.watch(skipForwardSecondsProvider),
                 isPlaying: isPlaying,
                 isLoading: isLoading,
                 onSkipBackward: () {
@@ -191,8 +234,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             children: [
               Consumer(
                 builder: (context, ref, _) {
-                  final speed = ref.watch(
-                      podcastControllerProvider.select((s) => s.speed));
+                  final speed = ref
+                      .watch(podcastControllerProvider.select((s) => s.speed));
                   return GestureDetector(
                     onTap: () async {
                       await ref
@@ -240,13 +283,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             ),
             child: Row(
               children: [
-                Text(
-                  '🔈',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: theme.secondaryTextColor,
-                  ),
-                ),
+                Icon(CupertinoIcons.volume_down,
+                    color: theme.secondaryTextColor),
                 Expanded(
                   child: Consumer(
                     builder: (context, ref, _) {
@@ -265,13 +303,7 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                     },
                   ),
                 ),
-                Text(
-                  '🔊',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: theme.secondaryTextColor,
-                  ),
-                ),
+                Icon(CupertinoIcons.volume_up, color: theme.secondaryTextColor),
               ],
             ),
           ),
@@ -321,7 +353,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
           ],
 
           // Bottom padding
-          SizedBox(height: mediaQuery.padding.bottom + AppDimensions.spacingXXL),
+          SizedBox(
+              height: mediaQuery.padding.bottom + AppDimensions.spacingXXL),
         ],
       ),
     );
@@ -337,7 +370,8 @@ class _LargeArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size.width * 0.65;
+    final screen = MediaQuery.sizeOf(context);
+    final size = (screen.height * 0.31).clamp(88.0, screen.width * 0.65);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppDimensions.radiusL),
@@ -360,9 +394,9 @@ class _LargeArtwork extends StatelessWidget {
       width: size,
       height: size,
       color: theme.secondaryBackgroundColor,
-      child: const Center(
-        child: Text('🎙', style: TextStyle(fontSize: 80)),
-      ),
+      child: Center(
+          child: Icon(CupertinoIcons.mic_fill,
+              color: theme.accentColor, size: size * .32)),
     );
   }
 }
@@ -371,14 +405,12 @@ class _LargeArtwork extends StatelessWidget {
 class _ProgressSlider extends StatelessWidget {
   final Duration position;
   final Duration duration;
-  final Duration bufferedPosition;
   final void Function(Duration) onSeek;
   final ReederThemeData theme;
 
   const _ProgressSlider({
     required this.position,
     required this.duration,
-    required this.bufferedPosition,
     required this.onSeek,
     required this.theme,
   });
@@ -396,7 +428,7 @@ class _ProgressSlider extends StatelessWidget {
           value: progress.clamp(0.0, 1.0),
           min: 0.0,
           max: 1.0,
-          onChanged: (value) {
+          onChangeEnd: (value) {
             final newPosition = Duration(
               milliseconds: (value * duration.inMilliseconds).round(),
             );
@@ -419,7 +451,9 @@ class _ProgressSlider extends StatelessWidget {
                 ),
               ),
               Text(
-                '-${_formatDuration(duration - position)}',
+                duration > position
+                    ? '-${_formatDuration(duration - position)}'
+                    : '–:––',
                 style: theme.typography.caption.copyWith(
                   color: theme.secondaryTextColor,
                 ),
@@ -445,6 +479,8 @@ class _ProgressSlider extends StatelessWidget {
 
 /// Transport controls (skip back, play/pause, skip forward).
 class _TransportControls extends StatelessWidget {
+  final int backward;
+  final int forward;
   final bool isPlaying;
   final bool isLoading;
   final VoidCallback onSkipBackward;
@@ -453,6 +489,8 @@ class _TransportControls extends StatelessWidget {
   final ReederThemeData theme;
 
   const _TransportControls({
+    required this.backward,
+    required this.forward,
     required this.isPlaying,
     required this.isLoading,
     required this.onSkipBackward,
@@ -476,15 +514,11 @@ class _TransportControls extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                Icon(CupertinoIcons.gobackward,
+                    semanticLabel: AppLocalizations.of(context)!.skipBackward,
+                    color: theme.primaryTextColor),
                 Text(
-                  '⏪',
-                  style: TextStyle(
-                    fontSize: 24,
-                    color: theme.primaryTextColor,
-                  ),
-                ),
-                Text(
-                  '15',
+                  '$backward',
                   style: theme.typography.caption.copyWith(
                     color: theme.secondaryTextColor,
                     fontSize: 10,
@@ -510,20 +544,16 @@ class _TransportControls extends StatelessWidget {
             ),
             child: Center(
               child: isLoading
-                  ? Text(
-                      '⏳',
-                      style: TextStyle(
-                        fontSize: 28,
-                        color: theme.backgroundColor,
-                      ),
-                    )
-                  : Text(
-                      isPlaying ? '⏸' : '▶',
-                      style: TextStyle(
-                        fontSize: 28,
-                        color: theme.backgroundColor,
-                      ),
-                    ),
+                  ? const CupertinoActivityIndicator()
+                  : Icon(
+                      isPlaying
+                          ? CupertinoIcons.pause_fill
+                          : CupertinoIcons.play_fill,
+                      size: 32,
+                      semanticLabel: isPlaying
+                          ? AppLocalizations.of(context)!.pauseEpisode
+                          : AppLocalizations.of(context)!.playEpisode,
+                      color: theme.backgroundColor),
             ),
           ),
         ),
@@ -540,15 +570,11 @@ class _TransportControls extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                Icon(CupertinoIcons.goforward,
+                    semanticLabel: AppLocalizations.of(context)!.skipForward,
+                    color: theme.primaryTextColor),
                 Text(
-                  '⏩',
-                  style: TextStyle(
-                    fontSize: 24,
-                    color: theme.primaryTextColor,
-                  ),
-                ),
-                Text(
-                  '30',
+                  '$forward',
                   style: theme.typography.caption.copyWith(
                     color: theme.secondaryTextColor,
                     fontSize: 10,

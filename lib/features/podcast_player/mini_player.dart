@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -27,7 +27,13 @@ class MiniPlayer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playerState = ref.watch(podcastControllerProvider);
+    final playerState = ref.watch(podcastControllerProvider.select((s) => (
+          isActive: s.isActive,
+          isPlaying: s.isPlaying,
+          episodeTitle: s.episodeTitle,
+          feedTitle: s.feedTitle,
+          artworkUrl: s.artworkUrl
+        )));
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
@@ -40,7 +46,8 @@ class MiniPlayer extends ConsumerWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        height: AppDimensions.miniPlayerHeight,
+        height: AppDimensions.miniPlayerHeight +
+            (MediaQuery.textScalerOf(context).scale(32) - 32).clamp(0, 48),
         decoration: BoxDecoration(
           color: theme.secondaryBackgroundColor,
           border: Border(
@@ -53,10 +60,12 @@ class MiniPlayer extends ConsumerWidget {
         child: Column(
           children: [
             // Progress bar (thin line at top)
-            _MiniProgressBar(
-              progress: playerState.progress,
-              accentColor: theme.accentColor,
-            ),
+            Consumer(
+                builder: (_, ref, __) => _MiniProgressBar(
+                      progress: ref.watch(
+                          podcastControllerProvider.select((s) => s.progress)),
+                      accentColor: theme.accentColor,
+                    )),
 
             // Content
             Expanded(
@@ -114,12 +123,15 @@ class MiniPlayer extends ConsumerWidget {
                         width: 44,
                         height: 44,
                         child: Center(
-                          child: Text(
-                            playerState.isPlaying ? '⏸' : '▶',
-                            style: TextStyle(
-                              fontSize: 20,
-                              color: theme.primaryTextColor,
-                            ),
+                          child: Icon(
+                            playerState.isPlaying
+                                ? CupertinoIcons.pause_fill
+                                : CupertinoIcons.play_fill,
+                            semanticLabel: playerState.isPlaying
+                                ? l10n.pauseEpisode
+                                : l10n.playEpisode,
+                            size: 22,
+                            color: theme.primaryTextColor,
                           ),
                         ),
                       ),
@@ -132,17 +144,13 @@ class MiniPlayer extends ConsumerWidget {
                       },
                       behavior: HitTestBehavior.opaque,
                       child: SizedBox(
-                        width: 36,
+                        width: 44,
                         height: 44,
                         child: Center(
-                          child: Text(
-                            '✕',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w300,
-                              color: theme.tertiaryTextColor,
-                            ),
-                          ),
+                          child: Icon(CupertinoIcons.xmark,
+                              semanticLabel: l10n.stopEpisode,
+                              size: 18,
+                              color: theme.secondaryTextColor),
                         ),
                       ),
                     ),
@@ -218,9 +226,9 @@ class _MiniArtwork extends StatelessWidget {
         color: theme.accentColor.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(AppDimensions.radiusS),
       ),
-      child: const Center(
-        child: Text('🎙', style: TextStyle(fontSize: 20)),
-      ),
+      child: Center(
+          child: Icon(CupertinoIcons.mic_fill,
+              color: theme.accentColor, size: 20)),
     );
   }
 }
