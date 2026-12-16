@@ -232,7 +232,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -986,6 +986,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get last24Hours => '最近 24 小时';
+
+  @override
+  String get readingHistory => '阅读历史';
+
+  @override
+  String get noReadingHistory => '还没有阅读记录';
+
+  @override
+  String get clearReadingHistory => '清空阅读历史';
+
+  @override
+  String get clearHistoryConfirm => '清空当前账户的阅读历史？已读、收藏和阅读进度将保留。';
+
+  @override
+  String get readAbove => '上方标为已读';
+
+  @override
+  String get readBelow => '下方标为已读';
+
+  @override
+  String confirmReadRange(String title, int count) {
+    return '以「$title」为界，将 $count 篇未读内容标为已读，不含当前条目。';
+  }
 
   @override
   String get resumeReading => '继续阅读';

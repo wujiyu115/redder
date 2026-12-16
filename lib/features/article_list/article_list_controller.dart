@@ -17,6 +17,7 @@ import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../source_list/source_list_controller.dart';
+import 'grouped_items.dart';
 import 'scroll_read_buffer.dart';
 
 final readingLengthProvider = StateProvider.family<ReadingLength?, String>((ref, _) {
@@ -333,6 +334,45 @@ class ArticleListController
 
     // Then reload the list
     await _loadInitial();
+  }
+
+  /// Snapshot the visible order, including rows beyond the loaded pages.
+  Future<List<int>> unreadRange(int anchorId, {required bool above}) async {
+    final generation = _loadGeneration;
+    final grouped = _ref.read(groupByFeedProvider);
+    final current = state.requireValue;
+    final rows = [...current.items];
+    if (rows.isEmpty || !rows.any((item) => item.id == anchorId)) return [];
+    if (current.hasMore && (!above || grouped)) {
+      while (true) {
+        final next = await _loadItems(after: rows.last, offset: rows.length,
+            limit: _filterScanStep, accountId: _accountId, generation: generation);
+        if (!mounted || generation != _loadGeneration) return [];
+        rows.addAll(next);
+        if (next.length < _filterScanStep) break;
+      }
+    }
+    final ordered = grouped
+        ? groupItemsByFeed(rows).whereType<GroupedArticle>().map((row) => row.item).toList()
+        : rows;
+    final at = ordered.indexWhere((item) => item.id == anchorId);
+    final range = above ? ordered.take(at) : ordered.skip(at + 1);
+    final edge = _recentAsOf == null ? null :
+        _ref.read(timelineClockProvider)().subtract(const Duration(hours: 24));
+    return [for (final item in range)
+      if (!item.isRead && item.accountId == _accountId &&
+          (edge == null || !item.publishedAt.isBefore(edge))) item.id];
+  }
+
+  Future<void> markRangeAsRead(List<int> ids, Object expectedWindow) async {
+    if (!mounted || window != expectedWindow || ids.isEmpty) return;
+    for (var start = 0; start < ids.length; start += _filterScanStep) {
+      if (!mounted || window != expectedWindow) return;
+      await _syncBridge.markAsReadWithSync(
+        ids.skip(start).take(_filterScanStep).toList(), accountId: _accountId);
+    }
+    if (mounted) await reload();
+    if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
   }
 
   /// Marks all articles in the current timeline as read (with remote sync).

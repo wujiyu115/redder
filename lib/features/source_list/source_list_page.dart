@@ -176,7 +176,13 @@ class SourceListPage extends ConsumerWidget {
           onTap: () => context.push('/timeline/feed_$feedId/article/${position.articleId}',
               extra: {'forceReader': position.readerView}),
         )),
-      header(HomeSection.reading, l10n.reading),
+      header(HomeSection.reading, l10n.reading,
+        trailing: ReederButton.icon(
+          label: l10n.readingHistory,
+          icon: const Icon(CupertinoIcons.arrow_counterclockwise),
+          onPressed: () => context.push('/history'),
+        ),
+      ),
       if (expanded(HomeSection.reading)) ...[
         _SourceRow.home(
           icon: Icon(CupertinoIcons.calendar, color: theme.iconColor, size: 18),

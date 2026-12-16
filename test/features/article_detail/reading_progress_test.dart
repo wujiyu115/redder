@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
+import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -97,6 +98,44 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.textContaining(text.resumeReading), findsNothing);
+  });
+
+  testWidgets(
+      'actual visits group by local day, clearing history preserves progress and stars',
+      (tester) async {
+    final other = await insert('Private', 'Body', 7);
+    final articles = await db.select(db.feedItems).get();
+    final story = articles.firstWhere((row) => row.id == id);
+    await recordVisit(articles.firstWhere((row) => row.id == other), now);
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await open(tester, id);
+    await tester.drag(find.byType(ReadingProgress), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(await db.select(db.readingHistory).get(), hasLength(2));
+    await recordVisit(story, now);
+    final prior = DateTime(now.year, now.month, now.day - 1, 12);
+    await recordVisit(story, prior);
+    await (db.update(db.feedItems)..where((a) => a.id.equals(id)))
+        .write(const FeedItemsCompanion(isStarred: Value(true)));
+    await tester.tap(find.bySemanticsLabel(text.readingHistory));
+    await tester.pumpAndSettle();
+    expect(find.text('Story'), findsNWidgets(2));
+    expect(find.text(prior.toIso8601String().split('T').first), findsOneWidget);
+    expect(find.text('Private'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(text.clearReadingHistory));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.clear));
+    await tester.pumpAndSettle();
+    expect(find.text(text.noReadingHistory), findsOneWidget);
+    expect((await db.select(db.readingHistory).getSingle()).articleId, other);
+    expect(await container.read(readingStoreProvider).get(id), isNotNull);
+    final saved = await (db.select(db.feedItems)..where((a) => a.id.equals(id)))
+        .getSingle();
+    expect(saved.isRead && saved.isStarred, isTrue);
   });
 
   testWidgets('missing paragraph falls back to relative position',

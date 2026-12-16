@@ -16,6 +16,7 @@ import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../article_list/article_list_controller.dart';
+import '../history/reading_history.dart';
 import '../image_viewer/image_viewer_page.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
@@ -63,6 +64,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   bool _isDraggingFromEdge = false;
   bool _isFullscreen = false;
   bool _openingNext = false;
+  bool _visitRecorded = false;
 
   /// Guards the force-reader toggle so it only fires once.
   bool _forceReaderApplied = false;
@@ -194,6 +196,14 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           ),
           body: detailState.when(
             data: (state) {
+              if (!_visitRecorded) {
+                _visitRecorded = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) async {
+                  if (!mounted) return;
+                  await recordVisit(state.article, DateTime.now());
+                  if (mounted) ref.invalidate(historyProvider);
+                });
+              }
               // Force reader view on entry when requested (e.g. opened from
               // ViewerType.reader via media_launcher). Applied exactly once,
               // deferred to a post-frame callback so we don't mutate state

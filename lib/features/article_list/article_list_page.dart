@@ -327,6 +327,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             timelineId: widget.timelineId,
             title: title,
             onScrollToTop: _scrollToTop,
+            firstVisibleId: () => _scrollPast.firstVisible()?.$1,
           ),
         ],
       ),

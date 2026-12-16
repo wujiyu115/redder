@@ -181,6 +181,66 @@ void main() {
         hasLength(32));
   });
 
+  testWidgets('above and below respect sort, length, window and pagination',
+      (tester) async {
+    final ids = [
+      for (var i = 0; i < 64; i++) await add('Story $i', now, minutes: 5)
+    ];
+    await add('Long', now, minutes: 15);
+    await add('Outside', now.subtract(day + second), minutes: 5);
+    await add('Elsewhere', now, account: 1, minutes: 5);
+    await openHome(tester);
+    container.read(readingLengthProvider('recent').notifier).state =
+        ReadingLength.short;
+    container.listen(recent, (_, __) {});
+    await tester.pumpAndSettle();
+    final newest = container.read(recent.notifier);
+    expect(await newest.unreadRange(ids[60], above: true),
+        ids.skip(61).toList().reversed);
+    expect(await newest.unreadRange(ids[60], above: false),
+        ids.take(60).toList().reversed);
+    await container.read(settingsProvider.notifier).setSortOrder('oldest');
+    await tester.pumpAndSettle();
+    final oldest = container.read(recent.notifier);
+    final below = await oldest.unreadRange(ids[2], above: false);
+    expect(below, ids.skip(3));
+    expect(await oldest.unreadRange(ids[2], above: true), ids.take(2));
+    await oldest.markRangeAsRead(below, oldest.window);
+    expect(titles(), ['Story 0', 'Story 1', 'Story 2']);
+    expect((await db.select(db.feedItems).get()).where((row) => !row.isRead),
+        hasLength(6));
+    expect(await db.select(db.readingHistory).get(), isEmpty);
+  });
+
+  testWidgets('range dialog names the current item and cancel changes nothing',
+      (tester) async {
+    await add('Older', now);
+    await add('Middle', now);
+    await add('Newest', now);
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.widgetWithText(SourceItem, text.last24Hours));
+    await tester.pumpAndSettle();
+    Future<void> choose(String action) async {
+      await tester.tap(find.byType(ReederMoreButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text.readBelow));
+      await tester.pumpAndSettle();
+      expect(find.text(text.confirmReadRange('Newest', 2)), findsOneWidget);
+      await tester.tap(find.text(action));
+      await tester.pumpAndSettle();
+    }
+
+    await choose(text.cancel);
+    expect(titles(), ['Newest', 'Middle', 'Older']);
+    expect((await db.select(db.feedItems).get()).every((item) => !item.isRead),
+        isTrue);
+    await choose(text.markRead);
+    expect(titles(), ['Newest']);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('paging holds its snapshot over midnight and reload advances it',
       (tester) async {
     await add('Boundary', now.subtract(day));

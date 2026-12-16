@@ -197,7 +197,13 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeHistorySchema(AppDatabase db) async {
+    await db.customStatement('DROP TRIGGER clear_history');
+    await db.customStatement('DROP TABLE reading_history');
+  }
+
   Future<void> removeAnchorSchema(AppDatabase db) async {
+    await removeHistorySchema(db);
     await db.customStatement('DROP TABLE scroll_positions');
     await db.customStatement(oldScrollPositions);
   }
@@ -346,6 +352,26 @@ void main() {
     expect(old.itemOffset, isNull);
     expect(old.itemDate, isNull);
     expect(old.scrollOffset, 900);
+  });
+
+  test('v16 creates history, retains visits on reopen and removes deleted items', () async {
+    final file = File('${tempDir.path}/history.sqlite');
+    final legacy = openDatabase(file);
+    final now = DateTime.now();
+    final id = await legacy.into(legacy.feedItems).insert(FeedItemsCompanion.insert(
+      title: 'Story', feedId: 1, url: 'local', publishedAt: now, fetchedAt: now, createdAt: now,
+    ));
+    await removeHistorySchema(legacy);
+    await legacy.customStatement('PRAGMA user_version = 16');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    await upgraded.into(upgraded.readingHistory).insert(HistoryVisit(articleId: id, day: '2026-12-16', openedMs: 1));
+    await upgraded.close();
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    expect((await reopened.select(reopened.readingHistory).getSingle()).articleId, id);
+    await reopened.delete(reopened.feedItems).go();
+    expect(await reopened.select(reopened.readingHistory).get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {

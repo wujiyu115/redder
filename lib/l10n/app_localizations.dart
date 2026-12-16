@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, reading history, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.
@@ -1921,6 +1921,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last 24 Hours'**
   String get last24Hours;
+
+  /// No description provided for @readingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading History'**
+  String get readingHistory;
+
+  /// No description provided for @noReadingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading history yet'**
+  String get noReadingHistory;
+
+  /// No description provided for @clearReadingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Reading History'**
+  String get clearReadingHistory;
+
+  /// No description provided for @clearHistoryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear this account’s history? Read status, favorites and reading progress will be kept.'**
+  String get clearHistoryConfirm;
+
+  /// No description provided for @readAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark above as read'**
+  String get readAbove;
+
+  /// No description provided for @readBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark below as read'**
+  String get readBelow;
+
+  /// No description provided for @confirmReadRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark {count} unread items as read, excluding the current item “{title}”?'**
+  String confirmReadRange(String title, int count);
 
   /// No description provided for @resumeReading.
   ///

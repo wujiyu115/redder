@@ -4688,6 +4688,236 @@ class ReadingPositionsCompanion extends UpdateCompanion<ReadingPosition> {
   }
 }
 
+class $ReadingHistoryTable extends ReadingHistory
+    with TableInfo<$ReadingHistoryTable, HistoryVisit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingHistoryTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _articleIdMeta =
+      const VerificationMeta('articleId');
+  @override
+  late final GeneratedColumn<int> articleId = GeneratedColumn<int>(
+      'article_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+      'day', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _openedMsMeta =
+      const VerificationMeta('openedMs');
+  @override
+  late final GeneratedColumn<int> openedMs = GeneratedColumn<int>(
+      'opened_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [articleId, day, openedMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_history';
+  @override
+  VerificationContext validateIntegrity(Insertable<HistoryVisit> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('article_id')) {
+      context.handle(_articleIdMeta,
+          articleId.isAcceptableOrUnknown(data['article_id']!, _articleIdMeta));
+    } else if (isInserting) {
+      context.missing(_articleIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+          _dayMeta, day.isAcceptableOrUnknown(data['day']!, _dayMeta));
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('opened_ms')) {
+      context.handle(_openedMsMeta,
+          openedMs.isAcceptableOrUnknown(data['opened_ms']!, _openedMsMeta));
+    } else if (isInserting) {
+      context.missing(_openedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {articleId, day};
+  @override
+  HistoryVisit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HistoryVisit(
+      articleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}article_id'])!,
+      day: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}day'])!,
+      openedMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}opened_ms'])!,
+    );
+  }
+
+  @override
+  $ReadingHistoryTable createAlias(String alias) {
+    return $ReadingHistoryTable(attachedDatabase, alias);
+  }
+}
+
+class HistoryVisit extends DataClass implements Insertable<HistoryVisit> {
+  final int articleId;
+  final String day;
+  final int openedMs;
+  const HistoryVisit(
+      {required this.articleId, required this.day, required this.openedMs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['article_id'] = Variable<int>(articleId);
+    map['day'] = Variable<String>(day);
+    map['opened_ms'] = Variable<int>(openedMs);
+    return map;
+  }
+
+  ReadingHistoryCompanion toCompanion(bool nullToAbsent) {
+    return ReadingHistoryCompanion(
+      articleId: Value(articleId),
+      day: Value(day),
+      openedMs: Value(openedMs),
+    );
+  }
+
+  factory HistoryVisit.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HistoryVisit(
+      articleId: serializer.fromJson<int>(json['articleId']),
+      day: serializer.fromJson<String>(json['day']),
+      openedMs: serializer.fromJson<int>(json['openedMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'articleId': serializer.toJson<int>(articleId),
+      'day': serializer.toJson<String>(day),
+      'openedMs': serializer.toJson<int>(openedMs),
+    };
+  }
+
+  HistoryVisit copyWith({int? articleId, String? day, int? openedMs}) =>
+      HistoryVisit(
+        articleId: articleId ?? this.articleId,
+        day: day ?? this.day,
+        openedMs: openedMs ?? this.openedMs,
+      );
+  HistoryVisit copyWithCompanion(ReadingHistoryCompanion data) {
+    return HistoryVisit(
+      articleId: data.articleId.present ? data.articleId.value : this.articleId,
+      day: data.day.present ? data.day.value : this.day,
+      openedMs: data.openedMs.present ? data.openedMs.value : this.openedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HistoryVisit(')
+          ..write('articleId: $articleId, ')
+          ..write('day: $day, ')
+          ..write('openedMs: $openedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(articleId, day, openedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HistoryVisit &&
+          other.articleId == this.articleId &&
+          other.day == this.day &&
+          other.openedMs == this.openedMs);
+}
+
+class ReadingHistoryCompanion extends UpdateCompanion<HistoryVisit> {
+  final Value<int> articleId;
+  final Value<String> day;
+  final Value<int> openedMs;
+  final Value<int> rowid;
+  const ReadingHistoryCompanion({
+    this.articleId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.openedMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReadingHistoryCompanion.insert({
+    required int articleId,
+    required String day,
+    required int openedMs,
+    this.rowid = const Value.absent(),
+  })  : articleId = Value(articleId),
+        day = Value(day),
+        openedMs = Value(openedMs);
+  static Insertable<HistoryVisit> custom({
+    Expression<int>? articleId,
+    Expression<String>? day,
+    Expression<int>? openedMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (articleId != null) 'article_id': articleId,
+      if (day != null) 'day': day,
+      if (openedMs != null) 'opened_ms': openedMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReadingHistoryCompanion copyWith(
+      {Value<int>? articleId,
+      Value<String>? day,
+      Value<int>? openedMs,
+      Value<int>? rowid}) {
+    return ReadingHistoryCompanion(
+      articleId: articleId ?? this.articleId,
+      day: day ?? this.day,
+      openedMs: openedMs ?? this.openedMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (articleId.present) {
+      map['article_id'] = Variable<int>(articleId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (openedMs.present) {
+      map['opened_ms'] = Variable<int>(openedMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingHistoryCompanion(')
+          ..write('articleId: $articleId, ')
+          ..write('day: $day, ')
+          ..write('openedMs: $openedMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTableTable extends AppSettingsTable
     with TableInfo<$AppSettingsTableTable, AppSettingsTableData> {
   @override
@@ -6999,6 +7229,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ScrollPositionsTable(this);
   late final $ReadingPositionsTable readingPositions =
       $ReadingPositionsTable(this);
+  late final $ReadingHistoryTable readingHistory = $ReadingHistoryTable(this);
   late final $AppSettingsTableTable appSettingsTable =
       $AppSettingsTableTable(this);
   late final $SyncAccountsTable syncAccounts = $SyncAccountsTable(this);
@@ -7022,6 +7253,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         homeEntries,
         scrollPositions,
         readingPositions,
+        readingHistory,
         appSettingsTable,
         syncAccounts,
         syncQueueItems,
@@ -9212,6 +9444,150 @@ typedef $$ReadingPositionsTableProcessedTableManager = ProcessedTableManager<
     ),
     ReadingPosition,
     PrefetchHooks Function()>;
+typedef $$ReadingHistoryTableCreateCompanionBuilder = ReadingHistoryCompanion
+    Function({
+  required int articleId,
+  required String day,
+  required int openedMs,
+  Value<int> rowid,
+});
+typedef $$ReadingHistoryTableUpdateCompanionBuilder = ReadingHistoryCompanion
+    Function({
+  Value<int> articleId,
+  Value<String> day,
+  Value<int> openedMs,
+  Value<int> rowid,
+});
+
+class $$ReadingHistoryTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingHistoryTable> {
+  $$ReadingHistoryTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get openedMs => $composableBuilder(
+      column: $table.openedMs, builder: (column) => ColumnFilters(column));
+}
+
+class $$ReadingHistoryTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingHistoryTable> {
+  $$ReadingHistoryTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get day => $composableBuilder(
+      column: $table.day, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get openedMs => $composableBuilder(
+      column: $table.openedMs, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReadingHistoryTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingHistoryTable> {
+  $$ReadingHistoryTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get articleId =>
+      $composableBuilder(column: $table.articleId, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get openedMs =>
+      $composableBuilder(column: $table.openedMs, builder: (column) => column);
+}
+
+class $$ReadingHistoryTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ReadingHistoryTable,
+    HistoryVisit,
+    $$ReadingHistoryTableFilterComposer,
+    $$ReadingHistoryTableOrderingComposer,
+    $$ReadingHistoryTableAnnotationComposer,
+    $$ReadingHistoryTableCreateCompanionBuilder,
+    $$ReadingHistoryTableUpdateCompanionBuilder,
+    (
+      HistoryVisit,
+      BaseReferences<_$AppDatabase, $ReadingHistoryTable, HistoryVisit>
+    ),
+    HistoryVisit,
+    PrefetchHooks Function()> {
+  $$ReadingHistoryTableTableManager(
+      _$AppDatabase db, $ReadingHistoryTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingHistoryTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReadingHistoryTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReadingHistoryTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            Value<String> day = const Value.absent(),
+            Value<int> openedMs = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadingHistoryCompanion(
+            articleId: articleId,
+            day: day,
+            openedMs: openedMs,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required int articleId,
+            required String day,
+            required int openedMs,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadingHistoryCompanion.insert(
+            articleId: articleId,
+            day: day,
+            openedMs: openedMs,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ReadingHistoryTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ReadingHistoryTable,
+    HistoryVisit,
+    $$ReadingHistoryTableFilterComposer,
+    $$ReadingHistoryTableOrderingComposer,
+    $$ReadingHistoryTableAnnotationComposer,
+    $$ReadingHistoryTableCreateCompanionBuilder,
+    $$ReadingHistoryTableUpdateCompanionBuilder,
+    (
+      HistoryVisit,
+      BaseReferences<_$AppDatabase, $ReadingHistoryTable, HistoryVisit>
+    ),
+    HistoryVisit,
+    PrefetchHooks Function()>;
 typedef $$AppSettingsTableTableCreateCompanionBuilder
     = AppSettingsTableCompanion Function({
   Value<int> id,
@@ -10298,6 +10674,8 @@ class $AppDatabaseManager {
       $$ScrollPositionsTableTableManager(_db, _db.scrollPositions);
   $$ReadingPositionsTableTableManager get readingPositions =>
       $$ReadingPositionsTableTableManager(_db, _db.readingPositions);
+  $$ReadingHistoryTableTableManager get readingHistory =>
+      $$ReadingHistoryTableTableManager(_db, _db.readingHistory);
   $$AppSettingsTableTableTableManager get appSettingsTable =>
       $$AppSettingsTableTableTableManager(_db, _db.appSettingsTable);
   $$SyncAccountsTableTableManager get syncAccounts =>

@@ -15,11 +15,63 @@ class TimelineControlButton extends ConsumerWidget {
     required this.timelineId,
     required this.title,
     required this.onScrollToTop,
+    required this.firstVisibleId,
   });
 
   final String timelineId;
   final String title;
   final VoidCallback onScrollToTop;
+  final int? Function() firstVisibleId;
+
+  Future<void> _markRange(
+      BuildContext context, WidgetRef ref, int id, bool above) async {
+    final text = AppLocalizations.of(context)!;
+    final provider = articleListControllerProvider(timelineId);
+    final controller = ref.read(provider.notifier);
+    final window = controller.window;
+    final item = ref
+        .read(provider)
+        .valueOrNull
+        ?.items
+        .where((row) => row.id == id)
+        .firstOrNull;
+    if (item == null) return;
+    try {
+      final ids = await controller.unreadRange(id, above: above);
+      if (!context.mounted ||
+          controller != ref.read(provider.notifier) ||
+          window != controller.window) {
+        return;
+      }
+      if (ids.isEmpty) {
+        ReederToast.show(context, text.noUnreadArticles);
+        return;
+      }
+      final confirm = await ReederDialog.show<bool>(
+          context: context,
+          builder: (_) => ReederDialog(
+                title: above ? text.readAbove : text.readBelow,
+                message: text.confirmReadRange(item.title, ids.length),
+                actions: [
+                  ReederDialogAction(label: text.cancel, isDefault: true),
+                  ReederDialogAction(
+                      label: text.markRead, value: true, isDestructive: true),
+                ],
+              ));
+      if (confirm != true ||
+          !context.mounted ||
+          controller != ref.read(provider.notifier) ||
+          window != controller.window) {
+        return;
+      }
+      await controller.markRangeAsRead(ids, window);
+      if (context.mounted) ReederToast.show(context, text.markedAsRead);
+    } catch (_) {
+      if (context.mounted) {
+        ReederToast.show(context, text.markReadFailed, isError: true);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,6 +82,7 @@ class TimelineControlButton extends ConsumerWidget {
       ReadingLength.long: l10n.longReads
     };
     return ReederMoreButton(onPressed: (position) async {
+      final anchor = firstVisibleId();
       final selected = await ReederPopupMenu.show(
         context: context,
         position: position,
@@ -44,6 +97,10 @@ class TimelineControlButton extends ConsumerWidget {
             if (length != null)
               ReederPopupMenuItem(id: 'any', label: l10n.anyReadLength),
           ],
+          if (anchor != null) ...[
+            ReederPopupMenuItem(id: 'above', label: l10n.readAbove),
+            ReederPopupMenuItem(id: 'below', label: l10n.readBelow),
+          ],
           ReederPopupMenuItem(
             id: 'read',
             label: l10n.markAllAsRead,
@@ -54,6 +111,10 @@ class TimelineControlButton extends ConsumerWidget {
       if (!context.mounted || selected == null) return;
       if (selected == 'top') {
         onScrollToTop();
+      } else if (selected == 'above' || selected == 'below') {
+        if (anchor != null) {
+          await _markRange(context, ref, anchor, selected == 'above');
+        }
       } else if (selected == 'read') {
         ReederDialog.show(
           context: context,
