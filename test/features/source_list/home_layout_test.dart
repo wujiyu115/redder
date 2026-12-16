@@ -6,7 +6,10 @@ import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
 import 'package:reeder/data/services/background_refresh_service.dart';
+import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/article_list/article_list_page.dart';
+import 'package:reeder/features/podcast_player/listening_progress.dart';
+import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/features/filter/filter_controller.dart';
 import 'package:reeder/features/source_list/home_layout.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -78,6 +81,64 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, remove ? text.unpin : text.pinToHome);
   }
+
+  testWidgets('folder toggles keep resume rows and unread queries stable',
+      (tester) async {
+    await db.into(db.readingPositions).insert(const ReadingPosition(
+        articleId: 1,
+        fraction: .45,
+        anchorOffset: 0,
+        readerView: false,
+        updatedMs: 1));
+    final audio = await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+          feedId: 1,
+          title: 'Episode',
+          url: 'https://example.org/2',
+          audioUrl: const Value('https://example.org/audio'),
+          publishedAt: now,
+          fetchedAt: now,
+          createdAt: now,
+        ));
+    await db.into(db.listeningPositions).insert(EpisodeProgress(
+        articleId: audio,
+        positionMs: 15000,
+        durationMs: 300000,
+        completed: false,
+        updatedMs: 1));
+    await open(tester);
+    final before = container.read(sourceListControllerProvider).requireValue;
+    final top = tester.getTopLeft(find.text('Tech'));
+    final reading = container.read(continueReadingProvider(null).future);
+    final listening = container.read(continueListeningProvider(null).future);
+    final recent = container.read(recentUnreadCountProvider.future);
+    expect(find.text('Episode'), findsOneWidget);
+    expect(find.text('News'), findsOneWidget);
+    for (final expanded in [false, true, false]) {
+      await tester.tap(find.bySemanticsLabel(
+          expanded ? text.expandFolder : text.collapseFolder));
+      await tester.pumpAndSettle();
+      final after = container.read(sourceListControllerProvider).requireValue;
+      expect(after.feeds, same(before.feeds));
+      expect(after.folders.single.isExpanded, expanded);
+      expect(after.folders.single.unreadCount, 2);
+      expect(
+          container.read(continueReadingProvider(null).future), same(reading));
+      expect(container.read(continueListeningProvider(null).future),
+          same(listening));
+      expect(container.read(recentUnreadCountProvider.future), same(recent));
+      expect(tester.getTopLeft(find.text('Tech')), top);
+      expect(find.text('Daily'), expanded ? findsOneWidget : findsNothing);
+    }
+    final controller = container.read(sourceListControllerProvider.notifier);
+    await Future.wait([
+      controller.toggleFolderExpanded(1),
+      controller.toggleFolderExpanded(1)
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Daily'), findsNothing);
+    await open(tester);
+    expect(find.text('Daily'), findsNothing);
+  });
 
   testWidgets(
       'pins keep insertion order and open timelines independently of folders',

@@ -33,7 +33,10 @@ final sourceListControllerProvider =
 
 // Only the rolling badge needs a timer. Do not reload the subscription tree.
 final recentUnreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
-  final sources = ref.watch(sourceListControllerProvider).asData?.value;
+  final sources = ref.watch(sourceListControllerProvider.select((state) {
+    final data = state.asData?.value;
+    return data == null ? null : (accountId: data.accountId, feeds: data.feeds);
+  }));
   if (sources == null) return 0;
   final timer = Timer(const Duration(minutes: 1), ref.invalidateSelf);
   ref.onCancel(timer.cancel);
@@ -179,7 +182,14 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
         return unread == f.unreadCount ? f : f.copyWith(unreadCount: unread);
       }).toList();
 
-      // Load folders from Drift, filtered by accountId
+      final filterQuery = _db.select(_db.filters)
+        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
+      if (accountId != null) {
+        filterQuery.where((t) => t.accountId.equals(accountId));
+      }
+      final filters = await filterQuery.get();
+
+      // Read expansion last so a concurrent toggle cannot be overwritten by a stale reload.
       final folderQuery = _db.select(_db.folders)
         ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
       if (accountId != null) {
@@ -198,14 +208,6 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       final folders = rawFolders
           .map((fo) => fo.copyWith(unreadCount: unreadByFolder[fo.id] ?? 0))
           .toList();
-
-      // Load filters from Drift, filtered by accountId
-      final filterQuery = _db.select(_db.filters)
-        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
-      if (accountId != null) {
-        filterQuery.where((t) => t.accountId.equals(accountId));
-      }
-      final filters = await filterQuery.get();
 
       // Group feeds by folder
       final feedsByFolder = <int, List<Feed>>{};
@@ -369,14 +371,19 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
 
   /// Toggles folder expanded/collapsed state.
   Future<void> toggleFolderExpanded(int folderId) async {
-    final folder = await (_db.select(_db.folders)
-          ..where((t) => t.id.equals(folderId)))
-        .getSingleOrNull();
-    if (folder != null) {
-      await (_db.update(_db.folders)..where((t) => t.id.equals(folderId)))
-          .write(FoldersCompanion(isExpanded: Value(!folder.isExpanded)));
-    }
-    await _loadData();
+    final account = _activeAccountId;
+    final db = _db;
+    Expression<bool> matches($FoldersTable t) =>
+        t.id.equals(folderId) & t.accountId.equalsNullable(account);
+    // Toggle atomically even if a second tap arrives before the first write finishes.
+    await (db.update(db.folders)..where(matches)).write(
+        FoldersCompanion.custom(isExpanded: db.folders.isExpanded.not()));
+    final folder = await (db.select(db.folders)..where(matches)).getSingleOrNull();
+    if (!mounted || folder == null) return;
+    final current = state.asData?.value;
+    if (current == null || current.accountId != account) return;
+    state = AsyncValue.data(
+        current.withFolderExpanded(folderId, folder.isExpanded));
   }
 
   /// Reorders folders by updating their sortOrder.
@@ -670,6 +677,24 @@ class SourceListState {
 
   /// Unread videos.
   int get videosUnreadCount => unreadByContentType[ContentType.video] ?? 0;
+
+  // Resume rows and badge queries depend on the identity of the feed list.
+  SourceListState withFolderExpanded(int id, bool expanded) => SourceListState(
+        accountId: accountId,
+        feeds: feeds,
+        folders: [
+          for (final folder in folders)
+            folder.id == id ? folder.copyWith(isExpanded: expanded) : folder,
+        ],
+        tags: tags,
+        filters: filters,
+        rootFeeds: rootFeeds,
+        feedsByFolder: feedsByFolder,
+        feedsByType: feedsByType,
+        totalUnreadCount: totalUnreadCount,
+        unreadByContentType: unreadByContentType,
+        hideRead: hideRead,
+      );
 
   const SourceListState({
     this.accountId,
