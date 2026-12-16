@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_dimensions.dart';
@@ -9,7 +8,7 @@ import 'article_time_label.dart';
 import '../../../core/extensions/string_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
-import '../../../data/services/image_cache_manager.dart';
+import '../../../shared/widgets/list_image.dart';
 import '../../../shared/providers/settings_provider.dart';
 
 /// Standard article list item widget.
@@ -140,10 +139,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final showThumbnails = ref.watch(showThumbnailsProvider);
-    final cacheImages = ref.watch(cacheImagesProvider);
-    final cacheManager = ref.read(reederImageCacheManagerProvider);
     final readAlpha = _readAlpha;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
     // Feed summaries arrive as HTML; render them as plain text so markup such
     // as `<p>` / `<a href="…">查看全文</a>` / `&nbsp;` never leaks into the row.
     final summary = _summary;
@@ -180,7 +176,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Feed info row
-                          _buildFeedInfoRow(theme, dpr, timeLabel),
+                          _buildFeedInfoRow(theme, timeLabel),
                           const SizedBox(height: AppDimensions.spacingXS),
 
                           // Title
@@ -220,34 +216,11 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
                           borderRadius: BorderRadius.circular(
                             AppDimensions.radiusM,
                           ),
-                          child: cacheImages
-                              ? CachedNetworkImage(
-                                  imageUrl: widget.item.imageUrl!,
-                                  cacheManager: cacheManager,
-                                  // No fade-in: a fade per thumbnail starts an
-                                  // animation for every image scrolled in.
-                                  fadeInDuration: Duration.zero,
-                                  fadeOutDuration: Duration.zero,
-                                  width: AppDimensions.thumbnailWidth,
-                                  height: AppDimensions.thumbnailHeight,
-                                  fit: BoxFit.cover,
-                                  memCacheWidth:
-                                      (AppDimensions.thumbnailWidth * dpr)
-                                          .round(),
-                                  errorWidget: (_, __, ___) =>
-                                      const SizedBox.shrink(),
-                                )
-                              : Image.network(
-                                  widget.item.imageUrl!,
-                                  width: AppDimensions.thumbnailWidth,
-                                  height: AppDimensions.thumbnailHeight,
-                                  fit: BoxFit.cover,
-                                  cacheWidth:
-                                      (AppDimensions.thumbnailWidth * dpr)
-                                          .round(),
-                                  errorBuilder: (_, __, ___) =>
-                                      const SizedBox.shrink(),
-                                ),
+                          child: ListImage(
+                            url: widget.item.imageUrl!,
+                            width: AppDimensions.thumbnailWidth,
+                            height: AppDimensions.thumbnailHeight,
+                          ),
                         ),
                       ),
                     ],
@@ -286,10 +259,8 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     );
   }
 
-  Widget _buildFeedInfoRow(ReederThemeData theme, double dpr, String timeLabel) {
+  Widget _buildFeedInfoRow(ReederThemeData theme, String timeLabel) {
     final showAvatars = ref.watch(showAvatarsProvider);
-    final cacheImages = ref.watch(cacheImagesProvider);
-    final cacheManager = ref.read(reederImageCacheManagerProvider);
     return Row(
       children: [
         // Feed icon
@@ -298,30 +269,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
             widget.feedIconUrl!.isNotEmpty) ...[
           ClipRRect(
             borderRadius: BorderRadius.circular(3),
-            child: cacheImages
-                ? CachedNetworkImage(
-                    imageUrl: widget.feedIconUrl!,
-                    cacheManager: cacheManager,
-                    fadeInDuration: Duration.zero,
-                    fadeOutDuration: Duration.zero,
-                    width: 14,
-                    height: 14,
-                    fit: BoxFit.cover,
-                    memCacheWidth: (14 * dpr).round(),
-                    errorWidget: (_, __, ___) => const SizedBox(
-                      width: 14,
-                      height: 14,
-                    ),
-                  )
-                : Image.network(
-                    widget.feedIconUrl!,
-                    width: 14,
-                    height: 14,
-                    fit: BoxFit.cover,
-                    cacheWidth: (14 * dpr).round(),
-                    errorBuilder: (_, __, ___) =>
-                        const SizedBox(width: 14, height: 14),
-                  ),
+            child: ListImage(url: widget.feedIconUrl!, width: 14, height: 14),
           ),
           const SizedBox(width: AppDimensions.spacingXS),
         ],

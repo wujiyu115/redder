@@ -1,12 +1,9 @@
 import 'package:flutter/widgets.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../data/services/image_cache_manager.dart';
-import '../../../shared/providers/settings_provider.dart';
+import '../../../shared/widgets/list_image.dart';
 import '../../../shared/widgets/reeder_more_button.dart';
 
 /// A single item in the source list.
@@ -17,7 +14,7 @@ import '../../../shared/widgets/reeder_more_button.dart';
 /// - Optional unread count badge
 ///
 /// Supports tap and long-press interactions.
-class SourceItem extends ConsumerStatefulWidget {
+class SourceItem extends StatefulWidget {
   /// Custom icon widget (takes priority over iconUrl).
   final Widget? icon;
 
@@ -60,10 +57,10 @@ class SourceItem extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<SourceItem> createState() => _SourceItemState();
+  State<SourceItem> createState() => _SourceItemState();
 }
 
-class _SourceItemState extends ConsumerState<SourceItem> {
+class _SourceItemState extends State<SourceItem> {
   bool _isPressed = false;
 
   void _handleTapDown(TapDownDetails details) {
@@ -172,35 +169,14 @@ class _SourceItemState extends ConsumerState<SourceItem> {
 
     // Network image icon
     if (widget.iconUrl != null && widget.iconUrl!.isNotEmpty) {
-      final cacheImages = ref.watch(cacheImagesProvider);
       return ClipRRect(
         borderRadius: BorderRadius.circular(AppDimensions.radiusS),
-        child: cacheImages
-            ? CachedNetworkImage(
-                imageUrl: widget.iconUrl!,
-                fadeInDuration: Duration.zero,
-                fadeOutDuration: Duration.zero,
-                cacheManager: ref.read(reederImageCacheManagerProvider),
-                width: AppDimensions.feedIconSize,
-                height: AppDimensions.feedIconSize,
-                fit: BoxFit.cover,
-                memCacheWidth: (AppDimensions.feedIconSize *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                errorWidget: (_, __, ___) => _defaultIcon(theme),
-              )
-            : Image.network(
-                widget.iconUrl!,
-                width: AppDimensions.feedIconSize,
-                height: AppDimensions.feedIconSize,
-                fit: BoxFit.cover,
-                cacheWidth: (AppDimensions.feedIconSize *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-                errorBuilder: (_, __, ___) => _defaultIcon(theme),
-                frameBuilder: (context, child, frame, _) =>
-                    frame == null ? _defaultIcon(theme) : child,
-              ),
+        child: ListImage(
+          url: widget.iconUrl!,
+          width: AppDimensions.feedIconSize,
+          height: AppDimensions.feedIconSize,
+          fallback: _defaultIcon(theme),
+        ),
       );
     }
 

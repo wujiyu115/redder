@@ -25,6 +25,8 @@ class ReederImageCacheManager extends CacheManager {
           Config(
             _kCacheKey,
             stalePeriod: const Duration(days: 30),
+            // Stagger large downloads and cache writes on image-heavy lists.
+            fileService: HttpFileService()..concurrentFetches = 4,
             maxNrOfCacheObjects: 1000,
           ),
         );
