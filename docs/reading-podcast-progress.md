@@ -239,7 +239,7 @@
 
 `flutter analyze --no-pub` 通过。`flutter test --no-pub test/features/podcast_player test/features/media test/data/services/podcast_service_test.dart` 通过 54 项。[可控时钟与播放测试](../test/features/podcast_player/listening_progress_test.dart)覆盖 7 分钟到期、章节边界、切集取消、停止清理、定时优先与取消后恢复连播。系统挂起后的实际计时精度待设备验证。
 
-标尺改版后播放器、媒体、音频服务和应用相关测试 69 项通过，覆盖滑动预览、确认、重开、取消、章节与单集快捷操作、中英文小屏大字体及上下限。
+标尺改版后播放器、媒体、音频服务和应用相关测试 69 项通过，覆盖滑动预览、确认、重开、取消、章节与单集快捷操作、中英文小屏大字体及上下限。[MuMu 复测](reading-podcast-performance.md#暂停定位与睡眠标尺复测)确认 1 分钟到期自动暂停。
 
 ## P05 验收记录
 
@@ -247,7 +247,7 @@
 
 首次加载和拖动后缓冲时，全屏和迷你播放器保留节目，暂停、缓冲与恢复时不切换到空页面。播放计时仍只统计实际播放。播放器、媒体、音频服务、应用和首页相关测试 72 项通过。
 
-`flutter analyze --no-pub` 通过，播放器、媒体、音频服务和应用测试合计 58 项通过。[组件测试](../test/features/podcast_player/mini_player_test.dart)覆盖 320×568、中英文 1.5 倍字号、进度更新时标题不重建、展开和收起、主题切换及播放位置保留。尚未实机验证手势手感。
+`flutter analyze --no-pub` 通过，播放器、媒体、音频服务和应用测试合计 58 项通过。[组件测试](../test/features/podcast_player/mini_player_test.dart)覆盖 320×568、中英文 1.5 倍字号、进度更新时标题不重建、展开和收起、主题切换及播放位置保留。[MuMu 录屏复测](reading-podcast-performance.md#暂停定位与睡眠标尺复测)确认拖动时不再切换到空页面，真机手势手感待验证。
 
 ## P06 验收记录
 
