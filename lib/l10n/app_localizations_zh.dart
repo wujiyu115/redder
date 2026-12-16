@@ -1011,6 +1011,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get sleepTimer => '睡眠定时';
+
+  @override
+  String get sleepChapter => '本章结束';
+
+  @override
+  String get sleepEpisode => '本集结束';
+
+  @override
+  String get sleepCustom => '自定义分钟数';
+
+  @override
+  String get sleepCancel => '取消定时';
+
+  @override
   String get episodeQueue => '播放队列';
 
   @override

@@ -1027,6 +1027,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sleepTimer => 'Sleep Timer';
+
+  @override
+  String get sleepChapter => 'End of chapter';
+
+  @override
+  String get sleepEpisode => 'End of episode';
+
+  @override
+  String get sleepCustom => 'Custom minutes';
+
+  @override
+  String get sleepCancel => 'Cancel timer';
+
+  @override
   String get episodeQueue => 'Play Queue';
 
   @override

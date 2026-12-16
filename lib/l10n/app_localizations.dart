@@ -1964,6 +1964,36 @@ abstract class AppLocalizations {
   /// **'Mark {count} unread items as read, excluding the current item “{title}”?'**
   String confirmReadRange(String title, int count);
 
+  /// No description provided for @sleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep Timer'**
+  String get sleepTimer;
+
+  /// No description provided for @sleepChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'End of chapter'**
+  String get sleepChapter;
+
+  /// No description provided for @sleepEpisode.
+  ///
+  /// In en, this message translates to:
+  /// **'End of episode'**
+  String get sleepEpisode;
+
+  /// No description provided for @sleepCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom minutes'**
+  String get sleepCustom;
+
+  /// No description provided for @sleepCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel timer'**
+  String get sleepCancel;
+
   /// No description provided for @episodeQueue.
   ///
   /// In en, this message translates to:

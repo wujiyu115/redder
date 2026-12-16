@@ -13,6 +13,7 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_slider.dart';
 import '../../shared/providers/settings_provider.dart';
 import 'podcast_controller.dart';
+import 'sleep_timer_button.dart';
 
 /// Full-screen podcast player page.
 ///
@@ -226,6 +227,8 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
                   );
                 },
               ),
+              const SizedBox(width: AppDimensions.spacing),
+              const Flexible(child: SleepTimerButton()),
             ],
           ),
 

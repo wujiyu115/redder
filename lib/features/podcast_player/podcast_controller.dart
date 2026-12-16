@@ -12,6 +12,11 @@ import 'listening_progress.dart';
 
 import '../../data/services/podcast_service.dart';
 
+enum SleepMode { minutes, chapter, episode }
+
+final sleepTimerProvider =
+    StateProvider<({SleepMode mode, int minutes})?>((_) => null);
+
 /// Provider for the podcast player controller.
 ///
 /// This is a global provider since the podcast player persists
@@ -35,6 +40,40 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   ({int id, int? account, String url})? _episode;
   int _generation = 0;
   bool _started = false;
+  Timer? _sleepTimer;
+  Duration? _chapterEnd;
+
+  void setSleepTimer(SleepMode? mode, {int minutes = 0}) {
+    if (mode != null && !state.isActive) return;
+    if (mode == SleepMode.minutes && minutes <= 0) return;
+    if (mode == SleepMode.chapter && state.chapters.isEmpty) return;
+    _sleepTimer?.cancel();
+    _chapterEnd = null;
+    if (mode == SleepMode.minutes) {
+      _sleepTimer = Timer(Duration(minutes: minutes), _sleepNow);
+    } else if (mode == SleepMode.chapter) {
+      final position = state.position;
+      for (final chapter in state.chapters) {
+        if (chapter.startTime > position) {
+          _chapterEnd = chapter.startTime;
+          break;
+        }
+        if (chapter.endTime != null && chapter.endTime! > position) {
+          _chapterEnd = chapter.endTime;
+          break;
+        }
+      }
+    }
+    _ref.read(sleepTimerProvider.notifier).state =
+        mode == null ? null : (mode: mode, minutes: minutes);
+  }
+
+  void _sleepNow() {
+    setSleepTimer(null);
+    if (state.isPlaying || state.status == PlaybackStatus.loading) {
+      unawaited(pause());
+    }
+  }
 
   Future<void> _removeStarted(int id, int? account) async {
     try {
@@ -123,6 +162,9 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         }
         _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (timer) {
           state = _service.currentState;
+          if (_chapterEnd != null && state.position >= _chapterEnd!) {
+            _sleepNow();
+          }
           if (timer.tick % 20 == 0) unawaited(_save());
         });
       } else {
@@ -134,7 +176,19 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         }
         if (state.status == PlaybackStatus.completed &&
             previous != PlaybackStatus.completed) {
-          unawaited(_advance());
+          if (_ref.read(sleepTimerProvider) != null) {
+            setSleepTimer(null);
+            final generation = _generation;
+            scheduleMicrotask(() {
+              if (mounted &&
+                  generation == _generation &&
+                  state.status == PlaybackStatus.completed) {
+                unawaited(pause());
+              }
+            });
+          } else {
+            unawaited(_advance());
+          }
         }
       }
     });
@@ -144,6 +198,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
+    _sleepTimer?.cancel();
     _stateSubscription?.cancel();
     super.dispose();
   }
@@ -170,6 +225,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       return;
     }
     if (_episode != null) {
+      setSleepTimer(null);
       await _save();
       if (!mounted || generation != _generation) return;
       _episode = null;
@@ -267,6 +323,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Stops playback.
   Future<void> stop() async {
+    setSleepTimer(null);
     final generation = ++_generation;
     _ticker?.cancel();
     _ticker = null;

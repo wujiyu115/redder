@@ -4,14 +4,14 @@
 
 更新于 2026-12-16 · 代码基线 `511f587`
 
-**当前进度**　一期 R01–R07 已验收。新增产品功能已验收 **9 / 32**，其中 P0 为 **9 / 14**。
+**当前进度**　一期 R01–R07 已验收。新增产品功能已验收 **10 / 32**，其中 P0 为 **10 / 14**。
 
-**下一步**　P04 睡眠定时与暂停优先级。P01 功能回归已通过，待 Android 和 iOS 实际播放验证。
+**下一步**　P05 迷你与全屏播放器布局。P01 功能回归已通过，待 Android 和 iOS 实际播放验证。
 
 | 阶段 | 优先级 | 已验收 / 总数 | 阶段结束时用户能做什么 |
 |---|---|---|---|
 | 一期 · 日常阅读 | P0 | 7 / 7 | 快速找到短文，刷新后接着读 |
-| 二期 · 播客播放 | P0 | 2 / 7 | 续听、排队、定时并使用系统控制 |
+| 二期 · 播客播放 | P0 | 3 / 7 | 续听、排队、定时并使用系统控制 |
 | 三期 · 搜索筛选 | P1 | 0 / 6 | 在正文里找回内容，保存常用筛选 |
 | 四期 · 离线存储 | P1 | 0 / 4 | 断网读文章、听节目，按需释放空间 |
 | 五期 · 摘录回顾 | P1 | 0 / 4 | 从统一摘录回到原段落或时间点 |
@@ -48,7 +48,7 @@
 | P01 | 单集进度、已听状态和首页续听 | — | 待验收 | [播放控制器](../lib/features/podcast_player/podcast_controller.dart) · [功能测试与设备缺口](#p01-验收记录) |
 | P02 | 单集详情、播放入口分离及章节跳转 | P01 | 已验收 | [单集操作](../lib/features/podcast_player/episode_actions.dart) · [验收记录](#p02-验收记录) |
 | P03 | 手动队列、排序、持久化与连播 | P01 | 已验收 | [播放队列](../lib/features/podcast_player/episode_queue.dart) · [验收记录](#p03-验收记录) |
-| P04 | 睡眠定时与暂停优先级 | P03 | 待开发 | — |
+| P04 | 睡眠定时与暂停优先级 | P03 | 已验收 | [定时设置](../lib/features/podcast_player/sleep_timer_button.dart) · [验收记录](#p04-验收记录) |
 | P05 | 迷你与全屏播放器布局 | P02、P04 | 待开发 | — |
 | P06 | 后台、锁屏、耳机和音频打断处理 | P03 | 待开发 | Android 与 iOS 分列实测 |
 | P07 | 节目独立偏好与自动入队 | P03 | 待开发 | — |
@@ -232,6 +232,12 @@
 从单集菜单插到队首、追加到末尾或查看队列，全屏播放器也能进入队列。待播项按账户隔离，可拖动排序、移除或确认清空。开始播放后才移出队列。数据库 v20 在文章删除时清理对应待播记录。
 
 `flutter analyze --no-pub` 通过，`flutter test --no-pub --concurrency=4 -r expanded` 通过 744 项。[队列测试](../test/features/podcast_player/listening_progress_test.dart)验证 A → C → B 连播、重复完成事件、重复添加、拖动排序、空队列停止和跨账户清空。[迁移测试](../test/core/database/app_database_migration_test.dart)验证 v19 升级与重开顺序。连播使用可控播放器，实际锁屏连播放到 P06 验证。
+
+## P04 验收记录
+
+全屏播放器倍速旁可设置 10、15、30、45、60 分钟、自定义 1 至 120 分钟、本章结束或本集结束。没有章节时隐藏本章选项。定时绑定当前单集，切换、停止或到期后清除。若本集先播完，保留队首并停止连播。
+
+`flutter analyze --no-pub` 通过。`flutter test --no-pub test/features/podcast_player test/features/media test/data/services/podcast_service_test.dart` 通过 54 项。[可控时钟与播放测试](../test/features/podcast_player/listening_progress_test.dart)覆盖 7 分钟到期、章节边界、切集取消、停止清理、定时优先与取消后恢复连播。系统挂起后的实际计时精度待设备验证。
 
 ## 基线与变更记录
 

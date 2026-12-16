@@ -11,6 +11,7 @@ import 'package:reeder/data/services/podcast_service.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/features/podcast_player/listening_progress.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/podcast_player/sleep_timer_button.dart';
 import 'package:reeder/features/podcast_player/episode_queue.dart';
 import 'package:reeder/shared/widgets/reeder_more_button.dart';
 import 'package:reeder/features/podcast_player/episode_actions.dart';
@@ -38,6 +39,7 @@ class FakeAudio implements PodcastService {
     currentState = PodcastPlayerState(
         audioUrl: audioUrl,
         episodeTitle: episodeTitle,
+        chapters: chapters ?? const [],
         position: startPosition ?? Duration.zero,
         duration: const Duration(hours: 1),
         status: PlaybackStatus.playing);
@@ -259,6 +261,88 @@ void main() {
     expect(find.text(text.queueEmpty), findsOneWidget);
     expect((await EpisodeQueue(2).entries()).single.id, 3);
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets(
+      'sleep takes precedence over next, cancellation restores autoplay',
+      (tester) async {
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first);
+    final pending = EpisodeQueue(null);
+    await pending.add(2, first: true);
+    controller.setSleepTimer(SleepMode.episode);
+    player.emit(PlaybackStatus.completed);
+    await tester.pumpAndSettle();
+    expect(player.currentState.status, PlaybackStatus.paused);
+    expect((await pending.next())!.id, 2);
+    expect(container.read(sleepTimerProvider), isNull);
+    player.emit(PlaybackStatus.playing);
+    controller.setSleepTimer(SleepMode.episode);
+    controller.setSleepTimer(null);
+    player.emit(PlaybackStatus.completed);
+    await tester.pumpAndSettle();
+    expect(player.currentState.episodeTitle, 'B');
+    await controller.stop();
+  });
+
+  testWidgets(
+      'minute and chapter timers pause once and never carry into another episode',
+      (tester) async {
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first);
+    controller.setSleepTimer(SleepMode.minutes, minutes: 10);
+    await controller.playEpisode(episode: episodes[1], chapters: const [
+      PodcastChapter(title: 'First', startTime: Duration.zero),
+      PodcastChapter(title: 'Second', startTime: Duration(seconds: 90)),
+    ]);
+    await tester.pump(const Duration(minutes: 10));
+    expect(player.currentState.isPlaying, isTrue);
+    controller.setSleepTimer(SleepMode.chapter);
+    player.advance(const Duration(seconds: 89));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(player.currentState.isPlaying, isTrue);
+    player.advance(const Duration(seconds: 90));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(player.currentState.status, PlaybackStatus.paused);
+    expect(container.read(sleepTimerProvider), isNull);
+    player.emit(PlaybackStatus.playing);
+    controller.setSleepTimer(SleepMode.minutes, minutes: 7);
+    await tester.pump(const Duration(minutes: 6, seconds: 59));
+    expect(player.currentState.isPlaying, isTrue);
+    await tester.pump(const Duration(seconds: 1));
+    expect(player.currentState.status, PlaybackStatus.paused);
+    await controller.stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'full player hides chapter timer without chapters and supports custom minutes',
+      (tester) async {
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes.first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(SleepTimerButton));
+    await tester.tap(find.text(text.sleepTimer));
+    await tester.pumpAndSettle();
+    expect(find.text(text.sleepChapter), findsNothing);
+    for (final minutes in [10, 15, 30, 45, 60]) {
+      expect(find.text(text.refreshIntervalMin(minutes)), findsOneWidget);
+    }
+    await tester.tap(find.text(text.sleepCustom));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.ok));
+    await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider)?.minutes, 30);
+    await controller.stop();
+    await tester.pumpAndSettle();
+    expect(container.read(sleepTimerProvider), isNull);
   });
 
   testWidgets(
