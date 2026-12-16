@@ -465,6 +465,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get search => 'Search';
 
   @override
+  String get findInArticle => 'Find in article';
+
+  @override
+  String get previousHit => 'Previous match';
+
+  @override
+  String get nextHit => 'Next match';
+
+  @override
+  String get noArticleHit => 'No match in the current text';
+
+  @override
   String get searchArticles => 'Search articles...';
 
   @override

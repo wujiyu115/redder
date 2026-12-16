@@ -199,6 +199,10 @@
   "browserExternalOpenFailed": "Couldn't open an external browser",
 
   "search": "Search",
+  "findInArticle": "Find in article",
+  "previousHit": "Previous match",
+  "nextHit": "Next match",
+  "noArticleHit": "No match in the current text",
   "searchArticles": "Search articles...",
   "searchYourArticles": "Search your articles",
   "searchByTitleContentAuthor": "Search titles, summaries and saved text.",

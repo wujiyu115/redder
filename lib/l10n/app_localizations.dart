@@ -920,6 +920,30 @@ abstract class AppLocalizations {
   /// **'Search'**
   String get search;
 
+  /// No description provided for @findInArticle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in article'**
+  String get findInArticle;
+
+  /// No description provided for @previousHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match'**
+  String get previousHit;
+
+  /// No description provided for @nextHit.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get nextHit;
+
+  /// No description provided for @noArticleHit.
+  ///
+  /// In en, this message translates to:
+  /// **'No match in the current text'**
+  String get noArticleHit;
+
   /// No description provided for @searchArticles.
   ///
   /// In en, this message translates to:

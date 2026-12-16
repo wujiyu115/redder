@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,7 @@ import '../image_viewer/image_viewer_page.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
+import 'widgets/article_find.dart';
 import 'widgets/article_header.dart';
 import 'widgets/reader_suggestion.dart';
 import 'widgets/reading_progress.dart';
@@ -46,12 +49,14 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
   /// When true, force reader view on initially (used when opening from
   /// `ViewerType.reader` in [launchMedia]).
   final bool forceReader;
+  final String? findText;
 
   const ArticleDetailPage({
     super.key,
     required this.articleId,
     required this.timelineId,
     this.forceReader = false,
+    this.findText,
   });
 
   @override
@@ -60,6 +65,25 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
 
 class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   final _bodyKey = GlobalKey();
+  late final _findController = TextEditingController(text: widget.findText);
+  late String? _query = widget.findText;
+  Timer? _debounce;
+  ArticleMatches? _matches;
+
+  void _moveHit(int delta) {
+    final matches = _matches!;
+    setState(() => matches.move(delta));
+    if (matches.inTitle && _scrollController.hasClients) _scrollController.jumpTo(0);
+  }
+
+  void _toggleFind() {
+    _debounce?.cancel();
+    _findController.clear();
+    setState(() {
+      _query = _query == null ? '' : null;
+      _matches = null;
+    });
+  }
   final ScrollController _scrollController = ScrollController();
   late final ReederNavBarController _navBarController;
   double _dragStartX = 0.0;
@@ -78,7 +102,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     _scrollController.addListener(_onScroll);
 
     // Start in fullscreen when the user made it the default.
-    _isFullscreen = ref.read(defaultFullscreenReadingProvider);
+    _isFullscreen = _query == null && ref.read(defaultFullscreenReadingProvider);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -92,6 +116,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   @override
   void dispose() {
+    _findController.dispose();
+    _debounce?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _navBarController.dispose();
@@ -145,8 +171,13 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               title: '',
               showBackButton: true,
               onBack: () => context.pop(),
-              opacity: _navBarController.opacity,
+              opacity: _query == null ? _navBarController.opacity : 1,
               actions: [
+                ReederButton.icon(
+                  label: AppLocalizations.of(context)!.findInArticle,
+                  icon: Icon(CupertinoIcons.search, color: _query == null ? theme.iconColor : theme.accentColor),
+                  onPressed: _toggleFind,
+                ),
                 // Episodes have a dedicated play button beside the notes.
                 if (() {
                   final a = detailState.valueOrNull?.article;
@@ -253,8 +284,29 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final hasOriginal = original != null && original.hasAuthority &&
         (original.scheme == 'http' || original.scheme == 'https');
 
+    final content = state.isReaderView ? state.readerContent ?? state.displayContent : state.displayContent;
+    if (_query != null && (_matches?.source != content || _matches?.query != _query || _matches?.title != state.article.title)) {
+      _matches = ArticleMatches(state.article.title, content, _query!);
+      if (_matches!.inTitle) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients && _matches?.inTitle == true) _scrollController.jumpTo(0);
+        });
+      }
+    }
+    final matches = _matches;
     return Column(
       children: [
+        if (matches != null) ArticleFindBar(
+          controller: _findController,
+          matches: matches,
+          onChanged: (value) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 200), () => setState(() => _query = value.trim()));
+          },
+          onMove: _moveHit,
+          onClose: _toggleFind,
+          onOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
+        ),
         // Scrollable content
         Expanded(
           child: ColoredBox(
@@ -282,6 +334,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           constraints: BoxConstraints(maxWidth: maxContentWidth + AppDimensions.pagePaddingH * 2),
                           child: ArticleHeader(
                             article: state.article,
+                            markedTitle: matches?.markedTitle,
                             feedTitle: state.feedTitle,
                             feedIconUrl: state.feedIconUrl,
                             onOpenOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
@@ -313,9 +366,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         data: contentTheme,
                         child: ArticleContentView(
                           key: _bodyKey,
-                          content: state.isReaderView
-                              ? (state.readerContent ?? state.displayContent)
-                              : state.displayContent,
+                          content: matches?.content ?? content,
+                          findAnchor: matches != null && matches.count > 0 && !matches.inTitle ? matches.anchor : null,
+                          onAnchorMiss: () => ReederToast.show(context, l10n.noArticleHit),
                           fontSize: state.fontSize,
                           lineHeight: state.lineHeight,
                           maxWidth: maxContentWidth,
@@ -348,6 +401,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 return ReadingProgress(
                   article: state.article,
                   controller: _scrollController,
+                  finding: matches != null,
                   readerView: state.isReaderView,
                   bodyKey: _bodyKey,
                   child: view,
@@ -358,7 +412,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         ),
 
         // Bottom action bar (hidden in fullscreen reading)
-        if (!_isFullscreen)
+        if (!_isFullscreen && matches == null)
         ArticleActionBar(
           isStarred: state.article.isStarred,
           isRead: state.article.isRead,

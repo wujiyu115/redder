@@ -15,11 +15,13 @@ class ReadingProgress extends ConsumerStatefulWidget {
       {super.key,
       required this.article,
       required this.controller,
+      this.finding = false,
       required this.readerView,
       required this.bodyKey,
       required this.child});
   final FeedItem article;
   final ScrollController controller;
+  final bool finding;
   final bool readerView;
   final GlobalKey bodyKey;
   final Widget child;
@@ -104,12 +106,13 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> {
   }
 
   void _scheduleRestore() {
-    if (_scheduled || _saved == null || _userScroll || _savingFrame) return;
+    if (widget.finding || _scheduled || _saved == null || _userScroll || _savingFrame) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       final saved = _saved;
       if (!mounted ||
+          widget.finding ||
           _userScroll ||
           _savingFrame ||
           saved == null ||

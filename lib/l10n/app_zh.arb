@@ -148,6 +148,10 @@
   "browserExternalOpenFailed": "无法打开外部浏览器",
 
   "search": "搜索",
+  "findInArticle": "文内查找",
+  "previousHit": "上一处",
+  "nextHit": "下一处",
+  "noArticleHit": "当前正文中未找到匹配内容",
   "searchArticles": "搜索文章...",
   "searchYourArticles": "搜索您的文章",
   "searchByTitleContentAuthor": "按标题、摘要或已保存的正文搜索。",

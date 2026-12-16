@@ -68,6 +68,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                           ) ??
                           0,
                       timelineId: state.pathParameters['id'] ?? 'all',
+                      findText: extra['findText'] as String?,
                       forceReader: (extra['forceReader'] as bool?) ?? false,
                     ),
                   );

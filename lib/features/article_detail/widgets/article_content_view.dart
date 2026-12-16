@@ -20,6 +20,8 @@ import '../../../shared/providers/settings_provider.dart';
 class ArticleContentView extends StatefulWidget {
   /// The HTML content to render.
   final String content;
+  final String? findAnchor;
+  final VoidCallback? onAnchorMiss;
 
   /// Font size in logical pixels.
   final double fontSize;
@@ -46,6 +48,8 @@ class ArticleContentView extends StatefulWidget {
   const ArticleContentView({
     super.key,
     required this.content,
+    this.findAnchor,
+    this.onAnchorMiss,
     this.fontSize = 16.0,
     this.lineHeight = 1.5,
     this.maxWidth = AppDimensions.maxContentWidth,
@@ -59,6 +63,7 @@ class ArticleContentView extends StatefulWidget {
 }
 
 class _ArticleContentViewState extends State<ArticleContentView> {
+  GlobalKey<HtmlWidgetState>? _htmlKey;
   static final _inlineMedia =
       RegExp(r'<(?:audio|video|iframe)\b', caseSensitive: false);
   late bool _hasInlineMedia;
@@ -97,6 +102,8 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   /// is enough for the synchronous branches (a build always follows).
   void _prepareDisplayContent() {
     final raw = widget.content;
+    // A new marked document needs its own registry of mounted sliver anchors.
+    _htmlKey = widget.findAnchor == null ? null : GlobalKey<HtmlWidgetState>();
     _hasInlineMedia = _inlineMedia.hasMatch(raw);
     final token = ++_transformToken;
 
@@ -164,8 +171,11 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     // shortcut: keep inline players mounted during scrolling; use per-player
     // keep-alive if articles with embedded media need lazy layout.
     final lazyLayout = _asSliver && !_hasInlineMedia;
+    final anchor = widget.findAnchor;
+    final htmlKey = _htmlKey;
     final html = HtmlWidget(
       displayContent,
+      key: htmlKey,
       renderMode:
           _asSliver && !lazyLayout ? RenderMode.column : widget.renderMode,
       rebuildTriggers: [theme],
@@ -184,9 +194,19 @@ class _ArticleContentViewState extends State<ArticleContentView> {
       onLoadingBuilder: (context, element, loadingProgress) =>
           element.localName == 'root' ? const SizedBox.shrink() : null,
       customStylesBuilder: (element) {
+        if (anchor != null && element.id == anchor && htmlKey != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            if (!mounted || _htmlKey != htmlKey) return;
+            final found = await htmlKey.currentState?.scrollToAnchor(anchor);
+            if (mounted && _htmlKey == htmlKey && found != true) {
+              widget.onAnchorMiss?.call();
+            }
+          });
+        }
         return _buildCustomStyles(element, theme);
       },
       onTapUrl: (url) {
+        if (anchor != null && url == '#$anchor') return false;
         _handleUrlTap(url);
         return true;
       },

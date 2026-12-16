@@ -457,6 +457,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get search => '搜索';
 
   @override
+  String get findInArticle => '文内查找';
+
+  @override
+  String get previousHit => '上一处';
+
+  @override
+  String get nextHit => '下一处';
+
+  @override
+  String get noArticleHit => '当前正文中未找到匹配内容';
+
+  @override
   String get searchArticles => '搜索文章...';
 
   @override

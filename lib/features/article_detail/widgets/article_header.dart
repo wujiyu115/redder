@@ -18,6 +18,7 @@ import '../../../shared/widgets/reeder_button.dart';
 class ArticleHeader extends StatelessWidget {
   /// The article data.
   final FeedItem article;
+  final TextSpan? markedTitle;
 
   /// The feed title.
   final String? feedTitle;
@@ -29,6 +30,7 @@ class ArticleHeader extends StatelessWidget {
   const ArticleHeader({
     super.key,
     required this.article,
+    this.markedTitle,
     this.feedTitle,
     this.feedIconUrl,
     this.onOpenOriginal,
@@ -59,8 +61,8 @@ class ArticleHeader extends StatelessWidget {
               ),
 
               // Title
-              Text(
-                article.title,
+              Text.rich(
+                markedTitle ?? TextSpan(text: article.title),
                 style: theme.typography.articleTitle.copyWith(
                   color: theme.primaryTextColor,
                   height: 1.3,

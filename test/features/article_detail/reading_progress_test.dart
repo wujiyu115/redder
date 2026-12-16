@@ -11,6 +11,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
+import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -59,6 +60,105 @@ void main() {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
   }
+
+  test(
+      'article matches include title and inline emphasis, exclude hidden text and attributes',
+      () {
+    const body =
+        '<p><a href="https://test/a+b">A<b>+</b>b</a> a+b &amp;</p><script>a+b</script><p hidden>a+b</p>';
+    final hits = ArticleMatches('A+B', body, 'a+b');
+    expect(hits.count, 3);
+    expect(hits.inTitle, isTrue);
+    hits.move(1);
+    expect(hits.content, contains('id="${hits.anchor}"'));
+    expect(hits.content, contains('href="https://test/a+b"'));
+    expect(hits.content, contains('&amp;'));
+    hits.move(-1);
+    expect(hits.inTitle, isTrue);
+    hits.move(-1);
+    expect(hits.index, 2);
+    expect(hits.source, body);
+  });
+
+  testWidgets(
+      'search opens the matching paragraph, previous and next cross the lazy viewport',
+      (tester) async {
+    await db.customStatement(
+        "UPDATE feed_items SET content = '<p>Target</p>' || content || '<p>Target</p>'");
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.bySemanticsLabel(text.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Section 75');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Story', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+    final scroll =
+        tester.widget<ReadingProgress>(find.byType(ReadingProgress)).controller;
+    expect(scroll.offset, greaterThan(1000));
+    await tester.enterText(find.byType(EditableText), 'target');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('1/2'), findsOneWidget);
+    expect(scroll.offset, lessThan(500));
+    await tester.tap(find.bySemanticsLabel(text.previousHit));
+    await tester.pumpAndSettle();
+    expect(find.text('2/2'), findsOneWidget);
+    expect(scroll.offset, greaterThan(1000));
+    await tester.tap(find.bySemanticsLabel(text.nextHit));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, lessThan(500));
+    expect(await container.read(readingStoreProvider).get(id), isNull);
+    await tester.enterText(find.byType(EditableText), 'missing');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text(text.noArticleHit), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ArticleFindBar),
+            matching: find.text(text.openOriginal)),
+        findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.cancel));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleFindBar), findsNothing);
+  });
+
+  testWidgets(
+      'reader content replacement rechecks the query and keeps the original link',
+      (tester) async {
+    final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
+      handler.resolve(Response<String>(
+          requestOptions: options,
+          statusCode: 200,
+          data: '<article><p>Updated body</p></article>'));
+    });
+    DioClient.instance.dio.interceptors.add(interceptor);
+    addTearDown(() => DioClient.instance.dio.interceptors.remove(interceptor));
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await open(tester, id);
+    await tester.tap(find.bySemanticsLabel(text.findInArticle));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Section 13');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.readerView));
+    await tester.pumpAndSettle();
+    expect(find.text(text.noArticleHit), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(ArticleFindBar),
+            matching: find.text(text.openOriginal)),
+        findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.readerView));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+  });
 
   for (final enable in [false, true]) {
     testWidgets('reader suggestion waits for consent, enable=$enable',

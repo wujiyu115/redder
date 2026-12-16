@@ -228,7 +228,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
           query: searchState.query,
           feedTitle: searchState.feedTitles[item.feedId],
           feedIconUrl: searchState.feedIcons[item.feedId],
-          onTap: () => context.push('/timeline/all/article/${item.id}'),
+          onTap: () => context.push('/timeline/all/article/${item.id}',
+              extra: {'findText': searchState.query.trim()}),
           theme: theme,
         );
       },
