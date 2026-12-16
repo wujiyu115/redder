@@ -71,10 +71,8 @@ Future<void> launchMedia(
       }
       if (!context.mounted) return;
       ref.read(podcastControllerProvider.notifier).playEpisode(
-            audioUrl: item.audioUrl!,
-            episodeTitle: item.title,
+            episode: item,
             feedTitle: feedTitle,
-            artworkUrl: item.imageUrl,
             // Chapter markers live in the show notes; the player's chapter
             // list was never fed by anyone before.
             chapters: chaptersFromShowNotes(

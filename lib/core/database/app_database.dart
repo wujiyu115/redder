@@ -12,6 +12,7 @@ import '../../data/models/folder.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/filter.dart';
 import '../../data/models/home_entry.dart';
+import '../../data/models/listening_position.dart';
 import '../../data/models/reading_history.dart';
 import '../../data/models/reading_position.dart';
 import '../../data/models/scroll_position.dart';
@@ -41,6 +42,7 @@ part 'app_database.g.dart';
   ScrollPositions,
   ReadingPositions,
   ReadingHistory,
+  ListeningPositions,
   AppSettingsTable,
   SyncAccounts,
   SyncQueueItems,
@@ -63,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +75,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(_pendingEstimates);
           await customStatement(_clearReadingPosition);
           await customStatement(_clearHistory);
+          await customStatement(_clearListening);
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -273,8 +276,17 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(readingHistory);
             await customStatement(_clearHistory);
           }
+          if (from < 18) {
+            await m.createTable(listeningPositions);
+            await customStatement(_clearListening);
+          }
         },
       );
+
+  static const _clearListening = '''
+    CREATE TRIGGER IF NOT EXISTS clear_listening AFTER DELETE ON feed_items
+    BEGIN DELETE FROM listening_positions WHERE article_id = OLD.id; END
+  ''';
 
   static const _clearHistory = '''
     CREATE TRIGGER IF NOT EXISTS clear_history AFTER DELETE ON feed_items
@@ -407,6 +419,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(tags).go();
       await delete(folders).go();
       await delete(filters).go();
+      await delete(listeningPositions).go();
       await delete(readingHistory).go();
       await delete(readingPositions).go();
       await delete(scrollPositions).go();

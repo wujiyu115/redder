@@ -18,15 +18,13 @@ class _FakeController extends StateNotifier<PodcastPlayerState>
 
   @override
   Future<void> playEpisode({
-    required String audioUrl,
-    String? episodeTitle,
+    required FeedItem episode,
     String? feedTitle,
-    String? artworkUrl,
     List<PodcastChapter>? chapters,
     Duration? startPosition,
   }) async {
-    playedAudioUrl = audioUrl;
-    playedTitle = episodeTitle;
+    playedAudioUrl = episode.audioUrl;
+    playedTitle = episode.title;
     playedFeedTitle = feedTitle;
   }
 

@@ -1,6 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/database/app_database.dart';
+import '../../core/utils/app_logger.dart';
+import '../../shared/providers/account_provider.dart';
+import 'listening_progress.dart';
 
 import '../../data/services/podcast_service.dart';
 
@@ -18,47 +24,137 @@ final podcastControllerProvider =
 /// Manages the podcast playback state and provides methods
 /// for controlling playback. Listens to the PodcastService
 /// state stream and updates the UI state accordingly.
-class PodcastController extends StateNotifier<PodcastPlayerState> {
+class PodcastController extends StateNotifier<PodcastPlayerState>
+    with WidgetsBindingObserver {
   final Ref _ref;
   late final PodcastService _service;
   StreamSubscription<PodcastPlayerState>? _stateSubscription;
+  Timer? _ticker;
+  ({int id, int? account, String url})? _episode;
+  int _generation = 0;
 
   PodcastController(this._ref) : super(const PodcastPlayerState()) {
     _service = _ref.read(podcastServiceProvider);
+    WidgetsBinding.instance.addObserver(this);
+    _ref.listen(accountSwitchProvider, (_, account) {
+      if (_episode != null && account != _episode!.account) unawaited(stop());
+    });
     _listenToState();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    final episode = _episode;
+    if (episode == null) return;
+    final current = _service.currentState;
+    final completed = current.status == PlaybackStatus.completed;
+    if (current.audioUrl != episode.url || (!current.isActive && !completed)) {
+      return;
+    }
+    if (!completed && current.position <= Duration.zero) return;
+    try {
+      await saveListeningProgress(
+          EpisodeProgress(
+            articleId: episode.id,
+            positionMs: current.position.inMilliseconds,
+            durationMs: current.duration.inMilliseconds,
+            completed: completed,
+            updatedMs: DateTime.now().millisecondsSinceEpoch,
+          ),
+          episode.account);
+      if (mounted) {
+        _ref.invalidate(episodeProgressProvider(episode.id));
+        _ref.invalidate(continueListeningProvider);
+      }
+    } catch (error) {
+      const AppLogger('Podcast')
+          .error('Cannot save listening progress', error: error);
+    }
   }
 
   void _listenToState() {
     _stateSubscription = _service.stateStream.listen((playerState) {
-      if (mounted) {
-        state = playerState;
+      if (!mounted || playerState.audioUrl != _episode?.url) return;
+      final playing = state.isPlaying;
+      state = playerState;
+      if (state.isPlaying) {
+        _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (timer) {
+          state = _service.currentState;
+          if (timer.tick % 20 == 0) unawaited(_save());
+        });
+      } else {
+        _ticker?.cancel();
+        _ticker = null;
+        if ((playing && state.status == PlaybackStatus.paused) ||
+            state.status == PlaybackStatus.completed) {
+          unawaited(_save());
+        }
       }
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ticker?.cancel();
     _stateSubscription?.cancel();
     super.dispose();
   }
 
   /// Plays a podcast episode.
   Future<void> playEpisode({
-    required String audioUrl,
-    String? episodeTitle,
+    required FeedItem episode,
     String? feedTitle,
-    String? artworkUrl,
     List<PodcastChapter>? chapters,
     Duration? startPosition,
   }) async {
+    final audioUrl = episode.audioUrl;
+    if (audioUrl == null || audioUrl.isEmpty) return;
+    final generation = ++_generation;
+    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
+    if (!mounted || generation != _generation || episode.accountId != account) {
+      return;
+    }
+    if (_episode != null) {
+      await _save();
+      if (!mounted || generation != _generation) return;
+      _episode = null;
+      _ticker?.cancel();
+      _ticker = null;
+      await _service.stop();
+    }
+    if (!mounted || generation != _generation || _ref.read(accountSwitchProvider) != account) return;
+    _episode = (id: episode.id, account: account, url: audioUrl);
+    EpisodeProgress? saved;
+    try {
+      saved = await _ref.read(episodeProgressProvider(episode.id).future);
+    } catch (error) {
+      const AppLogger('Podcast').error('Cannot load listening progress', error: error);
+    }
+    if (!mounted || generation != _generation || _ref.read(accountSwitchProvider) != account) {
+      return;
+    }
+    final resumeAt = startPosition ??
+        (saved == null || saved.completed
+            ? Duration.zero
+            : Duration(milliseconds: saved.positionMs));
     await _service.play(
       audioUrl: audioUrl,
-      episodeTitle: episodeTitle,
+      episodeTitle: episode.title,
       feedTitle: feedTitle,
-      artworkUrl: artworkUrl,
+      artworkUrl: episode.imageUrl,
       chapters: chapters,
-      startPosition: startPosition,
+      startPosition: resumeAt,
     );
+    if (mounted &&
+        generation == _generation &&
+        _service.currentState.status == PlaybackStatus.error) {
+      state = _service.currentState;
+    }
   }
 
   /// Toggles play/pause.
@@ -113,6 +209,13 @@ class PodcastController extends StateNotifier<PodcastPlayerState> {
 
   /// Stops playback.
   Future<void> stop() async {
+    final generation = ++_generation;
+    _ticker?.cancel();
+    _ticker = null;
+    await _save();
+    if (!mounted || generation != _generation) return;
+    _episode = null;
+    state = const PodcastPlayerState();
     await _service.stop();
   }
 }

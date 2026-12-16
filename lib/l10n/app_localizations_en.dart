@@ -237,7 +237,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, reading history, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -1025,6 +1025,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String confirmReadRange(String title, int count) {
     return 'Mark $count unread items as read, excluding the current item “$title”?';
   }
+
+  @override
+  String get resumeListening => 'Continue Listening';
 
   @override
   String get resumeReading => 'Continue Reading';

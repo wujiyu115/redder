@@ -25,6 +25,10 @@ import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_switch.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
+import '../../core/utils/date_formatter.dart';
+import '../media/media_launcher.dart';
+import '../podcast_player/listening_progress.dart';
+import '../podcast_player/podcast_controller.dart';
 import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
 import '../filter/filter_controller.dart';
@@ -156,7 +160,25 @@ class SourceListPage extends ConsumerWidget {
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
     final resume = ref.watch(continueReadingProvider(state.accountId)).asData?.value;
+    final playing = ref.watch(podcastControllerProvider.select((s) => s.isActive ? s.audioUrl : null));
+    final listening = ref.watch(continueListeningProvider(state.accountId)).asData?.value;
     final shortcuts = <_SourceRow>[
+      if (listening != null && listening.url != playing)
+        _SourceRow.resume(ReederListTile(
+          title: listening.title,
+          subtitle: '${l10n.resumeListening} · ${DateFormatter.duration(listening.positionMs ~/ 1000)}',
+          leading: Icon(CupertinoIcons.headphones, color: theme.accentColor),
+          trailing: Icon(CupertinoIcons.play_fill, color: theme.accentColor),
+          onTap: () async {
+            final item = await ref.read(articleRepositoryProvider).getArticleById(listening.id);
+            if (!context.mounted || item == null || item.accountId != state.accountId ||
+                ref.read(accountSwitchProvider) != state.accountId) {
+              return;
+            }
+            await launchMedia(context, ref, item, timelineId: 'podcasts',
+                feedTitle: state.feeds.where((feed) => feed.id == item.feedId).firstOrNull?.title);
+          },
+        )),
       if (resume case (final position, final title, final feedId))
         _SourceRow.resume(ReederListTile(
           title: title,

@@ -539,7 +539,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, reading history, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, reading history, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.
@@ -1963,6 +1963,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mark {count} unread items as read, excluding the current item “{title}”?'**
   String confirmReadRange(String title, int count);
+
+  /// No description provided for @resumeListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Listening'**
+  String get resumeListening;
 
   /// No description provided for @resumeReading.
   ///

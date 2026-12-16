@@ -197,7 +197,13 @@ void main() {
     expect(detail, isNot(contains('TEMP B-TREE')));
   });
 
+  Future<void> removeListeningSchema(AppDatabase db) async {
+    await db.customStatement('DROP TRIGGER clear_listening');
+    await db.customStatement('DROP TABLE listening_positions');
+  }
+
   Future<void> removeHistorySchema(AppDatabase db) async {
+    await removeListeningSchema(db);
     await db.customStatement('DROP TRIGGER clear_history');
     await db.customStatement('DROP TABLE reading_history');
   }
@@ -372,6 +378,27 @@ void main() {
     expect((await reopened.select(reopened.readingHistory).getSingle()).articleId, id);
     await reopened.delete(reopened.feedItems).go();
     expect(await reopened.select(reopened.readingHistory).get(), isEmpty);
+  });
+
+  test('v17 upgrades and reopens per-episode progress, with article cleanup', () async {
+    final file = File('${tempDir.path}/episode.sqlite');
+    final legacy = openDatabase(file);
+    final now = DateTime.now();
+    final id = await legacy.into(legacy.feedItems).insert(FeedItemsCompanion.insert(
+      title: 'Episode', feedId: 1, url: 'episode', publishedAt: now, fetchedAt: now, createdAt: now,
+    ));
+    await removeListeningSchema(legacy);
+    await legacy.customStatement('PRAGMA user_version = 17');
+    await legacy.close();
+    final upgraded = openDatabase(file);
+    final saved = EpisodeProgress(articleId: id, positionMs: 1338000, durationMs: 2400000, completed: false, updatedMs: 1);
+    await upgraded.into(upgraded.listeningPositions).insert(saved);
+    await upgraded.close();
+    final reopened = openDatabase(file);
+    addTearDown(reopened.close);
+    expect(await reopened.select(reopened.listeningPositions).getSingle(), saved);
+    await reopened.delete(reopened.feedItems).go();
+    expect(await reopened.select(reopened.listeningPositions).get(), isEmpty);
   });
 
   test('a fresh database ships with the same indexes', () async {

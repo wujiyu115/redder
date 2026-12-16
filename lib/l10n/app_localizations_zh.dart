@@ -232,7 +232,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -1009,6 +1009,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String confirmReadRange(String title, int count) {
     return '以「$title」为界，将 $count 篇未读内容标为已读，不含当前条目。';
   }
+
+  @override
+  String get resumeListening => '继续收听';
 
   @override
   String get resumeReading => '继续阅读';

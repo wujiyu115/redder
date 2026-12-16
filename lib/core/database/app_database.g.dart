@@ -4918,6 +4918,313 @@ class ReadingHistoryCompanion extends UpdateCompanion<HistoryVisit> {
   }
 }
 
+class $ListeningPositionsTable extends ListeningPositions
+    with TableInfo<$ListeningPositionsTable, EpisodeProgress> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ListeningPositionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _articleIdMeta =
+      const VerificationMeta('articleId');
+  @override
+  late final GeneratedColumn<int> articleId = GeneratedColumn<int>(
+      'article_id', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _positionMsMeta =
+      const VerificationMeta('positionMs');
+  @override
+  late final GeneratedColumn<int> positionMs = GeneratedColumn<int>(
+      'position_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _durationMsMeta =
+      const VerificationMeta('durationMs');
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+      'duration_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _completedMeta =
+      const VerificationMeta('completed');
+  @override
+  late final GeneratedColumn<bool> completed = GeneratedColumn<bool>(
+      'completed', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: true,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("completed" IN (0, 1))'));
+  static const VerificationMeta _updatedMsMeta =
+      const VerificationMeta('updatedMs');
+  @override
+  late final GeneratedColumn<int> updatedMs = GeneratedColumn<int>(
+      'updated_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns =>
+      [articleId, positionMs, durationMs, completed, updatedMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'listening_positions';
+  @override
+  VerificationContext validateIntegrity(Insertable<EpisodeProgress> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('article_id')) {
+      context.handle(_articleIdMeta,
+          articleId.isAcceptableOrUnknown(data['article_id']!, _articleIdMeta));
+    }
+    if (data.containsKey('position_ms')) {
+      context.handle(
+          _positionMsMeta,
+          positionMs.isAcceptableOrUnknown(
+              data['position_ms']!, _positionMsMeta));
+    } else if (isInserting) {
+      context.missing(_positionMsMeta);
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+          _durationMsMeta,
+          durationMs.isAcceptableOrUnknown(
+              data['duration_ms']!, _durationMsMeta));
+    } else if (isInserting) {
+      context.missing(_durationMsMeta);
+    }
+    if (data.containsKey('completed')) {
+      context.handle(_completedMeta,
+          completed.isAcceptableOrUnknown(data['completed']!, _completedMeta));
+    } else if (isInserting) {
+      context.missing(_completedMeta);
+    }
+    if (data.containsKey('updated_ms')) {
+      context.handle(_updatedMsMeta,
+          updatedMs.isAcceptableOrUnknown(data['updated_ms']!, _updatedMsMeta));
+    } else if (isInserting) {
+      context.missing(_updatedMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {articleId};
+  @override
+  EpisodeProgress map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EpisodeProgress(
+      articleId: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}article_id'])!,
+      positionMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}position_ms'])!,
+      durationMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}duration_ms'])!,
+      completed: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}completed'])!,
+      updatedMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_ms'])!,
+    );
+  }
+
+  @override
+  $ListeningPositionsTable createAlias(String alias) {
+    return $ListeningPositionsTable(attachedDatabase, alias);
+  }
+}
+
+class EpisodeProgress extends DataClass implements Insertable<EpisodeProgress> {
+  final int articleId;
+  final int positionMs;
+  final int durationMs;
+  final bool completed;
+  final int updatedMs;
+  const EpisodeProgress(
+      {required this.articleId,
+      required this.positionMs,
+      required this.durationMs,
+      required this.completed,
+      required this.updatedMs});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['article_id'] = Variable<int>(articleId);
+    map['position_ms'] = Variable<int>(positionMs);
+    map['duration_ms'] = Variable<int>(durationMs);
+    map['completed'] = Variable<bool>(completed);
+    map['updated_ms'] = Variable<int>(updatedMs);
+    return map;
+  }
+
+  ListeningPositionsCompanion toCompanion(bool nullToAbsent) {
+    return ListeningPositionsCompanion(
+      articleId: Value(articleId),
+      positionMs: Value(positionMs),
+      durationMs: Value(durationMs),
+      completed: Value(completed),
+      updatedMs: Value(updatedMs),
+    );
+  }
+
+  factory EpisodeProgress.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EpisodeProgress(
+      articleId: serializer.fromJson<int>(json['articleId']),
+      positionMs: serializer.fromJson<int>(json['positionMs']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      completed: serializer.fromJson<bool>(json['completed']),
+      updatedMs: serializer.fromJson<int>(json['updatedMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'articleId': serializer.toJson<int>(articleId),
+      'positionMs': serializer.toJson<int>(positionMs),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'completed': serializer.toJson<bool>(completed),
+      'updatedMs': serializer.toJson<int>(updatedMs),
+    };
+  }
+
+  EpisodeProgress copyWith(
+          {int? articleId,
+          int? positionMs,
+          int? durationMs,
+          bool? completed,
+          int? updatedMs}) =>
+      EpisodeProgress(
+        articleId: articleId ?? this.articleId,
+        positionMs: positionMs ?? this.positionMs,
+        durationMs: durationMs ?? this.durationMs,
+        completed: completed ?? this.completed,
+        updatedMs: updatedMs ?? this.updatedMs,
+      );
+  EpisodeProgress copyWithCompanion(ListeningPositionsCompanion data) {
+    return EpisodeProgress(
+      articleId: data.articleId.present ? data.articleId.value : this.articleId,
+      positionMs:
+          data.positionMs.present ? data.positionMs.value : this.positionMs,
+      durationMs:
+          data.durationMs.present ? data.durationMs.value : this.durationMs,
+      completed: data.completed.present ? data.completed.value : this.completed,
+      updatedMs: data.updatedMs.present ? data.updatedMs.value : this.updatedMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EpisodeProgress(')
+          ..write('articleId: $articleId, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('completed: $completed, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(articleId, positionMs, durationMs, completed, updatedMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EpisodeProgress &&
+          other.articleId == this.articleId &&
+          other.positionMs == this.positionMs &&
+          other.durationMs == this.durationMs &&
+          other.completed == this.completed &&
+          other.updatedMs == this.updatedMs);
+}
+
+class ListeningPositionsCompanion extends UpdateCompanion<EpisodeProgress> {
+  final Value<int> articleId;
+  final Value<int> positionMs;
+  final Value<int> durationMs;
+  final Value<bool> completed;
+  final Value<int> updatedMs;
+  const ListeningPositionsCompanion({
+    this.articleId = const Value.absent(),
+    this.positionMs = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.completed = const Value.absent(),
+    this.updatedMs = const Value.absent(),
+  });
+  ListeningPositionsCompanion.insert({
+    this.articleId = const Value.absent(),
+    required int positionMs,
+    required int durationMs,
+    required bool completed,
+    required int updatedMs,
+  })  : positionMs = Value(positionMs),
+        durationMs = Value(durationMs),
+        completed = Value(completed),
+        updatedMs = Value(updatedMs);
+  static Insertable<EpisodeProgress> custom({
+    Expression<int>? articleId,
+    Expression<int>? positionMs,
+    Expression<int>? durationMs,
+    Expression<bool>? completed,
+    Expression<int>? updatedMs,
+  }) {
+    return RawValuesInsertable({
+      if (articleId != null) 'article_id': articleId,
+      if (positionMs != null) 'position_ms': positionMs,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (completed != null) 'completed': completed,
+      if (updatedMs != null) 'updated_ms': updatedMs,
+    });
+  }
+
+  ListeningPositionsCompanion copyWith(
+      {Value<int>? articleId,
+      Value<int>? positionMs,
+      Value<int>? durationMs,
+      Value<bool>? completed,
+      Value<int>? updatedMs}) {
+    return ListeningPositionsCompanion(
+      articleId: articleId ?? this.articleId,
+      positionMs: positionMs ?? this.positionMs,
+      durationMs: durationMs ?? this.durationMs,
+      completed: completed ?? this.completed,
+      updatedMs: updatedMs ?? this.updatedMs,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (articleId.present) {
+      map['article_id'] = Variable<int>(articleId.value);
+    }
+    if (positionMs.present) {
+      map['position_ms'] = Variable<int>(positionMs.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (completed.present) {
+      map['completed'] = Variable<bool>(completed.value);
+    }
+    if (updatedMs.present) {
+      map['updated_ms'] = Variable<int>(updatedMs.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ListeningPositionsCompanion(')
+          ..write('articleId: $articleId, ')
+          ..write('positionMs: $positionMs, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('completed: $completed, ')
+          ..write('updatedMs: $updatedMs')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $AppSettingsTableTable extends AppSettingsTable
     with TableInfo<$AppSettingsTableTable, AppSettingsTableData> {
   @override
@@ -7230,6 +7537,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ReadingPositionsTable readingPositions =
       $ReadingPositionsTable(this);
   late final $ReadingHistoryTable readingHistory = $ReadingHistoryTable(this);
+  late final $ListeningPositionsTable listeningPositions =
+      $ListeningPositionsTable(this);
   late final $AppSettingsTableTable appSettingsTable =
       $AppSettingsTableTable(this);
   late final $SyncAccountsTable syncAccounts = $SyncAccountsTable(this);
@@ -7254,6 +7563,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         scrollPositions,
         readingPositions,
         readingHistory,
+        listeningPositions,
         appSettingsTable,
         syncAccounts,
         syncQueueItems,
@@ -9588,6 +9898,175 @@ typedef $$ReadingHistoryTableProcessedTableManager = ProcessedTableManager<
     ),
     HistoryVisit,
     PrefetchHooks Function()>;
+typedef $$ListeningPositionsTableCreateCompanionBuilder
+    = ListeningPositionsCompanion Function({
+  Value<int> articleId,
+  required int positionMs,
+  required int durationMs,
+  required bool completed,
+  required int updatedMs,
+});
+typedef $$ListeningPositionsTableUpdateCompanionBuilder
+    = ListeningPositionsCompanion Function({
+  Value<int> articleId,
+  Value<int> positionMs,
+  Value<int> durationMs,
+  Value<bool> completed,
+  Value<int> updatedMs,
+});
+
+class $$ListeningPositionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ListeningPositionsTable> {
+  $$ListeningPositionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get positionMs => $composableBuilder(
+      column: $table.positionMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+      column: $table.durationMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get completed => $composableBuilder(
+      column: $table.completed, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedMs => $composableBuilder(
+      column: $table.updatedMs, builder: (column) => ColumnFilters(column));
+}
+
+class $$ListeningPositionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ListeningPositionsTable> {
+  $$ListeningPositionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get articleId => $composableBuilder(
+      column: $table.articleId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get positionMs => $composableBuilder(
+      column: $table.positionMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+      column: $table.durationMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get completed => $composableBuilder(
+      column: $table.completed, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedMs => $composableBuilder(
+      column: $table.updatedMs, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ListeningPositionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ListeningPositionsTable> {
+  $$ListeningPositionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get articleId =>
+      $composableBuilder(column: $table.articleId, builder: (column) => column);
+
+  GeneratedColumn<int> get positionMs => $composableBuilder(
+      column: $table.positionMs, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+      column: $table.durationMs, builder: (column) => column);
+
+  GeneratedColumn<bool> get completed =>
+      $composableBuilder(column: $table.completed, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedMs =>
+      $composableBuilder(column: $table.updatedMs, builder: (column) => column);
+}
+
+class $$ListeningPositionsTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ListeningPositionsTable,
+    EpisodeProgress,
+    $$ListeningPositionsTableFilterComposer,
+    $$ListeningPositionsTableOrderingComposer,
+    $$ListeningPositionsTableAnnotationComposer,
+    $$ListeningPositionsTableCreateCompanionBuilder,
+    $$ListeningPositionsTableUpdateCompanionBuilder,
+    (
+      EpisodeProgress,
+      BaseReferences<_$AppDatabase, $ListeningPositionsTable, EpisodeProgress>
+    ),
+    EpisodeProgress,
+    PrefetchHooks Function()> {
+  $$ListeningPositionsTableTableManager(
+      _$AppDatabase db, $ListeningPositionsTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ListeningPositionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ListeningPositionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ListeningPositionsTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            Value<int> positionMs = const Value.absent(),
+            Value<int> durationMs = const Value.absent(),
+            Value<bool> completed = const Value.absent(),
+            Value<int> updatedMs = const Value.absent(),
+          }) =>
+              ListeningPositionsCompanion(
+            articleId: articleId,
+            positionMs: positionMs,
+            durationMs: durationMs,
+            completed: completed,
+            updatedMs: updatedMs,
+          ),
+          createCompanionCallback: ({
+            Value<int> articleId = const Value.absent(),
+            required int positionMs,
+            required int durationMs,
+            required bool completed,
+            required int updatedMs,
+          }) =>
+              ListeningPositionsCompanion.insert(
+            articleId: articleId,
+            positionMs: positionMs,
+            durationMs: durationMs,
+            completed: completed,
+            updatedMs: updatedMs,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ListeningPositionsTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ListeningPositionsTable,
+    EpisodeProgress,
+    $$ListeningPositionsTableFilterComposer,
+    $$ListeningPositionsTableOrderingComposer,
+    $$ListeningPositionsTableAnnotationComposer,
+    $$ListeningPositionsTableCreateCompanionBuilder,
+    $$ListeningPositionsTableUpdateCompanionBuilder,
+    (
+      EpisodeProgress,
+      BaseReferences<_$AppDatabase, $ListeningPositionsTable, EpisodeProgress>
+    ),
+    EpisodeProgress,
+    PrefetchHooks Function()>;
 typedef $$AppSettingsTableTableCreateCompanionBuilder
     = AppSettingsTableCompanion Function({
   Value<int> id,
@@ -10676,6 +11155,8 @@ class $AppDatabaseManager {
       $$ReadingPositionsTableTableManager(_db, _db.readingPositions);
   $$ReadingHistoryTableTableManager get readingHistory =>
       $$ReadingHistoryTableTableManager(_db, _db.readingHistory);
+  $$ListeningPositionsTableTableManager get listeningPositions =>
+      $$ListeningPositionsTableTableManager(_db, _db.listeningPositions);
   $$AppSettingsTableTableTableManager get appSettingsTable =>
       $$AppSettingsTableTableTableManager(_db, _db.appSettingsTable);
   $$SyncAccountsTableTableManager get syncAccounts =>

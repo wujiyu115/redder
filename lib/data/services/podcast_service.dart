@@ -204,7 +204,13 @@ class PodcastService {
   Stream<PodcastPlayerState> get stateStream => _createStateStream();
 
   /// Current player state.
-  PodcastPlayerState get currentState => _state;
+  PodcastPlayerState get currentState => _state.copyWith(
+        position: _player.position,
+        duration: _player.duration ?? _state.duration,
+        bufferedPosition: _player.bufferedPosition,
+        currentChapterIndex: _getCurrentChapterIndex(),
+      );
+  int _generation = 0;
 
   /// Available playback speeds.
   static const List<double> availableSpeeds = [
@@ -257,8 +263,9 @@ class PodcastService {
     List<PodcastChapter>? chapters,
     Duration? startPosition,
   }) async {
+    final generation = ++_generation;
     try {
-      _state = _state.copyWith(
+      _state = PodcastPlayerState(
         status: PlaybackStatus.loading,
         episodeTitle: episodeTitle,
         feedTitle: feedTitle,
@@ -269,22 +276,19 @@ class PodcastService {
         duration: Duration.zero,
       );
 
-      final duration = await _player.setUrl(audioUrl);
-      _state = _state.copyWith(
-        duration: duration ?? Duration.zero,
-      );
-
-      if (startPosition != null) {
-        await _player.seek(startPosition);
-      }
+      final duration = await _player.setUrl(audioUrl, initialPosition: startPosition);
+      if (generation != _generation) return;
+      _state = _state.copyWith(duration: duration ?? Duration.zero);
 
       // Apply persisted playback speed before playback begins.
       final speed = _getPlaybackSpeed?.call() ?? 1.0;
       await _player.setSpeed(speed.clamp(0.5, 3.0));
+      if (generation != _generation) return;
       _state = _state.copyWith(speed: speed.clamp(0.5, 3.0));
 
       await _player.play();
     } catch (e) {
+      if (generation != _generation) return;
       _state = _state.copyWith(
         status: PlaybackStatus.error,
         errorMessage: e.toString(),
@@ -377,8 +381,9 @@ class PodcastService {
 
   /// Stops playback and resets state.
   Future<void> stop() async {
+    final generation = ++_generation;
     await _player.stop();
-    _state = const PodcastPlayerState();
+    if (generation == _generation) _state = const PodcastPlayerState();
   }
 
   /// Gets the current chapter index based on position.

@@ -22,6 +22,7 @@ import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../article_detail/article_detail_controller.dart';
 import '../article_list/article_list_controller.dart';
+import '../podcast_player/podcast_controller.dart';
 import '../filter/filter_controller.dart';
 import '../search/search_controller.dart' show searchControllerProvider;
 import '../source_list/source_list_controller.dart';
@@ -196,6 +197,9 @@ class DataSettingsPage extends ConsumerWidget {
     }
     final container = ProviderScope.containerOf(context, listen: false);
     try {
+      if (container.exists(podcastControllerProvider)) {
+        await container.read(podcastControllerProvider.notifier).stop();
+      }
       await AppDatabase.instance.clearAll();
       container.read(syncServiceRegistryProvider).clearActiveService();
       container.invalidate(syncAccountsProvider);
