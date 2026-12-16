@@ -27,6 +27,7 @@ import '../../data/services/sync/sync_models.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../source_list/source_list_controller.dart';
+import '../source_list/smart_lists.dart';
 import 'article_list_controller.dart';
 import '../../shared/widgets/feed_icon.dart';
 import 'grouped_items.dart';
@@ -307,7 +308,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
     final sourceState = ref.watch(sourceListControllerProvider).valueOrNull;
     final title = _resolveTitle(widget.timelineId, l10n, sourceState);
-    final showReadFilter = !widget.timelineId.startsWith('tag_') &&
+    final showReadFilter = SmartList.from(widget.timelineId) == null && !widget.timelineId.startsWith('tag_') &&
         !widget.timelineId.startsWith('filter_');
     final unreadOnly = widget.timelineId == 'unread' || ref.watch(hideReadArticlesProvider);
 
@@ -713,6 +714,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
   String _resolveTitle(String timelineId, AppLocalizations l10n, SourceListState? sources) {
     if (timelineId == 'all' || timelineId == 'unread') return l10n.timeline;
+    final smart = SmartList.from(timelineId);
+    if (smart != null) return smart.label(l10n);
     if (timelineId == 'recent') return l10n.last24Hours;
     if (timelineId == 'articles') return l10n.timelineArticles;
     if (timelineId == 'podcasts') return l10n.podcasts;

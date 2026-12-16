@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import '../../data/models/feed_item.dart';
 
 // Keep layout changes independent of the article and unread-count queries.
 final homeLayoutProvider = FutureProvider.autoDispose.family<HomeLayout, int?>(
@@ -33,6 +34,8 @@ class HomeLayout {
     }
   }
 
+  bool visible(SmartList list) => !_options.contains(list.timeline);
+  Future<void> setVisible(SmartList list, bool visible) => _set(list.timeline, !visible);
   bool get showCounts => !_options.contains('hideCounts');
   bool expanded(HomeSection section) => !_options.contains(section.name);
 

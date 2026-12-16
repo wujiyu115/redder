@@ -466,6 +466,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchByTitleContentAuthor => '按标题、摘要或已保存的正文搜索。';
 
   @override
+  String get smartLists => '智能列表';
+
+  @override
+  String get manageSmartLists => '管理智能列表';
+
+  @override
+  String get deepReads => '深度阅读';
+
+  @override
+  String get resumeList => '继续读听';
+
+  @override
+  String get commuteList => '通勤播客';
+
+  @override
+  String get weekendList => '周末长文';
+
+  @override
+  String get recentFavorites => '最近 7 天收藏';
+
+  @override
   String get saveSearch => '保存搜索';
 
   @override

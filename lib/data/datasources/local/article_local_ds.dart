@@ -466,6 +466,7 @@ class ArticleLocalDataSource {
     DateTime? since,
     DateTime? recentAsOf,
     ReadingLength? readingLength,
+    SmartList? smartList,
     int? insertedAfter,
     bool includeContent = false,
   }) async {
@@ -496,7 +497,25 @@ class ArticleLocalDataSource {
           : items.id.isSmallerThanValue(after.id);
       query.where(range & (date.isNotValue(after.publishedAt) | nextId));
     }
-    if (unreadOnly) query.where(items.isRead.equals(false));
+    if (smartList != null) {
+      switch (smartList) {
+        case SmartList.short:
+          readingLength = ReadingLength.short;
+        case SmartList.deep:
+          readingLength = ReadingLength.long;
+        case SmartList.resume:
+          query.where(const CustomExpression<bool>('''(id IN (SELECT article_id FROM reading_positions WHERE fraction>0 AND fraction<1)
+            OR id IN (SELECT article_id FROM listening_positions WHERE completed=0 AND position_ms>0))'''));
+        case SmartList.commute:
+          query.where(items.audioUrl.isNotNull() & items.audioUrl.equals('').not() & items.audioDuration.isBetweenValues(900, 2400));
+        case SmartList.weekend:
+          readingLength = ReadingLength.long;
+          query.where(const CustomExpression<bool>("id IN (SELECT item_id FROM tagged_items JOIN tags ON tags.id=tag_id WHERE is_built_in=1 AND name='Later')"));
+        case SmartList.favorites:
+          query.where(items.isStarred.equals(true) & const CustomExpression<bool>("id IN (SELECT article_id FROM favorite_dates WHERE saved_at >= strftime('%s','now','-7 days'))"));
+      }
+    }
+    if (unreadOnly && smartList == null) query.where(items.isRead.equals(false));
     if (insertedAfter != null) query.where(items.id.isBiggerThanValue(insertedAfter));
     if (readingLength != null) {
       final minutes = items.readingTimeMinutes;
@@ -704,6 +723,7 @@ class ArticleLocalDataSource {
         accountId: accountId,
         tagId: tagId,
         feedIds: feedIds,
+        smartList: SmartList.from(timelineId),
         contentType: _resolveContentType(timelineId),
         unreadOnly: timelineId == 'unread' ||
             (unreadOnly && matcher == null && tagId == null),

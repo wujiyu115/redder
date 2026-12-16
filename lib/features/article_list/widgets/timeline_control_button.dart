@@ -88,7 +88,7 @@ class TimelineControlButton extends ConsumerWidget {
         position: position,
         items: [
           ReederPopupMenuItem(id: 'top', label: l10n.scrollToTop),
-          if (timelineId != 'podcasts' && timelineId != 'videos') ...[
+          if (SmartList.from(timelineId) == null && timelineId != 'podcasts' && timelineId != 'videos') ...[
             for (final entry in lengths.entries)
               ReederPopupMenuItem(
                   id: entry.key.name,

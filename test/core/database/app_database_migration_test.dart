@@ -505,6 +505,27 @@ void main() {
     expect(filter.savedSearch, isNull);
   });
 
+  test('v23 keeps favorites with unknown dates out of recent favorites', () async {
+    final file = File('${tempDir.path}/favorites.sqlite');
+    final legacy = openDatabase(file);
+    for (final trigger in ['star_INSERT','star_UPDATE','unstar_item','delete_favorite']) {
+      await legacy.customStatement('DROP TRIGGER $trigger');
+    }
+    await legacy.customStatement('DROP TABLE favorite_dates');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,is_starred,published_at,fetched_at,created_at) VALUES(1,'old','old',1,1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 23');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.select(db.feedItems).getSingle()).isStarred,isTrue);
+    expect(await db.customSelect('SELECT * FROM favorite_dates').get(), isEmpty);
+    await db.customStatement('UPDATE feed_items SET is_starred=0');
+    await db.customStatement('UPDATE feed_items SET is_starred=1');
+    expect(await db.customSelect('SELECT * FROM favorite_dates').get(), hasLength(1));
+    await db.clearAll();
+    expect(await db.customSelect('SELECT * FROM favorite_dates').get(),isEmpty);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

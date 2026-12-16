@@ -388,7 +388,7 @@ class ArticleListController
       if (!mounted) return false;
       if (accountId == null || readingLength != null || timelineId == 'recent' ||
           _ref.read(timelineSinceProvider) != null ||
-          timelineId.startsWith('filter_')) {
+          SmartList.from(timelineId) != null || timelineId.startsWith('filter_')) {
         // Limit remote read updates to IDs inside the visible scope.
         final generation = _loadGeneration;
         // A long-open list may contain rows that have aged out since opening.
@@ -527,7 +527,8 @@ class ArticleListController
     final tagId = timelineId.startsWith('tag_')
         ? int.tryParse(timelineId.substring(4))
         : null;
-    if (tagId == null &&
+    final smartList = SmartList.from(timelineId);
+    if (smartList == null && tagId == null &&
         feedIds == null &&
         contentType == null &&
         timelineId != 'all' &&
@@ -536,6 +537,7 @@ class ArticleListController
       return [];
     }
     return _articleRepo.getTimelinePage(
+      smartList: smartList,
       after: after,
       since: since,
       recentAsOf: _recentAsOf,

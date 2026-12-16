@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -84,6 +84,7 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(_clearQueue);
           await _createPodcastTriggers();
           await ArticleSearch.create(this);
+          await _createFavoriteDates();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -307,8 +308,22 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(filters, filters.savedSearch);
             }
           }
+          if (from < 24) await _createFavoriteDates();
         },
       );
+
+  Future<void> _createFavoriteDates() async {
+    await customStatement('CREATE TABLE IF NOT EXISTS favorite_dates(article_id INTEGER PRIMARY KEY, saved_at INTEGER NOT NULL)');
+    for (final event in ['INSERT', 'UPDATE OF is_starred']) {
+      await customStatement('''CREATE TRIGGER IF NOT EXISTS star_${event.split(' ').first} AFTER $event ON feed_items
+        WHEN NEW.is_starred=1 ${event == 'INSERT' ? '' : 'AND OLD.is_starred=0'}
+        BEGIN INSERT OR REPLACE INTO favorite_dates VALUES (NEW.id, strftime('%s','now')); END''');
+    }
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS unstar_item AFTER UPDATE OF is_starred ON feed_items
+      WHEN NEW.is_starred=0 AND OLD.is_starred=1 BEGIN DELETE FROM favorite_dates WHERE article_id=OLD.id; END''');
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_favorite AFTER DELETE ON feed_items
+      BEGIN DELETE FROM favorite_dates WHERE article_id=OLD.id; END''');
+  }
 
   Future<void> _createPodcastTriggers() async {
     await customStatement('''

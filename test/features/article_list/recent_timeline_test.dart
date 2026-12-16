@@ -78,6 +78,93 @@ void main() {
       .map((row) => row.title)
       .toList();
 
+  testWidgets(
+      'smart lists select exact lengths, saved progress and new favorites',
+      (tester) async {
+    final long = await add('Weekend', now, minutes: 15, read: true);
+    final short = await add('Short', now, minutes: 5);
+    await add('Other long', now, minutes: 16);
+    await add('Private', now, minutes: 5, account: 2);
+    await db.customStatement(
+        "INSERT INTO tags(id,name,is_built_in,created_at) VALUES (4,'Later',1,1)");
+    await db.customStatement(
+        'INSERT INTO tagged_items(tag_id,item_id,tagged_at) VALUES(4,?,1)',
+        [long]);
+    await db.into(db.readingPositions).insert(ReadingPosition(
+        articleId: long,
+        fraction: .4,
+        anchorOffset: 0,
+        readerView: false,
+        updatedMs: 1));
+    for (final seconds in [899, 900, 2400, 2401]) {
+      final id =
+          await add('Audio $seconds', now, type: ContentType.audio, read: true);
+      await db.customStatement(
+          "UPDATE feed_items SET audio_url='audio',audio_duration=? WHERE id=?",
+          [seconds, id]);
+      if (seconds == 900) {
+        await db.into(db.listeningPositions).insert(EpisodeProgress(
+            articleId: id,
+            positionMs: 10000,
+            durationMs: 900000,
+            completed: false,
+            updatedMs: 1));
+      }
+    }
+    final repo = container.read(articleRepositoryProvider);
+    Future<List<String>> names(SmartList list) async =>
+        (await repo.getTimelinePage(
+                offset: 0,
+                limit: 50,
+                oldestFirst: false,
+                unreadOnly: true,
+                smartList: list))
+            .map((e) => e.title)
+            .toList();
+    expect(await names(SmartList.commute), ['Audio 2400', 'Audio 900']);
+    expect(await names(SmartList.short), ['Short']);
+    expect(await names(SmartList.deep), ['Other long', 'Weekend']);
+    expect(await names(SmartList.weekend), ['Weekend']);
+    expect(await names(SmartList.resume), ['Audio 900', 'Weekend']);
+    await db.delete(db.readingPositions).go();
+    await db.customStatement('UPDATE listening_positions SET completed=1');
+    expect(await names(SmartList.resume), isEmpty);
+    await db.customStatement(
+        'UPDATE feed_items SET is_starred=1 WHERE id IN (?,?)', [long, short]);
+    expect(await names(SmartList.favorites), ['Short', 'Weekend']);
+    await db.customStatement(
+        'UPDATE favorite_dates SET saved_at=1 WHERE article_id=?', [short]);
+    expect(await names(SmartList.favorites), ['Weekend']);
+    await db.customStatement('UPDATE feed_items SET is_starred=0');
+    expect(await names(SmartList.favorites), isEmpty);
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    Future<void> tap(Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.bySemanticsLabel(text.smartLists));
+    await tap(find.text(text.manageSmartLists));
+    await tap(find.text(text.deepReads));
+    await tap(find.text(text.ok));
+    expect(find.text(text.deepReads), findsNothing);
+    await tap(find.text(text.commuteList));
+    final rows = container
+        .read(articleListControllerProvider(SmartList.commute.timeline))
+        .requireValue
+        .items;
+    expect(rows.map((e) => e.title), ['Audio 2400', 'Audio 900']);
+    expect(
+        await repo.getNextArticleId(rows.first.id,
+            timelineId: SmartList.commute.timeline,
+            accountId: null,
+            unreadOnly: true),
+        rows.last.id);
+  });
+
   testWidgets('home badge, next and re-entry respect exact rolling boundaries',
       (tester) async {
     final edge = await add('Edge', now.subtract(day));

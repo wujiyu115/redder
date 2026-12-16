@@ -475,6 +475,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Search titles, summaries and saved text.';
 
   @override
+  String get smartLists => 'Smart Lists';
+
+  @override
+  String get manageSmartLists => 'Manage smart lists';
+
+  @override
+  String get deepReads => 'Deep reading';
+
+  @override
+  String get resumeList => 'Continue reading or listening';
+
+  @override
+  String get commuteList => 'Commute podcasts';
+
+  @override
+  String get weekendList => 'Weekend reads';
+
+  @override
+  String get recentFavorites => 'Favorites from the last 7 days';
+
+  @override
   String get saveSearch => 'Save search';
 
   @override

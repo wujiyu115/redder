@@ -32,6 +32,7 @@ import '../podcast_player/podcast_controller.dart';
 import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
 import '../filter/filter_controller.dart';
+import 'smart_lists.dart';
 import 'home_layout.dart';
 import 'source_list_controller.dart';
 import 'widgets/source_section.dart';
@@ -199,11 +200,14 @@ class SourceListPage extends ConsumerWidget {
               extra: {'forceReader': position.readerView}),
         )),
       header(HomeSection.reading, l10n.reading,
-        trailing: ReederButton.icon(
-          label: l10n.readingHistory,
-          icon: const Icon(CupertinoIcons.arrow_counterclockwise),
-          onPressed: () => context.push('/history'),
-        ),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          SmartListsButton(state.accountId),
+          ReederButton.icon(
+            label: l10n.readingHistory,
+            icon: const Icon(CupertinoIcons.arrow_counterclockwise),
+            onPressed: () => context.push('/history'),
+          ),
+        ]),
       ),
       if (expanded(HomeSection.reading)) ...[
         _SourceRow.home(

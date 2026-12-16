@@ -2,6 +2,14 @@ import 'package:drift/drift.dart';
 
 enum ReadingLength { short, long }
 
+enum SmartList {
+  short, deep, resume, commute, weekend, favorites;
+
+  String get timeline => 'smart_$name';
+  static SmartList? from(String timeline) => timeline.startsWith('smart_')
+      ? values.where((list) => list.timeline == timeline).firstOrNull : null;
+}
+
 /// The type of content an item contains.
 enum ContentType {
   /// Standard text article.

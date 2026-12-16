@@ -938,6 +938,48 @@ abstract class AppLocalizations {
   /// **'Search titles, summaries and saved text.'**
   String get searchByTitleContentAuthor;
 
+  /// No description provided for @smartLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Lists'**
+  String get smartLists;
+
+  /// No description provided for @manageSmartLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage smart lists'**
+  String get manageSmartLists;
+
+  /// No description provided for @deepReads.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep reading'**
+  String get deepReads;
+
+  /// No description provided for @resumeList.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue reading or listening'**
+  String get resumeList;
+
+  /// No description provided for @commuteList.
+  ///
+  /// In en, this message translates to:
+  /// **'Commute podcasts'**
+  String get commuteList;
+
+  /// No description provided for @weekendList.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekend reads'**
+  String get weekendList;
+
+  /// No description provided for @recentFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites from the last 7 days'**
+  String get recentFavorites;
+
   /// No description provided for @saveSearch.
   ///
   /// In en, this message translates to:
