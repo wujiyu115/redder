@@ -959,6 +959,12 @@ class $FeedItemsTable extends FeedItems
   late final GeneratedColumn<String> audioUrl = GeneratedColumn<String>(
       'audio_url', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _transcriptUrlMeta =
+      const VerificationMeta('transcriptUrl');
+  @override
+  late final GeneratedColumn<String> transcriptUrl = GeneratedColumn<String>(
+      'transcript_url', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _videoUrlMeta =
       const VerificationMeta('videoUrl');
   @override
@@ -1049,6 +1055,7 @@ class $FeedItemsTable extends FeedItems
         imageUrl,
         imageUrls,
         audioUrl,
+        transcriptUrl,
         videoUrl,
         audioDuration,
         author,
@@ -1112,6 +1119,12 @@ class $FeedItemsTable extends FeedItems
     if (data.containsKey('audio_url')) {
       context.handle(_audioUrlMeta,
           audioUrl.isAcceptableOrUnknown(data['audio_url']!, _audioUrlMeta));
+    }
+    if (data.containsKey('transcript_url')) {
+      context.handle(
+          _transcriptUrlMeta,
+          transcriptUrl.isAcceptableOrUnknown(
+              data['transcript_url']!, _transcriptUrlMeta));
     }
     if (data.containsKey('video_url')) {
       context.handle(_videoUrlMeta,
@@ -1196,6 +1209,8 @@ class $FeedItemsTable extends FeedItems
           .read(DriftSqlType.string, data['${effectivePrefix}image_urls']),
       audioUrl: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}audio_url']),
+      transcriptUrl: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}transcript_url']),
       videoUrl: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}video_url']),
       audioDuration: attachedDatabase.typeMapping
@@ -1247,6 +1262,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
   /// JSON-serialized list of additional image URLs.
   final String? imageUrls;
   final String? audioUrl;
+  final String? transcriptUrl;
   final String? videoUrl;
   final int? audioDuration;
   final String? author;
@@ -1269,6 +1285,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
       this.imageUrl,
       this.imageUrls,
       this.audioUrl,
+      this.transcriptUrl,
       this.videoUrl,
       this.audioDuration,
       this.author,
@@ -1302,6 +1319,9 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
     }
     if (!nullToAbsent || audioUrl != null) {
       map['audio_url'] = Variable<String>(audioUrl);
+    }
+    if (!nullToAbsent || transcriptUrl != null) {
+      map['transcript_url'] = Variable<String>(transcriptUrl);
     }
     if (!nullToAbsent || videoUrl != null) {
       map['video_url'] = Variable<String>(videoUrl);
@@ -1354,6 +1374,9 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
       audioUrl: audioUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(audioUrl),
+      transcriptUrl: transcriptUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transcriptUrl),
       videoUrl: videoUrl == null && nullToAbsent
           ? const Value.absent()
           : Value(videoUrl),
@@ -1393,6 +1416,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
       imageUrl: serializer.fromJson<String?>(json['imageUrl']),
       imageUrls: serializer.fromJson<String?>(json['imageUrls']),
       audioUrl: serializer.fromJson<String?>(json['audioUrl']),
+      transcriptUrl: serializer.fromJson<String?>(json['transcriptUrl']),
       videoUrl: serializer.fromJson<String?>(json['videoUrl']),
       audioDuration: serializer.fromJson<int?>(json['audioDuration']),
       author: serializer.fromJson<String?>(json['author']),
@@ -1421,6 +1445,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
       'imageUrl': serializer.toJson<String?>(imageUrl),
       'imageUrls': serializer.toJson<String?>(imageUrls),
       'audioUrl': serializer.toJson<String?>(audioUrl),
+      'transcriptUrl': serializer.toJson<String?>(transcriptUrl),
       'videoUrl': serializer.toJson<String?>(videoUrl),
       'audioDuration': serializer.toJson<int?>(audioDuration),
       'author': serializer.toJson<String?>(author),
@@ -1447,6 +1472,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
           Value<String?> imageUrl = const Value.absent(),
           Value<String?> imageUrls = const Value.absent(),
           Value<String?> audioUrl = const Value.absent(),
+          Value<String?> transcriptUrl = const Value.absent(),
           Value<String?> videoUrl = const Value.absent(),
           Value<int?> audioDuration = const Value.absent(),
           Value<String?> author = const Value.absent(),
@@ -1469,6 +1495,8 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
         imageUrl: imageUrl.present ? imageUrl.value : this.imageUrl,
         imageUrls: imageUrls.present ? imageUrls.value : this.imageUrls,
         audioUrl: audioUrl.present ? audioUrl.value : this.audioUrl,
+        transcriptUrl:
+            transcriptUrl.present ? transcriptUrl.value : this.transcriptUrl,
         videoUrl: videoUrl.present ? videoUrl.value : this.videoUrl,
         audioDuration:
             audioDuration.present ? audioDuration.value : this.audioDuration,
@@ -1496,6 +1524,9 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
       imageUrl: data.imageUrl.present ? data.imageUrl.value : this.imageUrl,
       imageUrls: data.imageUrls.present ? data.imageUrls.value : this.imageUrls,
       audioUrl: data.audioUrl.present ? data.audioUrl.value : this.audioUrl,
+      transcriptUrl: data.transcriptUrl.present
+          ? data.transcriptUrl.value
+          : this.transcriptUrl,
       videoUrl: data.videoUrl.present ? data.videoUrl.value : this.videoUrl,
       audioDuration: data.audioDuration.present
           ? data.audioDuration.value
@@ -1529,6 +1560,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
           ..write('imageUrl: $imageUrl, ')
           ..write('imageUrls: $imageUrls, ')
           ..write('audioUrl: $audioUrl, ')
+          ..write('transcriptUrl: $transcriptUrl, ')
           ..write('videoUrl: $videoUrl, ')
           ..write('audioDuration: $audioDuration, ')
           ..write('author: $author, ')
@@ -1556,6 +1588,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
         imageUrl,
         imageUrls,
         audioUrl,
+        transcriptUrl,
         videoUrl,
         audioDuration,
         author,
@@ -1582,6 +1615,7 @@ class FeedItem extends DataClass implements Insertable<FeedItem> {
           other.imageUrl == this.imageUrl &&
           other.imageUrls == this.imageUrls &&
           other.audioUrl == this.audioUrl &&
+          other.transcriptUrl == this.transcriptUrl &&
           other.videoUrl == this.videoUrl &&
           other.audioDuration == this.audioDuration &&
           other.author == this.author &&
@@ -1606,6 +1640,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
   final Value<String?> imageUrl;
   final Value<String?> imageUrls;
   final Value<String?> audioUrl;
+  final Value<String?> transcriptUrl;
   final Value<String?> videoUrl;
   final Value<int?> audioDuration;
   final Value<String?> author;
@@ -1628,6 +1663,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
     this.imageUrl = const Value.absent(),
     this.imageUrls = const Value.absent(),
     this.audioUrl = const Value.absent(),
+    this.transcriptUrl = const Value.absent(),
     this.videoUrl = const Value.absent(),
     this.audioDuration = const Value.absent(),
     this.author = const Value.absent(),
@@ -1651,6 +1687,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
     this.imageUrl = const Value.absent(),
     this.imageUrls = const Value.absent(),
     this.audioUrl = const Value.absent(),
+    this.transcriptUrl = const Value.absent(),
     this.videoUrl = const Value.absent(),
     this.audioDuration = const Value.absent(),
     this.author = const Value.absent(),
@@ -1679,6 +1716,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
     Expression<String>? imageUrl,
     Expression<String>? imageUrls,
     Expression<String>? audioUrl,
+    Expression<String>? transcriptUrl,
     Expression<String>? videoUrl,
     Expression<int>? audioDuration,
     Expression<String>? author,
@@ -1702,6 +1740,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
       if (imageUrl != null) 'image_url': imageUrl,
       if (imageUrls != null) 'image_urls': imageUrls,
       if (audioUrl != null) 'audio_url': audioUrl,
+      if (transcriptUrl != null) 'transcript_url': transcriptUrl,
       if (videoUrl != null) 'video_url': videoUrl,
       if (audioDuration != null) 'audio_duration': audioDuration,
       if (author != null) 'author': author,
@@ -1728,6 +1767,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
       Value<String?>? imageUrl,
       Value<String?>? imageUrls,
       Value<String?>? audioUrl,
+      Value<String?>? transcriptUrl,
       Value<String?>? videoUrl,
       Value<int?>? audioDuration,
       Value<String?>? author,
@@ -1750,6 +1790,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
       imageUrl: imageUrl ?? this.imageUrl,
       imageUrls: imageUrls ?? this.imageUrls,
       audioUrl: audioUrl ?? this.audioUrl,
+      transcriptUrl: transcriptUrl ?? this.transcriptUrl,
       videoUrl: videoUrl ?? this.videoUrl,
       audioDuration: audioDuration ?? this.audioDuration,
       author: author ?? this.author,
@@ -1794,6 +1835,9 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
     }
     if (audioUrl.present) {
       map['audio_url'] = Variable<String>(audioUrl.value);
+    }
+    if (transcriptUrl.present) {
+      map['transcript_url'] = Variable<String>(transcriptUrl.value);
     }
     if (videoUrl.present) {
       map['video_url'] = Variable<String>(videoUrl.value);
@@ -1847,6 +1891,7 @@ class FeedItemsCompanion extends UpdateCompanion<FeedItem> {
           ..write('imageUrl: $imageUrl, ')
           ..write('imageUrls: $imageUrls, ')
           ..write('audioUrl: $audioUrl, ')
+          ..write('transcriptUrl: $transcriptUrl, ')
           ..write('videoUrl: $videoUrl, ')
           ..write('audioDuration: $audioDuration, ')
           ..write('author: $author, ')
@@ -8606,6 +8651,7 @@ typedef $$FeedItemsTableCreateCompanionBuilder = FeedItemsCompanion Function({
   Value<String?> imageUrl,
   Value<String?> imageUrls,
   Value<String?> audioUrl,
+  Value<String?> transcriptUrl,
   Value<String?> videoUrl,
   Value<int?> audioDuration,
   Value<String?> author,
@@ -8629,6 +8675,7 @@ typedef $$FeedItemsTableUpdateCompanionBuilder = FeedItemsCompanion Function({
   Value<String?> imageUrl,
   Value<String?> imageUrls,
   Value<String?> audioUrl,
+  Value<String?> transcriptUrl,
   Value<String?> videoUrl,
   Value<int?> audioDuration,
   Value<String?> author,
@@ -8678,6 +8725,9 @@ class $$FeedItemsTableFilterComposer
 
   ColumnFilters<String> get audioUrl => $composableBuilder(
       column: $table.audioUrl, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get transcriptUrl => $composableBuilder(
+      column: $table.transcriptUrl, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<String> get videoUrl => $composableBuilder(
       column: $table.videoUrl, builder: (column) => ColumnFilters(column));
@@ -8755,6 +8805,10 @@ class $$FeedItemsTableOrderingComposer
   ColumnOrderings<String> get audioUrl => $composableBuilder(
       column: $table.audioUrl, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get transcriptUrl => $composableBuilder(
+      column: $table.transcriptUrl,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get videoUrl => $composableBuilder(
       column: $table.videoUrl, builder: (column) => ColumnOrderings(column));
 
@@ -8830,6 +8884,9 @@ class $$FeedItemsTableAnnotationComposer
   GeneratedColumn<String> get audioUrl =>
       $composableBuilder(column: $table.audioUrl, builder: (column) => column);
 
+  GeneratedColumn<String> get transcriptUrl => $composableBuilder(
+      column: $table.transcriptUrl, builder: (column) => column);
+
   GeneratedColumn<String> get videoUrl =>
       $composableBuilder(column: $table.videoUrl, builder: (column) => column);
 
@@ -8900,6 +8957,7 @@ class $$FeedItemsTableTableManager extends RootTableManager<
             Value<String?> imageUrl = const Value.absent(),
             Value<String?> imageUrls = const Value.absent(),
             Value<String?> audioUrl = const Value.absent(),
+            Value<String?> transcriptUrl = const Value.absent(),
             Value<String?> videoUrl = const Value.absent(),
             Value<int?> audioDuration = const Value.absent(),
             Value<String?> author = const Value.absent(),
@@ -8923,6 +8981,7 @@ class $$FeedItemsTableTableManager extends RootTableManager<
             imageUrl: imageUrl,
             imageUrls: imageUrls,
             audioUrl: audioUrl,
+            transcriptUrl: transcriptUrl,
             videoUrl: videoUrl,
             audioDuration: audioDuration,
             author: author,
@@ -8946,6 +9005,7 @@ class $$FeedItemsTableTableManager extends RootTableManager<
             Value<String?> imageUrl = const Value.absent(),
             Value<String?> imageUrls = const Value.absent(),
             Value<String?> audioUrl = const Value.absent(),
+            Value<String?> transcriptUrl = const Value.absent(),
             Value<String?> videoUrl = const Value.absent(),
             Value<int?> audioDuration = const Value.absent(),
             Value<String?> author = const Value.absent(),
@@ -8969,6 +9029,7 @@ class $$FeedItemsTableTableManager extends RootTableManager<
             imageUrl: imageUrl,
             imageUrls: imageUrls,
             audioUrl: audioUrl,
+            transcriptUrl: transcriptUrl,
             videoUrl: videoUrl,
             audioDuration: audioDuration,
             author: author,

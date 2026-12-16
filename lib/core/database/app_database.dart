@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 32;
+  int get schemaVersion => 33;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -331,6 +331,12 @@ class AppDatabase extends _$AppDatabase {
           if (from == 29) await _addTimestamps();
           if (from >= 29 && from < 31) await _addExcerptTags();
           if (from < 32) await _createUsage();
+          if (from < 33) {
+            final columns = await customSelect('PRAGMA table_info(feed_items)').get();
+            if (!columns.any((r) => r.read<String>('name') == 'transcript_url')) {
+              await m.addColumn(feedItems, feedItems.transcriptUrl);
+            }
+          }
         },
       );
 

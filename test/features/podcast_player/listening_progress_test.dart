@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:dio/dio.dart';
+import 'package:reeder/core/network/dio_client.dart';
+import 'package:reeder/features/podcast_player/transcript.dart';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
@@ -127,6 +130,68 @@ void main() {
     container.dispose();
     await player.events.close();
     await AppDatabase.shutdown();
+  });
+
+  test('transcript handles VTT, SRT, plain text and invalid cues', () {
+    final cues = parseTranscript(
+        '\uFEFFWEBVTT\r\n\r\n00:01.200 --> 00:02.500 align:start\r\n<b>One</b> &amp; two\r\n\r\n00:05.000 --> 00:02.000\r\nBad');
+    expect(cues.single.text, 'One & two');
+    expect(cues.single.start, const Duration(milliseconds: 1200));
+    expect(
+        parseTranscript('1\n01:22:18,001 --> 01:22:20,000\nSpeaker')
+            .single
+            .start,
+        const Duration(hours: 1, minutes: 22, seconds: 18, milliseconds: 1));
+    expect(parseTranscript('hello\n你好').last.start, isNull);
+    expect(parseTranscript('WEBVTT\n\nbad --> time\nx'), isEmpty);
+    expect(parseTranscript('<html>unavailable</html>'), isEmpty);
+  });
+
+  testWidgets(
+      'transcript loads on demand, searches, seeks and follows the current cue',
+      (tester) async {
+    var requests = 0;
+    final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
+      requests++;
+      handler.resolve(Response<String>(
+          requestOptions: options,
+          statusCode: 200,
+          data:
+              'WEBVTT\n\n00:00.000 --> 00:02.000\nOpening line\n\n22:18.000 --> 22:21.000\nGuest speaker'));
+    });
+    DioClient.instance.dio.interceptors.add(interceptor);
+    addTearDown(() => DioClient.instance.dio.interceptors.remove(interceptor));
+    await ArticleLocalDataSource().updateTranscripts(1, null, {
+      'https://test/B': 'https://test/B.vtt',
+      'https://test/Private': 'https://test/hidden'
+    });
+    expect((await db.select(db.feedItems).get()).last.transcriptUrl, isNull);
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.widgetWithText(SourceItem, t.podcasts));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(requests, 0);
+    await tester.tap(find.text(t.transcript));
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    expect(find.textContaining('Opening line'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), 'GUEST');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Opening line'), findsNothing);
+    final guest = find.textContaining('Guest speaker');
+    await tester.tap(guest);
+    await tester.pumpAndSettle();
+    expect(player.starts.single, point);
+    expect(tester.widget<Text>(guest).style!.fontWeight, FontWeight.w600);
+    await player.seekTo(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(guest).style!.fontWeight, FontWeight.w400);
+    await container.read(podcastControllerProvider.notifier).stop();
+    await tester.pumpAndSettle();
   });
 
   testWidgets(

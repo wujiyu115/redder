@@ -1028,6 +1028,18 @@ abstract class AppLocalizations {
   /// **'Highlight'**
   String get highlightText;
 
+  /// No description provided for @transcript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get transcript;
+
+  /// No description provided for @noTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript unavailable'**
+  String get noTranscript;
+
   /// No description provided for @addTimestamp.
   ///
   /// In en, this message translates to:

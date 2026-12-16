@@ -3038,6 +3038,25 @@ class MockArticleLocalDataSource extends _i1.Mock
       ) as _i12.Future<Map<(int, String), int>>);
 
   @override
+  _i12.Future<void> updateTranscripts(
+    int? feedId,
+    int? account,
+    Map<String, String>? links,
+  ) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #updateTranscripts,
+          [
+            feedId,
+            account,
+            links,
+          ],
+        ),
+        returnValue: _i12.Future<void>.value(),
+        returnValueForMissingStub: _i12.Future<void>.value(),
+      ) as _i12.Future<void>);
+
+  @override
   _i12.Future<_i4.FeedItem?> getById(
     int? id, {
     int? accountId,

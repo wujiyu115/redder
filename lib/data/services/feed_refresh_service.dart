@@ -145,6 +145,7 @@ class FeedRefreshService {
       // Process each parsed item (mutable DTO)
       final newItems = <FeedItemsCompanion>[];
       final seenUrls = <String>{};
+      final transcripts = <String,String>{};
       for (final item in result.items) {
         // Skip items with empty URL
         if (item.url.isEmpty) continue;
@@ -154,6 +155,7 @@ class FeedRefreshService {
 
         // Skip if already exists in database (deduplication by URL)
         if (existing.contains(item.url)) {
+          if (item.transcriptUrl != null) transcripts[item.url] = item.transcriptUrl!;
           continue;
         }
 
@@ -189,6 +191,10 @@ class FeedRefreshService {
       // Batch save new items (scoped to the feed's account for isolation)
       if (newItems.isNotEmpty) {
         await _articleDs.upsertAll(newItems, accountId: feed.accountId);
+      }
+
+      if (transcripts.isNotEmpty) {
+        await _articleDs.updateTranscripts(feed.id, feed.accountId, transcripts);
       }
 
       // Update feed metadata

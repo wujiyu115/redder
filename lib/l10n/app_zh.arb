@@ -166,6 +166,8 @@
 
   "search": "搜索",
   "highlightText": "划线",
+  "transcript": "逐字稿",
+  "noTranscript": "暂时无法读取逐字稿",
   "addTimestamp": "记录时间戳",
   "privateNote": "私人笔记",
   "editExcerpt": "编辑摘录",

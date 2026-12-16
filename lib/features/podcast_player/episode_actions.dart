@@ -19,6 +19,8 @@ import '../../shared/providers/account_provider.dart';
 import 'package:go_router/go_router.dart';
 import '../excerpts/excerpts.dart';
 import '../excerpts/article_selection.dart';
+import 'transcript.dart';
+import '../../shared/widgets/reeder_dialog.dart';
 import 'show_settings.dart';
 import 'episode_queue.dart';
 import 'podcast_controller.dart';
@@ -186,6 +188,13 @@ class EpisodeActions extends ConsumerWidget {
               }
             }),
           ])),
+      if (showChapters && item.transcriptUrl != null)
+        ReederButton.text(
+            label: text.transcript,
+            onPressed: () => ReederDialog.show<void>(
+                context: context,
+                builder: (_) =>
+                    TranscriptView(item: item, feedTitle: feedTitle))),
       if (marks != null && marks.isNotEmpty)
         ReederButton.text(
           label: '${text.myExcerpts} · ${marks.length}',

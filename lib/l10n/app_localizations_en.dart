@@ -527,6 +527,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get highlightText => 'Highlight';
 
   @override
+  String get transcript => 'Transcript';
+
+  @override
+  String get noTranscript => 'Transcript unavailable';
+
+  @override
   String get addTimestamp => 'Save timestamp';
 
   @override

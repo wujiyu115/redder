@@ -42,6 +42,7 @@ class FeedItems extends Table {
   /// JSON-serialized list of additional image URLs.
   TextColumn get imageUrls => text().nullable()();
   TextColumn get audioUrl => text().nullable()();
+  TextColumn get transcriptUrl => text().nullable()();
   TextColumn get videoUrl => text().nullable()();
   IntColumn get audioDuration => integer().nullable()();
   TextColumn get author => text().nullable()();

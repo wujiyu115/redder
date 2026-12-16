@@ -101,6 +101,17 @@ class ArticleLocalDataSource {
     return result;
   }
 
+  Future<void> updateTranscripts(int feedId, int? account, Map<String,String> links) async {
+    await _db.batch((batch) {
+      for (final entry in links.entries) {
+        batch.update(_db.feedItems, FeedItemsCompanion(transcriptUrl: Value(entry.value)),
+            where:(t)=>t.feedId.equals(feedId) & t.url.equals(entry.key) &
+                (account == null ? t.accountId.isNull() : t.accountId.equals(account)) &
+                (t.transcriptUrl.isNull() | t.transcriptUrl.equals(entry.value).not()));
+      }
+    });
+  }
+
   /// Gets a feed item by its ID.
   Future<FeedItem?> getById(int id, {int? accountId}) async {
     final query = _db.select(_db.feedItems)..where((t) => t.id.equals(id));

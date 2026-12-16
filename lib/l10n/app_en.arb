@@ -218,6 +218,8 @@
 
   "search": "Search",
   "highlightText": "Highlight",
+  "transcript": "Transcript",
+  "noTranscript": "Transcript unavailable",
   "addTimestamp": "Save timestamp",
   "privateNote": "Private note",
   "editExcerpt": "Edit excerpt",

@@ -13,6 +13,23 @@ void main() {
     ds = RssRemoteDataSource(client: mockClient);
   });
 
+  test(
+      'publisher transcript prefers timestamps, resolves links and skips unsupported data',
+      () async {
+    const url = 'https://example.com/feed';
+    when(mockClient.getString(url)).thenAnswer((_) async =>
+        '''<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel><title>Talk</title><link>https://example.com</link><description>News</description>
+      <item><title>First</title><link>https://example.com/one</link><enclosure url="one.mp3" length="300" type="audio/mpeg"/>
+      <podcast:transcript url="one.txt" type="text/plain"/><podcast:transcript url="one.vtt" type="text/vtt"/></item>
+      <item><title>Second</title><link>https://example.com/two</link><enclosure url="two.mp3" length="300" type="audio/mpeg"/>
+      <podcast:transcript url="file:///etc/example" type="text/vtt"/><podcast:transcript url="other" type="application/json"/></item>
+      </channel></rss>''');
+    final items = (await ds.fetchFeed(url)).items;
+    expect(items.first.toCompanion().transcriptUrl.value,
+        'https://example.com/one.vtt');
+    expect(items.last.transcriptUrl, isNull);
+  });
+
   group('Atom parsing', () {
     test('parses <published> date without throwing (regression)', () async {
       // AtomItem.published is a String in webfeed_plus; the code previously
@@ -61,8 +78,8 @@ void main() {
       final result = await ds.fetchFeed('https://example.com/atom2');
 
       expect(result.items, hasLength(1));
-      expect(result.items.first.publishedAt,
-          DateTime.utc(2024, 3, 16, 8, 0, 0));
+      expect(
+          result.items.first.publishedAt, DateTime.utc(2024, 3, 16, 8, 0, 0));
     });
   });
 

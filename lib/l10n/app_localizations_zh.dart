@@ -516,6 +516,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get highlightText => '划线';
 
   @override
+  String get transcript => '逐字稿';
+
+  @override
+  String get noTranscript => '暂时无法读取逐字稿';
+
+  @override
   String get addTimestamp => '记录时间戳';
 
   @override

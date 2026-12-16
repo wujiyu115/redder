@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:webfeed_plus/webfeed_plus.dart';
+import 'package:xml/xml.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/network/dio_client.dart';
@@ -47,6 +48,7 @@ class ParsedFeedItem {
   String? imageUrl;
   String? imageUrls;
   String? audioUrl;
+  String? transcriptUrl;
   String? videoUrl;
   int? audioDuration;
   String? author;
@@ -67,6 +69,7 @@ class ParsedFeedItem {
       imageUrl: Value(imageUrl),
       imageUrls: Value(imageUrls),
       audioUrl: Value(audioUrl),
+      transcriptUrl: Value(transcriptUrl),
       videoUrl: Value(videoUrl),
       audioDuration: Value(audioDuration),
       author: Value(author),
@@ -112,7 +115,54 @@ class RssRemoteDataSource {
   }
 
   /// Parses RSS 2.0 feed content.
+  Map<String, String> _transcripts(String content, String feedUrl) {
+    final links = <String, String>{};
+    if (!content.contains(':transcript')) return links;
+    try {
+      final base = Uri.parse(feedUrl);
+      for (final item in XmlDocument.parse(content).findAllElements('item')) {
+        final audio = item.getElement('enclosure')?.getAttribute('url');
+        if (audio == null) continue;
+        for (final child in item.childElements) {
+          if (child.name.local != 'transcript' ||
+              (child.name.prefix != 'podcast' &&
+                  child.namespaceUri !=
+                      'https://podcastindex.org/namespace/1.0')) {
+            continue;
+          }
+          final type =
+              child.getAttribute('type')?.split(';').first.trim().toLowerCase();
+          final link = child.getAttribute('url');
+          if (link == null ||
+              link.isEmpty ||
+              !const {
+                null,
+                'text/plain',
+                'text/vtt',
+                'application/srt',
+                'application/x-subrip',
+                'text/srt'
+              }.contains(type)) {
+            continue;
+          }
+          final uri = base.resolve(link);
+          if (uri.host.isEmpty ||
+              uri.userInfo.isNotEmpty ||
+              !(uri.isScheme('http') || uri.isScheme('https'))) {
+            continue;
+          }
+          links[audio] = uri.toString();
+          if (type != 'text/plain') break;
+        }
+      }
+    } catch (_) {
+      // Optional metadata must never prevent playback of the feed.
+    }
+    return links;
+  }
+
   FeedParseResult _parseRss(String content, String feedUrl) {
+    final transcripts = _transcripts(content, feedUrl);
     final rssFeed = RssFeed.parse(content);
 
     final feed = ParsedFeed()
@@ -138,6 +188,7 @@ class RssRemoteDataSource {
         final mimeType = rssItem.enclosure!.type ?? '';
         if (mimeType.startsWith('audio/')) {
           item.audioUrl = rssItem.enclosure!.url;
+          item.transcriptUrl = transcripts[item.audioUrl];
           item.contentType = ContentType.audio;
           feed.type = FeedType.podcast;
         } else if (mimeType.startsWith('video/')) {
@@ -194,9 +245,8 @@ class RssRemoteDataSource {
                 )
                 .href ??
             ''
-        ..author = entry.authors?.isNotEmpty == true
-            ? entry.authors!.first.name
-            : null
+        ..author =
+            entry.authors?.isNotEmpty == true ? entry.authors!.first.name : null
         ..publishedAt = DateTime.tryParse(entry.published ?? '') ??
             entry.updated ??
             DateTime.now();
@@ -211,9 +261,7 @@ class RssRemoteDataSource {
   int _parseDuration(String duration) {
     final parts = duration.split(':').map(int.tryParse).toList();
     if (parts.length == 3) {
-      return (parts[0] ?? 0) * 3600 +
-          (parts[1] ?? 0) * 60 +
-          (parts[2] ?? 0);
+      return (parts[0] ?? 0) * 3600 + (parts[1] ?? 0) * 60 + (parts[2] ?? 0);
     } else if (parts.length == 2) {
       return (parts[0] ?? 0) * 60 + (parts[1] ?? 0);
     }
