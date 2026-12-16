@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
+import '../history/usage_meter.dart';
 import '../excerpts/excerpts.dart';
 import 'auto_downloads.dart';
 import 'episode_queue.dart';
@@ -40,6 +41,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     with WidgetsBindingObserver {
   final Ref _ref;
   late final PodcastService _service;
+  late final UsageMeter _meter;
   StreamSubscription<PodcastPlayerState>? _stateSubscription;
   Timer? _ticker;
   ({int id, int? account, String url})? _episode;
@@ -154,6 +156,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   }
 
   PodcastController(this._ref) : super(const PodcastPlayerState()) {
+    _meter = _ref.read(usageMeterProvider);
     _service = _ref.read(podcastServiceProvider);
     WidgetsBinding.instance.addObserver(this);
     _ref.listen(accountSwitchProvider, (_, account) {
@@ -205,6 +208,11 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       final previous = state.status;
       final playing = state.isPlaying;
       state = playerState;
+      if (state.isPlaying && _episode != null && _feedId != null) {
+        _meter.start(this, _episode!.account, _feedId!, listening: true);
+      } else {
+        unawaited(_meter.stop(this));
+      }
       if (state.isPlaying) {
         if (!_started && _episode != null) {
           _started = true;
@@ -221,7 +229,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
               unawaited(_service.seekTo(state.duration));
             }
           }
-          if (timer.tick % 20 == 0) unawaited(_save());
+          if (timer.tick % 20 == 0) {
+            unawaited(_meter.stop(this, resume: state.isPlaying));
+            unawaited(_save());
+          }
         });
       } else {
         _ticker?.cancel();
@@ -252,6 +263,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   @override
   void dispose() {
+    unawaited(_meter.stop(this));
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _sleepTimer?.cancel();
@@ -305,6 +317,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       return;
     }
     if (_episode != null) {
+      unawaited(_meter.stop(this));
       setSleepTimer(null);
       await _save();
       if (!mounted || generation != _generation) return;
@@ -435,6 +448,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Stops playback.
   Future<void> stop() async {
+    unawaited(_meter.stop(this));
     setSleepTimer(null);
     final generation = ++_generation;
     _ticker?.cancel();

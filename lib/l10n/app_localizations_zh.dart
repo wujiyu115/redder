@@ -56,6 +56,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get showFeedIcons => '显示订阅源图标';
 
   @override
+  String get usageStats => '读听统计';
+
+  @override
+  String get byDay => '按日';
+
+  @override
+  String get byWeek => '按周';
+
+  @override
+  String get listening => '收听';
+
+  @override
+  String get clearUsageHint => '清除当前账户的读听统计？历史、收藏和进度都会保留。';
+
+  @override
   String get reading => '阅读';
 
   @override
@@ -273,7 +288,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、摘录和笔记、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、摘录和笔记、读听统计、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';

@@ -19,6 +19,7 @@ import '../../features/settings/add_account_page.dart';
 import '../../features/settings/service_login_page.dart';
 import '../../features/settings/edit_account_page.dart';
 import '../../features/excerpts/excerpts_page.dart';
+import '../../features/history/usage_page.dart';
 import '../../features/history/history_page.dart';
 import '../../features/search/search_page.dart';
 import '../../data/models/search_options.dart';
@@ -203,6 +204,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'excerpts',
             pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage()),
+          ),
+          GoRoute(
+            path: 'usage',
+            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const UsagePage()),
           ),
           GoRoute(
             path: 'history',

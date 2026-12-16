@@ -27,6 +27,8 @@ class HistoryPage extends ConsumerWidget {
           showBackButton: true,
           onBack: () => context.pop(),
           actions: [
+            ReederButton.icon(label: text.usageStats, icon: const Icon(CupertinoIcons.chart_bar),
+                onPressed: () => context.push('/usage')),
             if (history.asData?.value.$2.isNotEmpty == true)
               ReederButton.icon(
                   label: text.clearReadingHistory,

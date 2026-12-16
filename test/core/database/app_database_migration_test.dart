@@ -639,6 +639,21 @@ void main() {
     expect(row.read<String>('labels'),isEmpty);
   });
 
+  test('v31 starts usage totals empty and preserves read and starred state', () async {
+    final file = File('${tempDir.path}/usage.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER delete_account_usage');
+    await legacy.customStatement('DROP TABLE usage_totals');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,is_read,is_starred,published_at,fetched_at,created_at) VALUES(1,'old','url',1,1,1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 31');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect(await db.customSelect('SELECT * FROM usage_totals').get(),isEmpty);
+    final article=await db.select(db.feedItems).getSingle();
+    expect(article.isRead && article.isStarred,isTrue);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

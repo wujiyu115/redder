@@ -57,6 +57,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get showFeedIcons => 'Show Feed Icons';
 
   @override
+  String get usageStats => 'Reading & listening';
+
+  @override
+  String get byDay => 'Day';
+
+  @override
+  String get byWeek => 'Week';
+
+  @override
+  String get listening => 'Listening';
+
+  @override
+  String get clearUsageHint =>
+      'Clear this account’s statistics? History, favorites and progress will stay.';
+
+  @override
   String get reading => 'Reading';
 
   @override
@@ -280,7 +296,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';

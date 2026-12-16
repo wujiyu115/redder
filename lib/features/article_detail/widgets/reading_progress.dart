@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../history/usage_meter.dart';
 import '../reading_store.dart';
 
 /// Tracks user scrolling independently of the article's read flag.
@@ -30,7 +31,31 @@ class ReadingProgress extends ConsumerStatefulWidget {
   ConsumerState<ReadingProgress> createState() => _ReadingProgressState();
 }
 
-class _ReadingProgressState extends ConsumerState<ReadingProgress> {
+class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsBindingObserver {
+  late final _meter = ref.read(usageMeterProvider);
+  bool _current = false;
+  bool _resumed = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _current = ModalRoute.isCurrentOf(context) ?? true;
+    _trackReading();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+    _trackReading();
+  }
+
+  void _trackReading() {
+    if (_current && _resumed) {
+      _meter.start(this, widget.article.accountId, widget.article.feedId);
+    } else {
+      unawaited(_meter.stop(this));
+    }
+  }
   static const _log = AppLogger('ReadingProgress');
   late final _store = ref.read(readingStoreProvider);
   final _fraction = ValueNotifier(0.0);
@@ -44,6 +69,7 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
   }
 
@@ -69,6 +95,8 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_meter.stop(this));
     _fraction.dispose();
     super.dispose();
   }

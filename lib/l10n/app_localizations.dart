@@ -188,6 +188,36 @@ abstract class AppLocalizations {
   /// **'Show Feed Icons'**
   String get showFeedIcons;
 
+  /// No description provided for @usageStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading & listening'**
+  String get usageStats;
+
+  /// No description provided for @byDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get byDay;
+
+  /// No description provided for @byWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get byWeek;
+
+  /// No description provided for @listening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get listening;
+
+  /// No description provided for @clearUsageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear this account’s statistics? History, favorites and progress will stay.'**
+  String get clearUsageHint;
+
   /// No description provided for @reading.
   ///
   /// In en, this message translates to:
@@ -611,7 +641,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading history, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.

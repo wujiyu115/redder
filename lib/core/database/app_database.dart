@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 31;
+  int get schemaVersion => 32;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -88,6 +88,7 @@ class AppDatabase extends _$AppDatabase {
           await _createArticleCache();
           await _createDownloads();
           await _createExcerpts();
+          await _createUsage();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -329,8 +330,19 @@ class AppDatabase extends _$AppDatabase {
           if (from < 29) await _createExcerpts();
           if (from == 29) await _addTimestamps();
           if (from >= 29 && from < 31) await _addExcerptTags();
+          if (from < 32) await _createUsage();
         },
       );
+
+  Future<void> _createUsage() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS usage_totals(
+      scope INTEGER NOT NULL, feed_id INTEGER NOT NULL, day TEXT NOT NULL,
+      read_ms INTEGER NOT NULL DEFAULT 0, listen_ms INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(scope,feed_id,day))''');
+    if (await customSelect("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_accounts'").getSingleOrNull() == null) return;
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_account_usage AFTER DELETE ON sync_accounts
+      BEGIN DELETE FROM usage_totals WHERE scope=OLD.id; END''');
+  }
 
   Future<void> _createExcerpts() async {
     await customStatement('''CREATE TABLE IF NOT EXISTS excerpts(
@@ -540,6 +552,7 @@ class AppDatabase extends _$AppDatabase {
   /// Use with caution - this is irreversible.
   Future<void> clearAll() async {
     await transaction(() async {
+      await customStatement('DELETE FROM usage_totals');
       await customStatement('DELETE FROM excerpts');
       await delete(homeEntries).go();
       await delete(feedItems).go();
