@@ -82,6 +82,34 @@ void main() {
     await tap(tester, remove ? text.unpin : text.pinToHome);
   }
 
+  testWidgets('collapsing at the bottom keeps the tapped header in place',
+      (tester) async {
+    await open(tester);
+    tester.view.physicalSize = const Size(360, 568);
+    await tester.pumpAndSettle();
+    final position =
+        tester.state<ScrollableState>(find.byType(Scrollable)).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final header = text.feeds.toUpperCase();
+    final top = tester.getTopLeft(find.text(header));
+    final bottom = position.pixels;
+    expect(bottom, greaterThan(0));
+    for (final expanded in [false, true, false]) {
+      await tap(tester, header);
+      expect(find.text('Tech'), expanded ? findsOneWidget : findsNothing);
+      expect(tester.getTopLeft(find.text(header)), top);
+      expect(position.pixels, bottom);
+    }
+    // Bouncing past the end must not extend the temporary space.
+    position.jumpTo(bottom + 42);
+    await tester.pumpAndSettle();
+    expect(position.maxScrollExtent, bottom);
+    position.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(position.maxScrollExtent, lessThan(bottom));
+  });
+
   testWidgets('folder toggles keep resume rows and unread queries stable',
       (tester) async {
     await db.into(db.readingPositions).insert(const ReadingPosition(

@@ -328,16 +328,35 @@ class SourceListPage extends ConsumerWidget {
       ),
       if (expanded(HomeSection.filters))
         for (final filter in state.filters) filterRow(filter),
-      const _SourceRow.bottomPadding(),
     ];
 
-    return ListView.builder(
+    return CustomScrollView(
       // The empty library moves Add Feed above the reading shortcuts.
       key: ValueKey((state.accountId, hasFeeds)),
-      padding: EdgeInsets.zero,
-      itemCount: rows.length,
-      itemBuilder: (context, index) =>
-          _buildRow(context, ref, rows[index], state, theme, layout.showCounts),
+      slivers: [
+        SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, index) => _buildRow(
+              context, ref, rows[index], state, theme, layout.showCounts),
+        ),
+        // Keep the tapped header still when collapsing near the bottom. The
+        // extra space shrinks as the user scrolls back toward the top.
+        SliverLayoutBuilder(builder: (context, constraints) {
+          final position = Scrollable.of(context).position;
+          final overscroll = position.hasContentDimensions &&
+                  position.pixels > position.maxScrollExtent
+              ? position.pixels - position.maxScrollExtent
+              : 0.0;
+          final space = constraints.remainingPaintExtent - overscroll;
+          return SliverToBoxAdapter(
+            child: SizedBox(
+              height: space > AppDimensions.spacingXXL
+                  ? space
+                  : AppDimensions.spacingXXL,
+            ),
+          );
+        }),
+      ],
     );
   }
 
@@ -454,9 +473,6 @@ class SourceListPage extends ConsumerWidget {
           onTap: row.onTap,
           onLongPressAt: row.onLongPressAt,
         );
-
-      case _SourceRowType.bottomPadding:
-        return const SizedBox(height: AppDimensions.spacingXXL);
     }
   }
 
@@ -1211,8 +1227,6 @@ class _SourceRow {
           onTap: onTap,
           onLongPressAt: onLongPressAt,
         );
-  const _SourceRow.bottomPadding()
-      : this._(type: _SourceRowType.bottomPadding);
 }
 
 enum _SourceRowType {
@@ -1224,7 +1238,6 @@ enum _SourceRowType {
   feed,
   tag,
   filter,
-  bottomPadding,
 }
 
 /// A dialog content widget that owns and disposes its own
