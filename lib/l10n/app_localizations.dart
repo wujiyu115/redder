@@ -611,7 +611,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, reading history, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading history, unsynced changes and settings. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.
@@ -991,6 +991,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search'**
   String get search;
+
+  /// No description provided for @highlightText.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight'**
+  String get highlightText;
+
+  /// No description provided for @privateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Private note'**
+  String get privateNote;
+
+  /// No description provided for @myExcerpts.
+  ///
+  /// In en, this message translates to:
+  /// **'My excerpts'**
+  String get myExcerpts;
+
+  /// No description provided for @removeExcerpt.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this excerpt and note? The original stays unchanged.'**
+  String get removeExcerpt;
 
   /// No description provided for @findInArticle.
   ///

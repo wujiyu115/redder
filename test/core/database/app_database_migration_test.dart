@@ -593,6 +593,20 @@ void main() {
     expect(show.cleanPlayed, isFalse);
   });
 
+  test('v28 adds empty private excerpts without modifying the source article', () async {
+    final file = File('${tempDir.path}/excerpts.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER delete_account_excerpts');
+    await legacy.customStatement('DROP TABLE excerpts');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,content,published_at,fetched_at,created_at) VALUES(1,'old','url','old text',1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 28');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.select(db.feedItems).getSingle()).content,'old text');
+    expect(await db.customSelect('SELECT * FROM excerpts').get(),isEmpty);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

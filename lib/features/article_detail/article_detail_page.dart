@@ -18,6 +18,8 @@ import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../article_list/article_list_controller.dart';
+import '../excerpts/excerpts.dart';
+import '../excerpts/article_selection.dart';
 import '../history/reading_history.dart';
 import '../image_viewer/image_viewer_page.dart';
 import '../podcast_player/episode_actions.dart';
@@ -69,6 +71,23 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   late String? _query = widget.findText;
   Timer? _debounce;
   ArticleMatches? _matches;
+  List<Excerpt>? _highlights;
+  String? _markedSource;
+  (String, String?)? _marked;
+  int? _target;
+
+  Future<void> _chooseExcerpt(ArticleDetailState state, List<Excerpt> entries) async {
+    final entry = await chooseHighlight(context, ref, entries);
+    if (entry == null || !mounted) return;
+    if (entry.reader != state.isReaderView) {
+      await ref.read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier).toggleReaderView();
+      if (!mounted) return;
+    }
+    setState(() {
+      _target = entry.id;
+      _markedSource = null;
+    });
+  }
 
   void _moveHit(int delta) {
     final matches = _matches!;
@@ -294,6 +313,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
     }
     final matches = _matches;
+    final highlights = resolveMediaKind(state.article) == MediaKind.article
+        ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
+        : const <Excerpt>[];
+    if (content != _markedSource || highlights != _highlights) {
+      _highlights = highlights;
+      _markedSource = content;
+      _marked = markedArticle(content, highlights, _target);
+      if (_target != null && _marked!.$2 == null && !state.isReaderLoading && highlights.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ReederToast.show(context, l10n.noArticleHit);
+        });
+      }
+      _target = null;
+    }
     return Column(
       children: [
         if (matches != null) ArticleFindBar(
@@ -332,17 +365,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxContentWidth + AppDimensions.pagePaddingH * 2),
-                          child: ArticleHeader(
+                          child: SelectionContainer.disabled(child: ArticleHeader(
                             article: state.article,
                             markedTitle: matches?.markedTitle,
                             feedTitle: state.feedTitle,
                             feedIconUrl: state.feedIconUrl,
                             onOpenOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
-                          ),
+                          )),
                         ),
                       ),
                     ),
 
+                    if (matches == null && highlights.isNotEmpty)
+                      SliverToBoxAdapter(child: ReederButton.text(label: '${l10n.myExcerpts} · ${highlights.length}',
+                        onPressed: () => _chooseExcerpt(state, highlights))),
                     if (hasOriginal && !state.isReaderView && resolveMediaKind(state.article) == MediaKind.article)
                       SliverToBoxAdapter(child: ReaderSuggestion(
                         item: state.article,
@@ -366,8 +402,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         data: contentTheme,
                         child: ArticleContentView(
                           key: _bodyKey,
-                          content: matches?.content ?? content,
-                          findAnchor: matches != null && matches.count > 0 && !matches.inTitle ? matches.anchor : null,
+                          content: matches?.content ?? _marked!.$1,
+                          findAnchor: matches == null ? _marked!.$2 : matches.count > 0 && !matches.inTitle ? matches.anchor : null,
                           onAnchorMiss: () => ReederToast.show(context, l10n.noArticleHit),
                           fontSize: state.fontSize,
                           lineHeight: state.lineHeight,
@@ -401,10 +437,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 return ReadingProgress(
                   article: state.article,
                   controller: _scrollController,
-                  finding: matches != null,
+                  finding: matches != null || _marked!.$2 != null,
                   readerView: state.isReaderView,
                   bodyKey: _bodyKey,
-                  child: view,
+                  child: ArticleSelection(item: state.article, reader: state.isReaderView, bodyKey: _bodyKey, child: view),
                 );
               },
             ),

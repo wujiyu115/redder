@@ -70,7 +70,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 28;
+  int get schemaVersion => 29;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,6 +87,7 @@ class AppDatabase extends _$AppDatabase {
           await _createFavoriteDates();
           await _createArticleCache();
           await _createDownloads();
+          await _createExcerpts();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -325,8 +326,20 @@ class AppDatabase extends _$AppDatabase {
               if (!names.contains(column.$name)) await m.addColumn(podcastPreferences, column);
             }
           }
+          if (from < 29) await _createExcerpts();
         },
       );
+
+  Future<void> _createExcerpts() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS excerpts(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, scope INTEGER NOT NULL, article_id INTEGER NOT NULL,
+      title TEXT NOT NULL, source TEXT NOT NULL, url TEXT NOT NULL, quote TEXT NOT NULL,
+      context TEXT NOT NULL, note TEXT NOT NULL, reader INTEGER NOT NULL, saved_ms INTEGER NOT NULL)''');
+    await customStatement('CREATE INDEX IF NOT EXISTS excerpts_article ON excerpts(scope, article_id)');
+    if (await customSelect("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_accounts'").getSingleOrNull() == null) return;
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_account_excerpts AFTER DELETE ON sync_accounts
+        BEGIN DELETE FROM excerpts WHERE scope=OLD.id; END''');
+  }
 
   Future<void> _createDownloads() async {
     await customStatement('''CREATE TABLE IF NOT EXISTS episode_downloads(
@@ -508,6 +521,7 @@ class AppDatabase extends _$AppDatabase {
   /// Use with caution - this is irreversible.
   Future<void> clearAll() async {
     await transaction(() async {
+      await customStatement('DELETE FROM excerpts');
       await delete(homeEntries).go();
       await delete(feedItems).go();
       await delete(taggedItems).go();

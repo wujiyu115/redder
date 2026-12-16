@@ -273,7 +273,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、摘录和笔记、阅读历史、未同步的更改和设置。此操作无法撤销。';
 
   @override
   String get cancel => '取消';
@@ -496,6 +496,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get search => '搜索';
+
+  @override
+  String get highlightText => '划线';
+
+  @override
+  String get privateNote => '私人笔记';
+
+  @override
+  String get myExcerpts => '我的摘录';
+
+  @override
+  String get removeExcerpt => '删除这条摘录和笔记？原文不会改变。';
 
   @override
   String get findInArticle => '文内查找';

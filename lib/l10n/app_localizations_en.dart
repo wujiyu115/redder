@@ -280,7 +280,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading history, unsynced changes and settings. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';
@@ -506,6 +506,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get search => 'Search';
+
+  @override
+  String get highlightText => 'Highlight';
+
+  @override
+  String get privateNote => 'Private note';
+
+  @override
+  String get myExcerpts => 'My excerpts';
+
+  @override
+  String get removeExcerpt =>
+      'Delete this excerpt and note? The original stays unchanged.';
 
   @override
   String get findInArticle => 'Find in article';

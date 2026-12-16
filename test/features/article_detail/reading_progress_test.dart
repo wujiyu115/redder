@@ -11,6 +11,8 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
+import 'package:reeder/features/excerpts/excerpts.dart';
+import 'package:reeder/features/excerpts/article_selection.dart';
 import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -158,6 +160,73 @@ void main() {
     await tester.tap(find.bySemanticsLabel(text.readerView));
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);
+  });
+
+  testWidgets(
+      'long press text to add a private note, reopen, navigate and delete it',
+      (tester) async {
+    final story = await insert(
+        'Highlights', '<p>Selected paragraph</p><p>Original ending.</p>');
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await open(tester, story);
+    final paragraph =
+        find.textContaining('Selected paragraph', findRichText: true);
+    await tester
+        .longPressAt(tester.getTopLeft(paragraph) + const Offset(25, 12));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.privateNote));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'personal');
+    await tester.tap(find.text(text.save));
+    await tester.pumpAndSettle();
+    final entry = await db.customSelect('SELECT * FROM excerpts').getSingle();
+    expect(entry.read<String>('note'), 'personal');
+    expect(entry.read<String>('quote'), 'Selected');
+    expect(entry.read<String>('context'), contains('paragraph'));
+    container.read(appRouterProvider).pop();
+    await tester.pumpAndSettle();
+    await open(tester, story);
+    final button = find.text('${text.myExcerpts} · 1');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('personal'));
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(text.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.delete));
+    await tester.pumpAndSettle();
+    expect(await db.customSelect('SELECT * FROM excerpts').get(), isEmpty);
+    expect(
+        (await (db.select(db.feedItems)..where((a) => a.id.equals(story)))
+                .getSingle())
+            .content,
+        '<p>Selected paragraph</p><p>Original ending.</p>');
+  });
+
+  test(
+      'excerpt keeps its snapshot after removal and matches the original paragraph across markup',
+      () async {
+    final item = await db.select(db.feedItems).getSingle();
+    await saveHighlight(item, 'reading', 'Second reading', 'remember', false);
+    final entries = await container.read(excerptsProvider((null, id)).future);
+    expect((await container.read(excerptsProvider((3, id)).future)), isEmpty);
+    final entry = entries.single;
+    final marked = markedArticle(
+        '<p>First reading</p><p>Second re<b>ading</b></p>', entries, entry.id);
+    expect(marked.$1, startsWith('<p>First reading</p>'));
+    expect(marked.$2, isNotNull);
+    expect(markedArticle('<p>Changed</p>', entries, entry.id).$2, isNull);
+    await db.delete(db.feedItems).go();
+    expect(
+        (await db.customSelect('SELECT * FROM excerpts').getSingle())
+            .read<String>('quote'),
+        'reading');
+    await db.clearAll();
+    expect(await db.customSelect('SELECT * FROM excerpts').get(), isEmpty);
   });
 
   for (final enable in [false, true]) {
