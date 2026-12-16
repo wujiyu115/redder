@@ -377,6 +377,13 @@ class ArticleListController
     if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
   }
 
+  ContentType? get _contentType => switch (timelineId) {
+    'articles' => ContentType.article,
+    'podcasts' => ContentType.audio,
+    'videos' => ContentType.video,
+    _ => null,
+  };
+
   /// Marks all articles in the current timeline as read (with remote sync).
   Future<bool> markAllAsRead() async {
     _log.info('markAllAsRead: timelineId=$timelineId');
@@ -386,7 +393,8 @@ class ArticleListController
         accountId == null ? 0 : await queue.getQueueSize(accountId);
     try {
       if (!mounted) return false;
-      if (accountId == null || readingLength != null || timelineId == 'recent' ||
+      if (accountId == null || _contentType != null ||
+          readingLength != null || timelineId == 'recent' ||
           _ref.read(timelineSinceProvider) != null ||
           SmartList.from(timelineId) != null || timelineId.startsWith('filter_')) {
         // Limit remote read updates to IDs inside the visible scope.
@@ -436,17 +444,6 @@ class ArticleListController
               _syncBridge.markFeedAsReadWithSync(feed.id, accountId: accountId),
           ]);
         }
-      } else if (timelineId == 'articles' ||
-          timelineId == 'podcasts' ||
-          timelineId == 'videos') {
-        // Scope mark-all-read to this content type only — the account-wide
-        // markAllAsRead(accountId:) would nuke unread state across every
-        // timeline. markAllAsRead accepts the timeline name directly.
-        // Local-only (no remote content-type sync); matches prior behavior.
-        await _articleRepo.markAllAsRead(
-          accountId: accountId,
-          contentType: timelineId,
-        );
       } else if (timelineId.startsWith('tag_')) {
         final tagId = int.tryParse(timelineId.substring(4));
         if (tagId != null) {
@@ -505,12 +502,7 @@ class ArticleListController
       since = readSince;
     }
     final hideRead = _ref.read(hideReadArticlesProvider);
-    final contentType = switch (timelineId) {
-      'articles' => ContentType.article,
-      'podcasts' => ContentType.audio,
-      'videos' => ContentType.video,
-      _ => null,
-    };
+    final contentType = _contentType;
     List<int>? feedIds;
     if (timelineId.startsWith('feed_')) {
       final feedId = int.tryParse(timelineId.substring(5));

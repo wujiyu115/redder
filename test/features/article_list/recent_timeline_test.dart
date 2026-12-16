@@ -1,10 +1,14 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/models/feed_item.dart';
+import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
@@ -379,6 +383,62 @@ void main() {
     expect(await container.read(recentUnreadCountProvider.future), 0);
     await tester.pumpAndSettle();
   });
+
+  for (final (timeline, type) in [
+    ('articles', ContentType.article),
+    ('podcasts', ContentType.audio),
+    ('videos', ContentType.video),
+  ]) {
+    testWidgets('$timeline mark all queues only matching unread remote IDs',
+        (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+        (_) async => ['none'],
+      );
+      final account =
+          await db.into(db.syncAccounts).insert(SyncAccountsCompanion.insert(
+                serviceType: SyncServiceType.reader.index,
+                isActive: const Value(true),
+                createdAt: now,
+              ));
+      final ids = [
+        for (var i = 0; i < 201; i++)
+          await add('Item $i', now, account: account, type: type),
+      ];
+      final read =
+          await add('Read', now, account: account, type: type, read: true);
+      final other = await add('Other type', now,
+          account: account,
+          type: type == ContentType.audio
+              ? ContentType.article
+              : ContentType.audio);
+      await add('Other account', now, account: 2, type: type);
+      for (final id in [...ids, read, other]) {
+        await db.into(db.remoteIdMappings).insert(
+            RemoteIdMappingsCompanion.insert(
+                accountId: account,
+                localType: 'article',
+                localId: id,
+                remoteId: 'remote-$id'));
+      }
+      final list = articleListControllerProvider(timeline);
+      container.listen(sourceListControllerProvider, (_, __) {});
+      container.listen(list, (_, __) {});
+      await tester.pumpAndSettle();
+      expect(await container.read(list.notifier).markAllAsRead(), isTrue);
+      final queued = await db.select(db.syncQueueItems).get();
+      expect(queued, hasLength(2));
+      expect(
+          queued.every((q) => q.accountId == account && q.action == 'markRead'),
+          isTrue);
+      expect(queued.expand((q) => jsonDecode(q.itemIds) as List),
+          unorderedEquals(ids.map((id) => 'remote-$id')));
+      final rows = await db.select(db.feedItems).get();
+      expect(rows.where((row) => !row.isRead).map((row) => row.title),
+          unorderedEquals(['Other type', 'Other account']));
+      await tester.pumpAndSettle();
+    });
+  }
 
   testWidgets('bulk read excludes both aged-out items and newly eligible items',
       (tester) async {
