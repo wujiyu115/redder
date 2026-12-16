@@ -22,6 +22,12 @@ void main() {
 
   tearDown(() => interceptors.remove(response));
 
+  test('verification pages fall back to RSS even when wrapped in an article', () async {
+    page = '<title>Just a moment...</title><article>Verify you are human</article>';
+    final result = await ReaderViewService().extractContent('https://test/article',fallbackContent:'<p>RSS</p>');
+    expect(result,'<p>RSS</p>');
+  });
+
   test('extracts the story body and removes nested recommendation cards',
       () async {
     final paragraph =

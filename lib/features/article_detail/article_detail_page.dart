@@ -22,6 +22,7 @@ import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_header.dart';
+import 'widgets/reader_suggestion.dart';
 import 'widgets/reading_progress.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
@@ -289,6 +290,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
+                    if (hasOriginal && !state.isReaderView && resolveMediaKind(state.article) == MediaKind.article)
+                      SliverToBoxAdapter(child: ReaderSuggestion(
+                        item: state.article,
+                        onEnabled: () => ref.read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier).toggleReaderView(),
+                      )),
                     if (resolveMediaKind(state.article) == MediaKind.audio)
                       SliverToBoxAdapter(child: EpisodeActions(
                         item: state.article,

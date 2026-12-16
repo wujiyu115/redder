@@ -706,6 +706,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readerView => 'Reader View';
 
   @override
+  String get readerSuggestion =>
+      'This feed often provides only summaries. Auto Reader View requests the full article from the publisher when you open it.';
+
+  @override
+  String get enableReader => 'Enable for this feed';
+
+  @override
+  String get ignoreReader => 'Don’t suggest again';
+
+  @override
   String get autoReaderView => 'Auto Reader View';
 
   @override

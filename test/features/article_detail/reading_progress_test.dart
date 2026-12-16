@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
+import 'package:reeder/core/network/dio_client.dart';
+import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,6 +58,67 @@ void main() {
   Future<void> open(WidgetTester tester, int itemId) async {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
+  }
+
+  for (final enable in [false, true]) {
+    testWidgets('reader suggestion waits for consent, enable=$enable',
+        (tester) async {
+      final response = Completer<String>();
+      var calls = 0;
+      final interceptor =
+          InterceptorsWrapper(onRequest: (options, handler) async {
+        calls++;
+        handler.resolve(Response<String>(
+            requestOptions: options,
+            data: await response.future,
+            statusCode: 200));
+      });
+      DioClient.instance.dio.interceptors.add(interceptor);
+      addTearDown(
+          () => DioClient.instance.dio.interceptors.remove(interceptor));
+      final summaries = [
+        for (var i = 0; i < 4; i++)
+          await insert('Post$i', '<p>Brief summary…</p>')
+      ];
+      await start(tester);
+      final text =
+          AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+      await open(tester, summaries.last);
+      expect(calls, 0);
+      expect(find.text(text.readerSuggestion), findsOneWidget);
+      await tester
+          .tap(find.text(enable ? text.enableReader : text.ignoreReader));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect((await db.select(db.feeds).getSingle()).autoReaderView, enable);
+      expect(calls, enable ? 1 : 0);
+      final current =
+          articleDetailControllerProvider((summaries.last, 'feed_1'));
+      expect(container.read(current).requireValue.displayContent,
+          contains('Brief summary'));
+      if (enable) {
+        expect(container.read(current).requireValue.isReaderLoading, isTrue);
+        container.read(appRouterProvider).pop();
+        await tester.pumpAndSettle();
+        await db.customStatement('UPDATE feeds SET auto_reader_view=0');
+        await open(tester, summaries.first);
+        response.complete('<article><p>Previous post</p></article>');
+        await tester.pumpAndSettle();
+        expect(
+            container
+                .read(articleDetailControllerProvider(
+                    (summaries.first, 'feed_1')))
+                .requireValue
+                .readerContent,
+            isNull);
+      } else {
+        container.read(appRouterProvider).pop();
+        await tester.pumpAndSettle();
+        await open(tester, summaries.first);
+        expect(calls, 0);
+      }
+      expect(find.text(text.readerSuggestion), findsNothing);
+    });
   }
 
   testWidgets(

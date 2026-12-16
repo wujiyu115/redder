@@ -47,7 +47,15 @@ class ReaderViewService {
   }
 
   String? _extractMainContent(String html, String? articleTitle) {
-    final body = html_parser.parse(html).body!;
+    final document = html_parser.parse(html);
+    final body = document.body!;
+    final challenge = RegExp(r'just a moment|verify (that )?you are human|security verification|安全验证|人机验证', caseSensitive: false);
+    if (challenge.hasMatch(document.querySelector('title')?.text ?? '') ||
+        body.querySelector('#challenge-form, #cf-challenge-running') != null ||
+        (body.querySelector('article, main') == null &&
+            body.querySelector('.g-recaptcha, form[action*="captcha"]') != null)) {
+      return null;
+    }
     _removeClutter(body);
 
     final article = body.querySelector('article');

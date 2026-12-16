@@ -694,6 +694,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readerView => '阅读视图';
 
   @override
+  String get readerSuggestion => '这个订阅源经常只提供摘要。开启自动阅读视图后，打开文章时会向原站请求全文。';
+
+  @override
+  String get enableReader => '为此源开启';
+
+  @override
+  String get ignoreReader => '不再提示';
+
+  @override
   String get autoReaderView => '自动阅读视图';
 
   @override

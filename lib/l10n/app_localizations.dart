@@ -1382,6 +1382,24 @@ abstract class AppLocalizations {
   /// **'Reader View'**
   String get readerView;
 
+  /// No description provided for @readerSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'This feed often provides only summaries. Auto Reader View requests the full article from the publisher when you open it.'**
+  String get readerSuggestion;
+
+  /// No description provided for @enableReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable for this feed'**
+  String get enableReader;
+
+  /// No description provided for @ignoreReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t suggest again'**
+  String get ignoreReader;
+
   /// No description provided for @autoReaderView.
   ///
   /// In en, this message translates to:
