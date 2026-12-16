@@ -11,6 +11,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/services/article_prefetch.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -84,6 +85,18 @@ class DataSettingsPage extends ConsumerWidget {
                   },
                   onChanged: notifier.setContentExpiryDays,
                 ),
+                if (ref.watch(activeAccountIdProvider) case AsyncData(value: final account))
+                  SettingsPicker<int>(
+                    title: l10n.wifiPrefetch,
+                    subtitle: l10n.wifiPrefetchHint,
+                    value: ref.watch(prefetchLimitProvider(account)).asData?.value ?? 0,
+                    options: const [0, 10, 25, 50],
+                    label: (n) => n == 0 ? l10n.never : l10n.prefetchCount(n),
+                    onChanged: (n) async {
+                      await setPrefetchLimit(account, n);
+                      if (context.mounted) ref.invalidate(prefetchLimitProvider(account));
+                    },
+                  ),
                 SettingsToggle(
                   title: l10n.cacheImages,
                   subtitle: l10n.cacheImagesDesc,

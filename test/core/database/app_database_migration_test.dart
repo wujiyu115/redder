@@ -542,6 +542,23 @@ void main() {
     expect((await db.select(db.feedItems).get()).singleWhere((i) => i.isStarred).feedId,1);
   });
 
+  test('v25 upgrades with an empty article cache and preserves feed content', () async {
+    final file = File('${tempDir.path}/prefetch.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER delete_article_cache');
+    await legacy.customStatement('DROP TABLE article_cache');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,content,published_at,fetched_at,created_at) VALUES(1,'old','url','rss',1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 25');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect((await db.select(db.feedItems).getSingle()).content,'rss');
+    expect(await db.customSelect('SELECT * FROM article_cache').get(),isEmpty);
+    await db.customStatement("INSERT INTO article_cache VALUES(1,'cached')");
+    await db.delete(db.feedItems).go();
+    expect(await db.customSelect('SELECT * FROM article_cache').get(),isEmpty);
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

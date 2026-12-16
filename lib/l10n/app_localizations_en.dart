@@ -194,6 +194,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentExpiryDesc => 'Automatically hide old articles';
 
   @override
+  String get wifiPrefetch => 'Preload over Wi-Fi';
+
+  @override
+  String get wifiPrefetchHint =>
+      'Fetch text from original sites and cache images if enabled. Prioritize Later, favorites and pinned feeds.';
+
+  @override
+  String prefetchCount(int count) {
+    return '$count articles';
+  }
+
+  @override
   String get cacheImages => 'Cache Images';
 
   @override

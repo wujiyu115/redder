@@ -8,6 +8,8 @@ import '../../data/models/app_settings_helpers.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/tag_repository.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import '../../data/services/article_prefetch.dart';
 import '../../data/services/reader_view_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
@@ -88,7 +90,16 @@ class ArticleDetailController
       final bionicReading = settings?.bionicReading ?? false;
 
       // Check if auto reader view is enabled for this feed
-      final isAutoReader = feed?.autoReaderView ?? false;
+      final saved = await cachedArticle(article);
+      var isAutoReader = feed?.autoReaderView ?? false;
+      if (saved != null && !isAutoReader) {
+        try {
+          isAutoReader = (await Connectivity().checkConnectivity()).contains(ConnectivityResult.none);
+        } catch (_) {
+          // The Reader button still opens the cached copy on unsupported platforms.
+        }
+      }
+      if (!mounted) return;
 
       state = AsyncValue.data(ArticleDetailState(
         article: article,
@@ -99,14 +110,14 @@ class ArticleDetailController
         laterTagId: tagInfo.laterTagId,
         bookmarksTagId: tagInfo.bookmarksTagId,
         isReaderView: isAutoReader,
-        readerContent: null,
+        readerContent: saved,
         fontSize: fontSize,
         lineHeight: lineHeight,
         bionicReading: bionicReading,
       ));
 
       // If auto reader view, load reader content
-      if (isAutoReader) {
+      if (isAutoReader && saved == null) {
         await _loadReaderContent();
       }
     } catch (e, st) {

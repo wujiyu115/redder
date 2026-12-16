@@ -130,6 +130,17 @@ void main() {
         isTrue);
   });
 
+  testWidgets('Wi-Fi prefetch is opt-in and changes can be reversed', (tester) async {
+    final t = await showSettings(tester);
+    await tap(tester, t.dataAndStorage);
+    await tap(tester, t.wifiPrefetch);
+    await tap(tester, t.prefetchCount(25));
+    expect(find.text(t.prefetchCount(25)), findsOneWidget);
+    await tap(tester, t.wifiPrefetch);
+    await tap(tester, t.never);
+    expect(find.text(t.prefetchCount(25)), findsNothing);
+  });
+
   testWidgets('only the active account offers sync and logout', (tester) async {
     final repo = container.read(syncRepositoryProvider);
     final first =

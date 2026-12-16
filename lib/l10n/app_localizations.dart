@@ -452,6 +452,24 @@ abstract class AppLocalizations {
   /// **'Automatically hide old articles'**
   String get contentExpiryDesc;
 
+  /// No description provided for @wifiPrefetch.
+  ///
+  /// In en, this message translates to:
+  /// **'Preload over Wi-Fi'**
+  String get wifiPrefetch;
+
+  /// No description provided for @wifiPrefetchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch text from original sites and cache images if enabled. Prioritize Later, favorites and pinned feeds.'**
+  String get wifiPrefetchHint;
+
+  /// No description provided for @prefetchCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} articles'**
+  String prefetchCount(int count);
+
   /// No description provided for @cacheImages.
   ///
   /// In en, this message translates to:

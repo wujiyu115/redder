@@ -11,6 +11,7 @@ import '../../data/models/feed_item.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/tag_repository.dart';
+import '../../data/services/article_prefetch.dart';
 import '../../data/services/feed_refresh_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
@@ -258,6 +259,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   Future<RefreshResult> refreshAll() async {
     _log.info('refreshAll: starting');
     final result = await _refreshService.refreshAll();
+    if (mounted && result.hasNewItems) _ref.invalidate(articlePrefetchProvider);
     await _loadData();
     return result;
   }
@@ -266,6 +268,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   Future<RefreshResult> refreshFeed(int feedId) async {
     _log.info('refreshFeed: feedId=$feedId');
     final result = await _refreshService.refreshFeed(feedId);
+    if (mounted && result.hasNewItems) _ref.invalidate(articlePrefetchProvider);
     await _loadData();
     return result;
   }

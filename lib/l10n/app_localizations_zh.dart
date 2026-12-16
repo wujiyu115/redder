@@ -189,6 +189,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get contentExpiryDesc => '自动隐藏旧文章';
 
   @override
+  String get wifiPrefetch => 'Wi-Fi 下预取';
+
+  @override
+  String get wifiPrefetchHint => '从原站获取正文，开启图片缓存后同时保存图片。优先稍后阅读、收藏和置顶订阅。';
+
+  @override
+  String prefetchCount(int count) {
+    return '$count 篇';
+  }
+
+  @override
   String get cacheImages => '缓存图片';
 
   @override

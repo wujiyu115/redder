@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_logger.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../data/services/article_prefetch.dart';
 import '../../data/services/background_refresh_service.dart';
 import '../../data/services/sync/sync_engine.dart';
 import '../../data/services/sync/sync_models.dart';
@@ -80,6 +81,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.invalidate(articlePrefetchProvider);
       unawaited(_syncIfStale(reason: 'resume'));
     }
   }
@@ -96,7 +98,10 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    ref.watch(articlePrefetchProvider);
+    return widget.child;
+  }
 
   /// Periodic tick handler for [BackgroundRefreshService].
   ///
@@ -174,6 +179,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     try {
       _connectivitySub = Connectivity().onConnectivityChanged.listen(
         (results) {
+          ref.invalidate(articlePrefetchProvider);
           final online = !results.contains(ConnectivityResult.none);
           if (online) unawaited(_flushPendingState(reason: 'reconnect'));
         },
@@ -238,6 +244,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
   /// A sync brought data in — reload the timelines that are already built.
   void _onSyncCompleted() {
     if (!mounted) return;
+    ref.invalidate(articlePrefetchProvider);
     ref.invalidate(sourceListControllerProvider);
     ref.invalidate(articleListControllerProvider);
   }
