@@ -4259,40 +4259,22 @@ class MockSyncBridge extends _i1.Mock implements _i31.SyncBridge {
       ) as _i6.Future<bool>);
 
   @override
-  _i6.Future<_i2.SyncResult> triggerFullSync() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> refreshAccount(
+    int? accountId, {
+    _i11.SyncService? verifiedSession,
+  }) =>
+      (super.noSuchMethod(
         Invocation.method(
-          #triggerFullSync,
-          [],
+          #refreshAccount,
+          [accountId],
+          {#verifiedSession: verifiedSession},
         ),
         returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
-            #triggerFullSync,
-            [],
-          ),
-        )),
-      ) as _i6.Future<_i2.SyncResult>);
-
-  @override
-  _i6.Future<bool> canSync() => (super.noSuchMethod(
-        Invocation.method(
-          #canSync,
-          [],
-        ),
-        returnValue: _i6.Future<bool>.value(false),
-      ) as _i6.Future<bool>);
-
-  @override
-  _i6.Future<_i2.SyncResult> triggerIncrementalSync() => (super.noSuchMethod(
-        Invocation.method(
-          #triggerIncrementalSync,
-          [],
-        ),
-        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
-          this,
-          Invocation.method(
-            #triggerIncrementalSync,
-            [],
+            #refreshAccount,
+            [accountId],
+            {#verifiedSession: verifiedSession},
           ),
         )),
       ) as _i6.Future<_i2.SyncResult>);
@@ -4363,16 +4345,28 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
       ) as _i6.Future<T>);
 
   @override
-  _i6.Future<_i2.SyncResult> sync() => (super.noSuchMethod(
+  _i6.Future<_i2.SyncResult> sync({
+    int? expectedAccountId,
+    _i11.SyncService? verifiedSession,
+  }) =>
+      (super.noSuchMethod(
         Invocation.method(
           #sync,
           [],
+          {
+            #expectedAccountId: expectedAccountId,
+            #verifiedSession: verifiedSession,
+          },
         ),
         returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
           this,
           Invocation.method(
             #sync,
             [],
+            {
+              #expectedAccountId: expectedAccountId,
+              #verifiedSession: verifiedSession,
+            },
           ),
         )),
       ) as _i6.Future<_i2.SyncResult>);

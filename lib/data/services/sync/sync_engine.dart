@@ -131,31 +131,52 @@ class SyncEngine {
     return result;
   }
 
-  /// 执行同步操作
-  /// 1. 检查是否有活跃的同步服务
-  /// 2. 获取活跃账户
-  /// 3. 处理离线队列
-  /// 4. 根据上次同步时间决定执行全量同步还是增量同步
-  /// 5. 更新账户的同步时间
-  Future<SyncResult> sync() => runExclusive(_sync);
+  /// Account owning the current sync or its last reported error.
+  int? _statusAccountId;
+  int? get statusAccountId => _statusAccountId;
 
-  Future<SyncResult> _sync() async {
+  /// An explicitly verified session can also belong to an inactive account
+  /// whose credentials were edited. Never borrow another account's session.
+  Future<SyncResult> sync(
+          {int? expectedAccountId, SyncService? verifiedSession}) =>
+      runExclusive(() => _sync(expectedAccountId, verifiedSession));
+
+  Future<SyncResult> _sync(
+      int? expectedAccountId, SyncService? verifiedSession) async {
+    _statusAccountId = expectedAccountId;
     _updateStatus(SyncStatus.syncing);
     try {
+      if (verifiedSession != null && expectedAccountId == null) {
+        throw ArgumentError('A verified session requires its account ID');
+      }
       // Authentication on cold start is part of the visible refresh.
-      if (!await ensureActiveService()) {
+      if (verifiedSession == null && !await ensureActiveService()) {
+        if (expectedAccountId != null) {
+          throw StateError('Sync service unavailable');
+        }
         _log.warning('sync: no active service, skipping');
         return SyncResult.empty();
       }
 
-      final activeService = _registry.activeService;
-      final account = await _localDataSource.getActiveAccount();
+      final activeService = verifiedSession ?? _registry.activeService;
+      final account = verifiedSession == null
+          ? await _localDataSource.getActiveAccount()
+          : await _localDataSource.getAccountById(expectedAccountId!);
+      if (expectedAccountId != null &&
+          (account?.id != expectedAccountId || activeService == null)) {
+        throw StateError('Sync account changed');
+      }
+      if (verifiedSession == null &&
+          !identical(activeService, _registry.activeService)) {
+        throw StateError('Sync session changed');
+      }
       if (activeService == null || account == null) {
         _log.warning('sync: no active service or account, skipping');
         return SyncResult.empty();
       }
 
       final accountId = account.id;
+      _statusAccountId = accountId;
       final syncStartedAt = DateTime.now();
       _log.info(
           'sync: starting for account $accountId (${activeService.serviceName})');
@@ -166,7 +187,7 @@ class SyncEngine {
       final lastSyncAt = account.lastSyncAt;
       SyncResult result;
 
-      if (lastSyncAt == null) {
+      if (lastSyncAt == null || verifiedSession != null) {
         // 首次同步，执行全量同步
         _log.info(
             'sync: performing full sync (first time) for account $accountId');
@@ -193,10 +214,10 @@ class SyncEngine {
       }
 
       _log.info('sync: completed for account $accountId — $result');
-      _updateStatus(SyncStatus.idle);
+      _updateStatus(result.hasErrors ? SyncStatus.error : SyncStatus.idle);
 
-      // Notify UI to refresh after successful sync
-      if (result.hasChanges) {
+      if (result.hasChanges &&
+          identical(activeService, _registry.activeService)) {
         onSyncCompleted?.call();
       }
 

@@ -1034,11 +1034,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invalidServerUrl => '请输入以 http:// 或 https:// 开头的有效地址';
 
   @override
-  String loginFailed(String error) {
-    return '登录失败：$error';
-  }
-
-  @override
   String oauthNotConfigured(String service) {
     return '$service 的 OAuth 登录尚未配置，请使用支持用户名和密码登录的服务。';
   }
@@ -1059,7 +1054,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verifyingCredentials => '正在验证凭证…';
 
   @override
-  String get loginSuccess => '登录成功！正在刷新订阅列表…';
+  String get loginSuccess => '已登录，正在同步订阅…';
+
+  @override
+  String get accountVerificationFailed => '无法登录，请检查网络连接和账户信息。';
+
+  @override
+  String get syncSubscriptions => '正在同步订阅和文章…';
+
+  @override
+  String syncProcessed(int processed, int total) {
+    return '已处理 $processed / $total 条';
+  }
+
+  @override
+  String get syncCanLeave => '可以返回首页，同步会继续。';
+
+  @override
+  String get firstSyncFailed => '账户已保存，首次同步未完成。请点刷新重试。';
 
   @override
   String get authenticationFailed => '验证失败，请检查您的凭证。';

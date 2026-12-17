@@ -1056,11 +1056,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter a valid URL starting with http:// or https://';
 
   @override
-  String loginFailed(String error) {
-    return 'Login failed: $error';
-  }
-
-  @override
   String oauthNotConfigured(String service) {
     return 'OAuth sign-in for $service is not yet configured. Please use a service that supports username & password login.';
   }
@@ -1081,7 +1076,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get verifyingCredentials => 'Verifying credentials…';
 
   @override
-  String get loginSuccess => 'Login successful! Refreshing subscriptions…';
+  String get loginSuccess => 'Signed in. Syncing subscriptions…';
+
+  @override
+  String get accountVerificationFailed =>
+      'Couldn’t sign in. Check your connection and account details.';
+
+  @override
+  String get syncSubscriptions => 'Syncing subscriptions and articles…';
+
+  @override
+  String syncProcessed(int processed, int total) {
+    return 'Processed $processed of $total items';
+  }
+
+  @override
+  String get syncCanLeave => 'You can return home while sync continues.';
+
+  @override
+  String get firstSyncFailed =>
+      'Account saved. Initial sync incomplete. Tap refresh to retry.';
 
   @override
   String get authenticationFailed =>

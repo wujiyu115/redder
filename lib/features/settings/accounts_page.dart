@@ -2,11 +2,11 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/date_formatter.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/sync_provider.dart';
@@ -40,7 +40,10 @@ class AccountsPage extends ConsumerWidget {
                       textAlign: TextAlign.center,
                       style: theme.typography.summary),
                 ),
-              for (final account in accounts) _AccountTile(account: account),
+              for (final active in [true, false])
+                for (final account in accounts)
+                  if (account.isActive == active)
+                    _AccountTile(key: ValueKey(account.id), account: account),
               Padding(
                 padding: const EdgeInsets.symmetric(
                     vertical: AppDimensions.spacingL),
@@ -59,8 +62,52 @@ class AccountsPage extends ConsumerWidget {
   }
 }
 
+class _SyncProgress extends ConsumerWidget {
+  const _SyncProgress({required this.account});
+  final SyncAccountInfo account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ReederTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final first = account.lastSyncAt == null;
+    final current = ref.watch(syncProgressProvider);
+    final progress = current?.accountId == account.id ? current : null;
+    final label = progress == null
+        ? (first ? l10n.loginSuccess : l10n.syncSubscriptions)
+        : l10n.syncProcessed(progress.processed, progress.total);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label,
+          style:
+              theme.typography.smallButton.copyWith(color: theme.accentColor)),
+      if (progress != null) ...[
+        const SizedBox(height: AppDimensions.spacingS),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: ColoredBox(
+            color: theme.accentColor.withValues(alpha: 0.14),
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor:
+                  (progress.processed / progress.total).clamp(0.0, 1.0),
+              child: ColoredBox(
+                  color: theme.accentColor, child: const SizedBox(height: 4)),
+            ),
+          ),
+        ),
+      ],
+      if (first) ...[
+        const SizedBox(height: AppDimensions.spacingS),
+        Text(l10n.syncCanLeave,
+            style: theme.typography.caption
+                .copyWith(color: theme.secondaryTextColor)),
+      ],
+    ]);
+  }
+}
+
 class _AccountTile extends ConsumerWidget {
-  const _AccountTile({required this.account});
+  const _AccountTile({super.key, required this.account});
   final SyncAccountInfo account;
 
   @override
@@ -73,30 +120,44 @@ class _AccountTile extends ConsumerWidget {
         .where((s) => s.isNotEmpty)
         .join(' · ');
     final lastSync = account.lastSyncAt;
-    final syncLabel = lastSync == null
+    final status = ref.watch(syncStatusProvider).valueOrNull;
+    final owner = ref.read(syncEngineProvider).statusAccountId;
+    final current = owner == account.id || (owner == null && account.isActive);
+    final syncing = current && status == SyncStatus.syncing;
+    final failed = current && status == SyncStatus.error;
+    final first = lastSync == null;
+    final syncLabel = first
         ? l10n.neverSynced
-        : l10n.lastSynced(DateFormatter.relativeTime(lastSync));
-    final syncing =
-        ref.watch(syncStatusProvider).valueOrNull == SyncStatus.syncing;
+        : l10n.lastSynced(
+            DateFormat('yyyy-MM-dd HH:mm').format(lastSync.toLocal()));
 
     Widget action(String label, IconData icon, VoidCallback onTap,
             {Color? color}) =>
         Semantics(
           label: label,
           button: true,
+          enabled: !syncing,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: onTap,
+            onTap: syncing ? null : onTap,
             child: SizedBox.square(
                 dimension: 44,
-                child: Icon(icon, size: 20, color: color ?? theme.accentColor)),
+                child: Icon(icon,
+                    size: 20,
+                    color: syncing
+                        ? theme.secondaryTextColor
+                        : color ?? theme.accentColor)),
           ),
         );
 
     return SettingsSection(children: [
       ReederListTile(
         title: name,
-        subtitle: identity.isEmpty ? syncLabel : '$identity\n$syncLabel',
+        subtitle: syncing || (first && failed)
+            ? (identity.isEmpty ? null : identity)
+            : identity.isEmpty
+                ? syncLabel
+                : '$identity\n$syncLabel',
         trailing: account.isActive
             ? Text(l10n.active, style: theme.typography.smallButton)
             : null,
@@ -112,34 +173,47 @@ class _AccountTile extends ConsumerWidget {
           if (context.mounted) context.go('/');
         },
       ),
-      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-        action(l10n.editAccount, CupertinoIcons.pencil,
-            () => context.push('/settings/accounts/edit/${account.id}')),
-        if (account.isActive) ...[
-          SyncIconButton(
-            label: l10n.syncNow,
-            externalActive: syncing,
-            successMessage: l10n.refreshComplete,
-            errorMessage: l10n.refreshFailed,
-            onSync: () async {
-              final bridge = ref.read(syncBridgeProvider);
-              if (!await bridge.canSync()) throw StateError(l10n.refreshFailed);
-              final result = await bridge.triggerFullSync();
-              if (result.hasErrors) {
-                throw StateError(result.errors.values.join(', '));
-              }
-              if (context.mounted) {
-                await ref.read(syncAccountsProvider.notifier).refreshAccounts();
-              }
-            },
-          ),
-          action(l10n.logout, CupertinoIcons.power,
-              () => _confirm(context, ref, logout: true)),
-        ],
-        action(l10n.deleteAccount, CupertinoIcons.trash,
-            () => _confirm(context, ref, logout: false),
-            color: theme.destructiveColor),
-      ]),
+      if (syncing || failed)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacing,
+              vertical: AppDimensions.spacingS),
+          child: failed
+              ? Semantics(
+                  liveRegion: true,
+                  child: Text(
+                      first && account.isActive
+                          ? l10n.firstSyncFailed
+                          : l10n.refreshFailed,
+                      style: theme.typography.summary
+                          .copyWith(color: theme.destructiveColor)),
+                )
+              : _SyncProgress(account: account),
+        ),
+      Wrap(
+          key: const ValueKey('account-actions'),
+          alignment: WrapAlignment.spaceEvenly,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            action(l10n.editAccount, CupertinoIcons.pencil,
+                () => context.push('/settings/accounts/edit/${account.id}')),
+            if (account.isActive) ...[
+              SyncIconButton(
+                label: l10n.syncNow,
+                externalActive: syncing,
+                successMessage: l10n.refreshComplete,
+                errorMessage: l10n.refreshFailed,
+                onSync: () async {
+                  await ref.read(syncBridgeProvider).refreshAccount(account.id);
+                },
+              ),
+              action(l10n.logout, CupertinoIcons.power,
+                  () => _confirm(context, ref, logout: true)),
+            ],
+            action(l10n.deleteAccount, CupertinoIcons.trash,
+                () => _confirm(context, ref, logout: false),
+                color: theme.destructiveColor),
+          ]),
     ]);
   }
 

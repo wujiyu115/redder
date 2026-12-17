@@ -31,7 +31,7 @@ class _ReaderSession extends LocalSyncService {
   @override
   Future<bool> authenticate(SyncCredentials credentials) async {
     username = credentials.username;
-    return true;
+    return username != null;
   }
 
   @override
@@ -71,6 +71,15 @@ void main() {
 
     await accounts.setActiveAccount(first);
     final firstSession = registry.activeService! as _ReaderSession;
+    await expectLater(
+      accounts.addAccount(SyncServiceType.reader,
+          const SyncCredentials(serviceType: SyncServiceType.reader)),
+      throwsStateError,
+    );
+    expect(registry.activeService, same(firstSession));
+    expect(container.read(syncAccountsProvider).requireValue, hasLength(2));
+    expect((await repo.getActiveAccount())?.id, first);
+    expect(auth._credentials.keys, unorderedEquals([first, second]));
     await accounts.setActiveAccount(second);
     final secondSession = registry.activeService! as _ReaderSession;
     expect(firstSession.username, 'first');
@@ -82,8 +91,17 @@ void main() {
       const SyncCredentials(
           serviceType: SyncServiceType.reader, username: 'updated'),
     );
+    final engine = container.read(syncEngineProvider);
+    await engine.runExclusive(() async {});
+    expect((await repo.getAccountById(first))?.lastSyncAt, isNotNull);
+    expect((await repo.getActiveAccount())?.lastSyncAt, isNull);
     expect(registry.activeService, same(secondSession));
     expect(secondSession.username, 'second');
     expect((await repo.getActiveAccount())?.id, second);
+    await expectLater(container.read(syncBridgeProvider).refreshAccount(first),
+        throwsStateError);
+    expect((await repo.getActiveAccount())?.lastSyncAt, isNull);
+    expect(engine.statusAccountId, first);
+    expect(engine.currentStatus, SyncStatus.error);
   });
 }

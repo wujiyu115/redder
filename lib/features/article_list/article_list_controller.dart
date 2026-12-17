@@ -321,12 +321,9 @@ class ArticleListController
     _log.info(
         'refresh: timelineId=$timelineId, activeAccountId=$_activeAccountId');
 
-    if (_activeAccountId != null) {
-      if (!await _syncBridge.canSync()) {
-        throw StateError('Unable to connect to the sync account');
-      }
-      final result = await _syncBridge.triggerIncrementalSync();
-      if (result.hasErrors) throw StateError(result.errors.values.join(', '));
+    final accountId = _activeAccountId;
+    if (accountId != null) {
+      await _syncBridge.refreshAccount(accountId);
     } else {
       final result = await _refreshService.refreshAll();
       if (result.hasErrors) throw StateError('Some feeds failed to refresh');

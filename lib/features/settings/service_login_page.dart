@@ -1,4 +1,4 @@
-import 'package:flutter/scheduler.dart';
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/widgets.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,7 +12,6 @@ import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../../data/services/sync/sync_models.dart';
-import '../source_list/source_list_controller.dart';
 
 /// Login page for a specific sync service.
 class ServiceLoginPage extends ConsumerStatefulWidget {
@@ -34,7 +33,6 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
   late final TextEditingController _passwordController;
   bool _isLoading = false;
   String? _errorMessage;
-  String? _successMessage;
   String? _serverUrlError;
   String? _usernameError;
   String? _passwordError;
@@ -99,12 +97,11 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
   }
 
   Future<void> _handleLogin(AppLocalizations l10n) async {
-    if (!_serviceType.usesOAuth && !_validate(l10n)) return;
-
+    if (_isLoading || !_validate(l10n)) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
-      _successMessage = null;
     });
 
     try {
@@ -120,45 +117,16 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
       await ref.read(syncAccountsProvider.notifier).addAccount(
         _serviceType,
         credentials,
-        serverUrl: _serviceType.requiresServerUrl
-            ? _serverUrlController.text.trim()
-            : null,
-        username: _usernameController.text.trim(),
+        serverUrl: credentials.serverUrl,
+        username: credentials.username,
       );
-
-      // Authentication succeeded — show success and refresh subscriptions
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _successMessage = l10n.loginSuccess;
-        });
-
-        // Defer navigation to after the current frame to avoid
-        // calling setState/markNeedsBuild during build.
-        SchedulerBinding.instance.addPostFrameCallback((_) async {
-          if (!mounted) return;
-
-          // Reload the source list so newly synced feeds appear
-          await ref.read(sourceListControllerProvider.notifier).reload();
-
-          // Delay so the user can clearly see the success message
-          await Future<void>.delayed(const Duration(milliseconds: 1500));
-
-          if (mounted) {
-            context.pop();
-          }
-        });
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        context.go('/settings/accounts');
       }
-      return; // Skip the finally block's _isLoading reset
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         setState(() {
-          _errorMessage = l10n.loginFailed(e.toString());
-        });
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
+          _errorMessage = l10n.accountVerificationFailed;
           _isLoading = false;
         });
       }
@@ -238,19 +206,6 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
               _buildFieldError(_passwordError!, theme),
             const SizedBox(height: AppDimensions.spacingXL),
 
-            if (_successMessage != null) ...[
-              _buildSuccessMessage(_successMessage!, theme),
-              const SizedBox(height: AppDimensions.spacingM),
-            ],
-            if (_errorMessage != null) ...[
-              _buildFieldError(_errorMessage!, theme),
-              const SizedBox(height: AppDimensions.spacingM),
-            ],
-            ReederButton.filled(
-              label: _isLoading ? l10n.verifyingCredentials : l10n.signIn,
-              onPressed: _isLoading ? null : () => _handleLogin(l10n),
-              disabled: _isLoading,
-            ),
           ] else ...[
             // Email/password services (Feedbin)
             _buildFieldLabel(l10n.email, theme),
@@ -275,19 +230,23 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
               _buildFieldError(_passwordError!, theme),
             const SizedBox(height: AppDimensions.spacingXL),
 
-            if (_successMessage != null) ...[
-              _buildSuccessMessage(_successMessage!, theme),
-              const SizedBox(height: AppDimensions.spacingM),
-            ],
+          ],
+          if (!usesOAuth) ...[
             if (_errorMessage != null) ...[
               _buildFieldError(_errorMessage!, theme),
               const SizedBox(height: AppDimensions.spacingM),
             ],
-            ReederButton.filled(
-              label: _isLoading ? l10n.verifyingCredentials : l10n.signIn,
-              onPressed: _isLoading ? null : () => _handleLogin(l10n),
-              disabled: _isLoading,
-            ),
+            if (_isLoading)
+              Semantics(
+                liveRegion: true,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  CupertinoActivityIndicator(color: theme.accentColor),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Flexible(child: Text(l10n.verifyingCredentials, style: theme.typography.body)),
+                ]),
+              )
+            else
+              ReederButton.filled(label: l10n.signIn, onPressed: () => _handleLogin(l10n)),
           ],
 
           const SizedBox(height: AppDimensions.spacingXXL),
@@ -316,19 +275,6 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
         error,
         style: theme.typography.caption.copyWith(
           color: theme.destructiveColor,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuccessMessage(String message, ReederThemeData theme) {
-    return Padding(
-      padding: const EdgeInsets.only(top: AppDimensions.spacingXS),
-      child: Text(
-        message,
-        style: theme.typography.caption.copyWith(
-          color: theme.accentColor,
-          fontWeight: FontWeight.w600,
         ),
       ),
     );

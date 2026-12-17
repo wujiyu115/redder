@@ -625,23 +625,18 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   /// With an available sync account, syncs with its server. Otherwise it
   /// fetches articles from the subscribed RSS feeds.
   Future<void> triggerSync() async {
-    final bool hasErrors;
-    if (_activeAccountId != null) {
-      if (!await _syncBridge.canSync()) {
-        throw StateError('Unable to connect to the sync account');
+    final accountId = _activeAccountId;
+    try {
+      if (accountId != null) {
+        await _syncBridge.refreshAccount(accountId);
+      } else {
+        final result = await _refreshService.refreshAll();
+        if (result.hasErrors) throw StateError('Some feeds failed to refresh');
       }
-      _log.info('triggerSync: starting remote sync');
-      final result = await _syncBridge.triggerFullSync();
-      hasErrors = result.hasErrors;
-      _log.info('triggerSync: remote sync completed — $result');
-    } else {
-      _log.info('triggerSync: no account, refreshing feeds locally');
-      final result = await _refreshService.refreshAll();
-      hasErrors = result.hasErrors;
-      _log.info('triggerSync: local refresh done — $result');
+    } finally {
+      // Even a partial refresh can commit new feeds and articles.
+      if (mounted && accountId == _activeAccountId) await _loadData();
     }
-    if (mounted) await _loadData();
-    if (hasErrors) throw StateError('Some feeds failed to refresh');
   }
 
   /// Reloads the source list data.

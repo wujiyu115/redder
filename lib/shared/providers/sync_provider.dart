@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/utils/app_logger.dart';
@@ -29,6 +31,9 @@ final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService();
 });
 
+final syncProgressProvider =
+    StateProvider<({int accountId, int processed, int total})?>((_) => null);
+
 /// Provider for the [SyncServiceRegistry] singleton.
 ///
 /// Registers all available sync service factories so that
@@ -39,7 +44,15 @@ final syncServiceRegistryProvider = Provider<SyncServiceRegistry>((ref) {
   registry.registerFactory(SyncServiceType.feedly, FeedlySyncService.new);
   registry.registerFactory(SyncServiceType.inoreader, InoreaderSyncService.new);
   registry.registerFactory(SyncServiceType.freshRss, FreshRssSyncService.new);
-  registry.registerFactory(SyncServiceType.reader, ReaderSyncService.new);
+  registry.registerFactory(
+      SyncServiceType.reader,
+      () => ReaderSyncService(
+            onProgress: (accountId, processed, total) {
+              ref.read(syncProgressProvider.notifier).state = total == 0
+                  ? null
+                  : (accountId: accountId, processed: processed, total: total);
+            },
+          ));
   return registry;
 });
 
@@ -81,6 +94,7 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
     registry: registry,
     localDataSource: syncLocalDs,
     syncQueue: syncQueue,
+    authService: ref.watch(authServiceProvider),
   );
 });
 
@@ -133,6 +147,12 @@ class SyncAccountsNotifier
   SyncAccountsNotifier(this._ref) : super(const AsyncValue.loading()) {
     _repository = _ref.read(syncRepositoryProvider);
     _authService = _ref.read(authServiceProvider);
+    _ref.listen(syncStatusProvider, (previous, next) {
+      if (previous?.valueOrNull == SyncStatus.syncing &&
+          next.valueOrNull == SyncStatus.idle) {
+        unawaited(_loadAccounts());
+      }
+    });
     _loadAccounts();
   }
 
@@ -140,10 +160,10 @@ class SyncAccountsNotifier
     _log.info('_loadAccounts: loading accounts');
     try {
       final accounts = await _repository.getAccounts();
-      state = AsyncValue.data(accounts);
+      if (mounted) state = AsyncValue.data(accounts);
       _log.info('_loadAccounts: loaded ${accounts.length} accounts');
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -161,8 +181,12 @@ class SyncAccountsNotifier
     _log.info(
         'addAccount: starting for ${serviceType.displayName} (user: $username)');
     int? accountId;
-    bool accountCleaned = false;
     try {
+      final registry = _ref.read(syncServiceRegistryProvider);
+      final syncService = registry.createService(serviceType);
+      if (syncService == null || !await syncService.authenticate(credentials)) {
+        throw StateError('Authentication failed');
+      }
       accountId = await _repository.addAccount(
         serviceType,
         serverUrl: serverUrl,
@@ -173,44 +197,16 @@ class SyncAccountsNotifier
       await _authService.saveCredentials(accountId, credentials);
       _log.info('addAccount: credentials saved for account $accountId');
 
-      // Verify credentials against the remote service
-      final registry = _ref.read(syncServiceRegistryProvider);
-      final syncService = registry.createService(serviceType);
-      if (syncService != null) {
-        _log.info(
-            'addAccount: authenticating with ${serviceType.displayName}…');
-        final authenticated = await syncService.authenticate(credentials);
-        if (!authenticated) {
-          _log.warning(
-              'addAccount: authentication failed for account $accountId, cleaning up');
-          await _repository.removeAccount(accountId);
-          accountCleaned = true;
-          throw Exception(
-              'Authentication failed. Please check your credentials.');
-        }
-        _log.info(
-            'addAccount: authentication succeeded for account $accountId');
-
-        // Bind the service to the account and trigger full sync to write data
-        // to the local DB
-        _bindAccount(syncService, accountId);
-
-        await _performFullSync(syncService, accountId);
-      } else {
-        _log.warning(
-            'addAccount: no SyncService registered for ${serviceType.displayName}, skipping verification');
-      }
-
+      _bindAccount(syncService, accountId);
       await _ref.read(accountSwitchProvider.notifier).switchAccount(accountId);
       registry.clearActiveService();
-      if (syncService != null) registry.activateService(syncService);
-      _log.info('addAccount: account $accountId set as active');
-
+      registry.activateService(syncService);
       await _loadAccounts();
+      unawaited(_syncVerified(accountId, syncService));
     } catch (e, st) {
       _log.error('addAccount: failed for ${serviceType.displayName}',
           error: e, stackTrace: st);
-      if (accountId != null && !accountCleaned) {
+      if (accountId != null) {
         try {
           await _repository.removeAccount(accountId);
           _log.info('addAccount: cleaned up partial account $accountId');
@@ -219,35 +215,18 @@ class SyncAccountsNotifier
               error: cleanupError);
         }
       }
-      state = AsyncValue.error(e, st);
       rethrow;
     }
   }
 
-  /// Performs a full sync using the sync service's fullSync method.
-  ///
-  /// This replaces the old _syncRemoteFeeds approach by delegating to
-  /// the sync service's fullSync which now writes data to the local database
-  /// with proper accountId association.
-  Future<void> _performFullSync(SyncService syncService, int accountId) async {
+  // Authentication is complete. A failed import can be retried without signing in again.
+  Future<void> _syncVerified(int accountId, SyncService service) async {
     try {
-      _log.info('_performFullSync: starting full sync for account $accountId');
-
-      // Bind the service to the account it is about to write for
-      _bindAccount(syncService, accountId);
-
-      // Trigger full sync which now writes to local DB
-      final result = await syncService.fullSync();
-      _log.info('_performFullSync: completed — $result');
-
-      // No manual invalidation here: `activeAccountIdProvider` and
-      // `activeAccountInfoProvider` already watch `syncAccountsProvider`, so
-      // they refresh themselves once `addAccount` updates the account list.
-      // Invalidating them from inside this notifier while it is still
-      // notifying threw CircularDependencyError on device.
+      await _ref
+          .read(syncBridgeProvider)
+          .refreshAccount(accountId, verifiedSession: service);
     } catch (e) {
-      // Don't fail the entire addAccount flow if sync fails
-      _log.error('_performFullSync: failed for account $accountId', error: e);
+      _log.warning('Account $accountId saved, sync failed: $e');
     }
   }
 
@@ -270,8 +249,9 @@ class SyncAccountsNotifier
     try {
       final registry = _ref.read(syncServiceRegistryProvider);
       final syncService = registry.createService(credentials.serviceType);
-      if (syncService != null && !await syncService.authenticate(credentials)) {
-        throw Exception('Authentication failed. Please check your credentials.');
+      if (syncService == null || !await syncService.authenticate(credentials)) {
+        throw Exception(
+            'Authentication failed. Please check your credentials.');
       }
 
       await _authService.saveCredentials(accountId, credentials);
@@ -290,21 +270,17 @@ class SyncAccountsNotifier
         rethrow;
       }
 
-      if (syncService != null) {
-        _bindAccount(syncService, accountId);
-        final activeAccount = await _repository.getActiveAccount();
-        if (activeAccount?.id == accountId) {
-          registry.activateService(syncService);
-        }
-        await _performFullSync(syncService, accountId);
+      _bindAccount(syncService, accountId);
+      final activeAccount = await _repository.getActiveAccount();
+      if (activeAccount?.id == accountId) {
+        registry.activateService(syncService);
       }
-
       await _loadAccounts();
+      unawaited(_syncVerified(accountId, syncService));
       _log.info('updateAccount: completed successfully for account $accountId');
     } catch (e, st) {
       _log.error('updateAccount: failed for account $accountId',
           error: e, stackTrace: st);
-      state = AsyncValue.error(e, st);
       rethrow;
     }
   }
@@ -339,9 +315,11 @@ class SyncAccountsNotifier
         _bindAccount(service, accountId);
         try {
           final credentials = await _authService.getCredentials(accountId);
-          authenticated = credentials != null && await service.authenticate(credentials);
+          authenticated =
+              credentials != null && await service.authenticate(credentials);
         } catch (e) {
-          _log.warning('setActiveAccount: authentication deferred for account $accountId');
+          _log.warning(
+              'setActiveAccount: authentication deferred for account $accountId');
         }
       }
 

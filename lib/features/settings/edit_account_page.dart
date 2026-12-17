@@ -111,7 +111,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
   }
 
   Future<void> _handleSave(AppLocalizations l10n) async {
-    if (!_validate(l10n)) return;
+    if (_isLoading || !_validate(l10n)) return;
 
     final account = _account;
     if (account == null) return;
@@ -141,12 +141,11 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
         username: _usernameController.text.trim(),
       );
 
-      if (mounted) {
-        context.pop();
-      }
-    } catch (e) {
+      if (mounted && ModalRoute.isCurrentOf(context) == true) context.pop();
+    } catch (_) {
+      if (!mounted) return;
       setState(() {
-        _errorMessage = l10n.loginFailed(e.toString());
+        _errorMessage = l10n.accountVerificationFailed;
       });
     } finally {
       if (mounted) {
@@ -254,7 +253,7 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
                 ],
 
                 ReederButton.filled(
-                  label: l10n.saveChanges,
+                  label: _isLoading ? l10n.verifyingCredentials : l10n.saveChanges,
                   onPressed:
                       _isLoading ? null : () => _handleSave(l10n),
                   disabled: _isLoading,

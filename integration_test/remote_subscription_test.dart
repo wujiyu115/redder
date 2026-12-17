@@ -181,6 +181,9 @@ void main() {
           username: 'mumu');
       final account =
           (await container.read(syncRepositoryProvider).getActiveAccount())!;
+      await eventually(() async =>
+          (await container.read(syncRepositoryProvider).getActiveAccount())
+              ?.lastSyncAt != null);
       expect(server.logins, 1);
       expect(
           (await FeedLocalDataSource().getAll(accountId: account.id))
@@ -195,11 +198,11 @@ void main() {
 
       final bridge = container.read(syncBridgeProvider);
       container.read(syncServiceRegistryProvider).clearActiveService();
-      final sync = await bridge.triggerIncrementalSync();
+      final sync = await bridge.refreshAccount(account.id);
       expect(sync.errors, isEmpty);
       expect(server.logins, 2);
       server.initialFolder = 'Moved on server';
-      final incremental = await bridge.triggerIncrementalSync();
+      final incremental = await bridge.refreshAccount(account.id);
       expect(incremental.errors, isEmpty);
       expect(incremental.updatedFeeds, 1);
       expect(server.incrementalWindows, isNotEmpty);
@@ -219,7 +222,7 @@ void main() {
           .read(articleListControllerProvider('all').notifier)
           .markAllAsRead();
       await eventually(() async => server.articleRead);
-      expect((await bridge.triggerIncrementalSync()).errors, isEmpty);
+      expect((await bridge.refreshAccount(account.id)).errors, isEmpty);
       expect(
           (await ArticleLocalDataSource().getAll(accountId: account.id))
               .single

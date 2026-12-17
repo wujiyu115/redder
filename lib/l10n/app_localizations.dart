@@ -2018,12 +2018,6 @@ abstract class AppLocalizations {
   /// **'Please enter a valid URL starting with http:// or https://'**
   String get invalidServerUrl;
 
-  /// No description provided for @loginFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Login failed: {error}'**
-  String loginFailed(String error);
-
   /// No description provided for @oauthNotConfigured.
   ///
   /// In en, this message translates to:
@@ -2063,8 +2057,38 @@ abstract class AppLocalizations {
   /// No description provided for @loginSuccess.
   ///
   /// In en, this message translates to:
-  /// **'Login successful! Refreshing subscriptions…'**
+  /// **'Signed in. Syncing subscriptions…'**
   String get loginSuccess;
+
+  /// No description provided for @accountVerificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t sign in. Check your connection and account details.'**
+  String get accountVerificationFailed;
+
+  /// No description provided for @syncSubscriptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing subscriptions and articles…'**
+  String get syncSubscriptions;
+
+  /// No description provided for @syncProcessed.
+  ///
+  /// In en, this message translates to:
+  /// **'Processed {processed} of {total} items'**
+  String syncProcessed(int processed, int total);
+
+  /// No description provided for @syncCanLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'You can return home while sync continues.'**
+  String get syncCanLeave;
+
+  /// No description provided for @firstSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved. Initial sync incomplete. Tap refresh to retry.'**
+  String get firstSyncFailed;
 
   /// No description provided for @authenticationFailed.
   ///

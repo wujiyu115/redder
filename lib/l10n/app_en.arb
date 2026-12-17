@@ -445,12 +445,6 @@
   "signIn": "Sign In",
   "fieldRequired": "This field is required",
   "invalidServerUrl": "Please enter a valid URL starting with http:// or https://",
-  "loginFailed": "Login failed: {error}",
-  "@loginFailed": {
-    "placeholders": {
-      "error": { "type": "String" }
-    }
-  },
   "oauthNotConfigured": "OAuth sign-in for {service} is not yet configured. Please use a service that supports username & password login.",
   "@oauthNotConfigured": {
     "placeholders": {
@@ -462,7 +456,13 @@
   "saveChanges": "Save Changes",
   "accountUpdated": "Account updated successfully",
   "verifyingCredentials": "Verifying credentials…",
-  "loginSuccess": "Login successful! Refreshing subscriptions…",
+  "loginSuccess": "Signed in. Syncing subscriptions…",
+  "accountVerificationFailed": "Couldn’t sign in. Check your connection and account details.",
+  "syncSubscriptions": "Syncing subscriptions and articles…",
+  "syncProcessed": "Processed {processed} of {total} items",
+  "@syncProcessed": {"placeholders":{"processed":{"type":"int"},"total":{"type":"int"}}},
+  "syncCanLeave": "You can return home while sync continues.",
+  "firstSyncFailed": "Account saved. Initial sync incomplete. Tap refresh to retry.",
   "authenticationFailed": "Authentication failed. Please check your credentials.",
 
   "star": "Star",

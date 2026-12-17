@@ -371,8 +371,8 @@ void main() {
         accountId: anyNamed('accountId')));
   });
 
-  group('triggerFullSync', () {
-    test('should delegate to syncEngine.sync()', () async {
+  group('refreshAccount', () {
+    test('delegates to the engine for the selected account', () async {
       // Arrange
       final syncResult = SyncResult(
         newFeeds: 1,
@@ -384,20 +384,13 @@ void main() {
         completedAt: DateTime.now(),
         duration: const Duration(seconds: 5),
       );
-      when(mockSyncEngine.sync()).thenAnswer((_) async => syncResult);
-
-      // Act
-      final result = await syncBridge.triggerFullSync();
-
-      // Assert
-      expect(result, equals(syncResult));
-      verify(mockSyncEngine.sync()).called(1);
+      when(mockSyncEngine.sync(expectedAccountId: 1))
+          .thenAnswer((_) async => syncResult);
+      await syncBridge.refreshAccount(1);
+      verify(mockSyncEngine.sync(expectedAccountId: 1)).called(1);
     });
-  });
 
-  group('triggerIncrementalSync', () {
-    test('should delegate to syncEngine.sync()', () async {
-      // Arrange
+    test('partial errors cannot display a successful refresh', () async {
       final syncResult = SyncResult(
         newFeeds: 0,
         updatedFeeds: 1,
@@ -406,17 +399,12 @@ void main() {
         updatedArticles: 2,
         removedArticles: 0,
         completedAt: DateTime.now(),
+        errors: const {'sync_state': 'incomplete'},
         duration: const Duration(seconds: 2),
       );
-
-      when(mockSyncEngine.sync()).thenAnswer((_) async => syncResult);
-
-      // Act
-      final result = await syncBridge.triggerIncrementalSync();
-
-      // Assert
-      expect(result, equals(syncResult));
-      verify(mockSyncEngine.sync()).called(1);
+      when(mockSyncEngine.sync(expectedAccountId: 1))
+          .thenAnswer((_) async => syncResult);
+      await expectLater(syncBridge.refreshAccount(1), throwsStateError);
     });
   });
 }

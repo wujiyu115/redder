@@ -34,8 +34,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   final FeedLocalDataSource _feedLocalDs;
   final ArticleLocalDataSource _articleLocalDs;
   final SyncLocalDataSource _syncLocalDs;
+  final void Function(int accountId, int processed, int total)? onProgress;
 
   ReaderSyncService({
+    this.onProgress,
     FeedLocalDataSource? feedLocalDs,
     ArticleLocalDataSource? articleLocalDs,
     SyncLocalDataSource? syncLocalDs,
@@ -576,7 +578,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       (newArticles, updatedArticles) = await _syncArticles(
           acctId, startTime, remoteArticles, preserveStates: states == null);
       if (states != null) {
-        final (added, updated) = await _syncArticleStates(acctId, states, errors);
+        final (added, updated) = await _syncArticleStates(
+            acctId, states, errors, remoteArticles.length);
         newArticles += added;
         updatedArticles += updated;
       }
@@ -590,6 +593,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     } catch (e) {
       _log.error('$operation: failed', error: e);
       errors[incremental ? 'incremental_sync' : 'full_sync'] = e.toString();
+    } finally {
+      onProgress?.call(acctId, 0, 0);
     }
     _log.info('$operation: completed — newFeeds=$newFeeds, '
         'updatedFeeds=$updatedFeeds, removedFeeds=$removedFeeds, '
@@ -773,7 +778,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   }
 
   Future<(int, int)> _syncArticleStates(int accountId,
-      (List<String>, List<String>) states, Map<String, String> errors) async {
+      (List<String>, List<String>) states, Map<String, String> errors,
+      int processed) async {
     var added = 0;
     var updated = 0;
     try {
@@ -822,12 +828,16 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           }
         }
       });
+      final total = processed + missing.length;
+      if (missing.isNotEmpty) onProgress?.call(accountId, processed, total);
       Future<void> store(List<List<SyncArticle>> pages) async {
         for (final page in pages) {
           final counts = await _syncArticles(accountId, DateTime.now(), page,
               preserveStates: false);
           added += counts.$1;
           updated += counts.$2;
+          processed += page.length;
+          onProgress?.call(accountId, processed, total);
         }
       }
 

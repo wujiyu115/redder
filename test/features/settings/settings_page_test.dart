@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:reeder/data/services/background_refresh_service.dart';
 import 'package:reeder/data/services/auth/auth_service.dart';
 import 'package:reeder/shared/providers/sync_provider.dart';
 import 'package:reeder/shared/widgets/sync_icon_button.dart';
+import 'package:reeder/data/services/sync/local_sync_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/settings/data_settings_page.dart';
 import 'package:reeder/features/settings/settings_page.dart';
@@ -23,7 +26,24 @@ class _TestAuth extends AuthService {
   @override
   Future<SyncCredentials?> getCredentials(int accountId) async => null;
   @override
+  Future<void> saveCredentials(
+      int accountId, SyncCredentials credentials) async {}
+  @override
   Future<void> deleteAllCredentials() async => clears++;
+}
+
+class _DelayedReader extends LocalSyncService {
+  final verified = Completer<bool>();
+  final imported = Completer<SyncResult>();
+  int attempts = 0;
+
+  @override
+  SyncServiceType get serviceType => SyncServiceType.reader;
+  @override
+  Future<bool> authenticate(SyncCredentials credentials) => verified.future;
+  @override
+  Future<SyncResult> fullSync() =>
+      ++attempts == 1 ? imported.future : Future.value(SyncResult.empty());
 }
 
 class _CountingSettings extends SettingsRepository {
@@ -171,6 +191,54 @@ void main() {
     final first = (await db.select(db.feedItems).get()).first;
     expect(first.content, 'original');
     expect(first.isStarred, isTrue);
+  });
+
+  testWidgets(
+      'sign-in returns before import and a failed import retries in place',
+      (tester) async {
+    await repository.setAutoRefreshInterval(0);
+    final reader = _DelayedReader();
+    container
+        .read(syncServiceRegistryProvider)
+        .registerFactory(SyncServiceType.reader, () => reader);
+    final l10n = await showSettings(tester);
+    container.read(appRouterProvider).go('/settings/accounts/login/reader');
+    await tester.pumpAndSettle();
+    final fields = find.byType(EditableText);
+    await tester.enterText(fields.at(0), 'https://example.org');
+    await tester.enterText(fields.at(1), 'user');
+    await tester.enterText(fields.at(2), 'secret');
+    await tester.tap(find.text(l10n.signIn));
+    await tester.pump();
+    expect(find.text(l10n.verifyingCredentials), findsOneWidget);
+    expect(container.read(syncAccountsProvider).requireValue, isEmpty);
+    reader.verified.complete(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text(l10n.verifyingCredentials), findsNothing);
+    expect(find.text(l10n.loginSuccess), findsOneWidget);
+    expect(find.text(l10n.syncCanLeave), findsOneWidget);
+    final account = container.read(syncAccountsProvider).requireValue.single;
+    expect(account.lastSyncAt, isNull);
+    container.read(syncProgressProvider.notifier).state =
+        (accountId: account.id, processed: 1200, total: 10000);
+    await tester.pump();
+    expect(find.text(l10n.syncProcessed(1200, 10000)), findsOneWidget);
+    container.read(syncProgressProvider.notifier).state = null;
+    reader.imported.completeError(StateError('Connection lost'));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.firstSyncFailed), findsOneWidget);
+    expect(container.read(syncAccountsProvider).requireValue.single.lastSyncAt,
+        isNull);
+    await tester.tap(find.byType(SyncIconButton));
+    await tester.pumpAndSettle();
+    expect(reader.attempts, 2);
+    expect(find.text(l10n.firstSyncFailed), findsNothing);
+    expect(container.read(syncAccountsProvider).requireValue.single.lastSyncAt,
+        isNotNull);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('only the active account offers sync and logout', (tester) async {

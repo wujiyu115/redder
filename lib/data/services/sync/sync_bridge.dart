@@ -379,27 +379,13 @@ class SyncBridge {
 
   // ─── Sync Trigger Operations ──────────────────────────────
 
-  /// Triggers a full sync with the remote service.
-  Future<SyncResult> triggerFullSync() async {
-    _log.info('triggerFullSync: starting full sync');
-    return await _syncEngine.sync();
-  }
-
-  /// Whether a remote backend is configured for the active account.
-  ///
-  /// Restores the service after a cold start when needed (the registry is
-  /// in-memory, so a fresh process starts with no active service).
-  Future<bool> canSync() => _syncEngine.ensureActiveService();
-
-  /// Triggers an incremental sync with the remote service.
-  ///
-  /// Delegates to [SyncEngine.sync] which correctly handles authentication,
-  /// accountId setup, offline queue processing, and sync timestamp updates.
-  /// SyncEngine automatically chooses full vs incremental sync based on
-  /// whether a previous sync timestamp exists.
-  Future<SyncResult> triggerIncrementalSync() async {
-    _log.info('triggerIncrementalSync: starting incremental sync');
-    return await _syncEngine.sync();
+  Future<SyncResult> refreshAccount(int accountId, {SyncService? verifiedSession}) async {
+    final result = await _syncEngine.sync(
+      expectedAccountId: accountId,
+      verifiedSession: verifiedSession,
+    );
+    if (result.hasErrors) throw StateError('Account sync incomplete');
+    return result;
   }
 
   // ─── Helper Methods ───────────────────────────────────────

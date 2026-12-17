@@ -9,6 +9,7 @@ import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/data/services/sync/sync_queue.dart';
 
 class _Reader extends ReaderSyncService {
+  _Reader({super.onProgress});
   List<SyncFeed> feeds = [];
   List<SyncArticle> articles = [];
   List<String> unread = [];
@@ -184,7 +185,11 @@ void main() {
 
   test('a failed prefetch keeps committed pages and retries only missing IDs',
       () async {
-    final reader = _Reader()..bindAccount(1);
+    final progress = <(int, int, int)>[];
+    final reader = _Reader(onProgress: (id, count, total) {
+      progress.add((id, count, total));
+    })
+      ..bindAccount(1);
     reader.feeds = const [
       SyncFeed(
           remoteId: 'feed/55',
@@ -196,12 +201,16 @@ void main() {
     final failed = await reader.fullSync();
     expect(failed.errors, contains('sync_state'));
     expect(failed.newArticles, 400);
+    expect(progress, [(1, 0, 801), (1, 200, 801), (1, 400, 801), (1, 0, 0)]);
+    progress.clear();
     expect(reader.inFlight, 0);
     reader.batches.clear();
     reader.failPage = null;
     final retry = await reader.incrementalSync();
     expect(retry.errors, isEmpty);
     expect(retry.newArticles, 401);
+    expect(progress,
+        [(1, 0, 401), (1, 200, 401), (1, 400, 401), (1, 401, 401), (1, 0, 0)]);
     expect(reader.batches.expand((batch) => batch), reader.unread.skip(400));
     expect(
         (await FeedLocalDataSource().getAll(accountId: 1)).single.unreadCount,
