@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show ValueKey;
+import 'package:flutter/widgets.dart' show Curves, ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -49,6 +49,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: 'articleList',
             pageBuilder: (context, state) => ReederPage(
               key: state.pageKey,
+              entranceCurve: state.pathParameters['id']!.startsWith('feed_')
+                  ? Curves.easeIn
+                  : null,
               child: ArticleListPage(
                 key: ValueKey(state.matchedLocation),
                 timelineId: state.pathParameters['id'] ?? 'all',

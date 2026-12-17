@@ -27,6 +27,7 @@ class ReederPage<T> extends Page<T> {
     this.title,
     this.maintainState = true,
     this.fullscreenDialog = false,
+    this.entranceCurve,
     super.key,
     super.name,
     super.arguments,
@@ -46,6 +47,9 @@ class ReederPage<T> extends Page<T> {
   /// edge-swipe back).
   final bool fullscreenDialog;
 
+  /// Optional easing before the Cupertino slide, only on push.
+  final Curve? entranceCurve;
+
   @override
   Route<T> createRoute(BuildContext context) => _ReederPageRoute<T>(this);
 }
@@ -53,6 +57,22 @@ class ReederPage<T> extends Page<T> {
 class _ReederPageRoute<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T> {
   _ReederPageRoute(ReederPage<T> page) : super(settings: page);
+
+  @override
+  Animation<double> createAnimation() {
+    final parent = super.createAnimation();
+    final curve = page.entranceCurve;
+    if (curve == null) return parent;
+    // An edge swipe sets the controller value directly, even on a forward tick.
+    final entrance = CurveTween(curve: curve);
+    void finishEntrance(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      entrance.curve = Curves.linear;
+      parent.removeStatusListener(finishEntrance);
+    }
+    parent.addStatusListener(finishEntrance);
+    return parent.drive(entrance);
+  }
 
   // Navigator replaces settings when the same route gets new parameters.
   ReederPage<T> get page => settings as ReederPage<T>;

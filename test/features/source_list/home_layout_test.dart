@@ -103,6 +103,34 @@ void main() {
     expect(find.text('News'), findsOneWidget);
   });
 
+  testWidgets(
+      'feed slide starts gently, finishes on time and tracks a cancelled swipe',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Daily'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final page = find.byType(ArticleListPage);
+    expect(tester.getTopLeft(page).dx, inExclusiveRange(290, 360));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getTopLeft(page).dx, closeTo(0, .1));
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(const Offset(4, 250));
+    for (var i = 0; i < 5; i++) {
+      await gesture.moveBy(const Offset(10, 0));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    final start = tester.getTopLeft(page).dx;
+    expect(start, greaterThan(0));
+    await gesture.moveBy(const Offset(35, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getTopLeft(page).dx - start, closeTo(35, 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(page).dx, closeTo(0, .1));
+    expect(find.text('News'), findsOneWidget);
+  });
+
   testWidgets('collapsing at the bottom keeps the tapped header in place',
       (tester) async {
     await open(tester);
