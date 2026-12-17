@@ -9,6 +9,7 @@ import '../../features/article_list/article_list_controller.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../models/feed_item.dart';
+import 'storage_cleanup.dart';
 import 'image_cache_manager.dart';
 import 'reader_view_service.dart';
 
@@ -50,6 +51,7 @@ Future<bool> onWifi() async {
 }
 
 final articlePrefetchProvider = FutureProvider<void>((ref) async {
+  if (ref.watch(resettingDataProvider)) return;
   final account = ref.watch(activeAccountIdProvider);
   if (account is! AsyncData<int?>) return;
   final limit =

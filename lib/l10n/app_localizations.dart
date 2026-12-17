@@ -743,7 +743,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataDesc.
   ///
   /// In en, this message translates to:
-  /// **'Remove all feeds, articles, and settings'**
+  /// **'Remove accounts, content, caches and settings on this device. Keep server data.'**
   String get clearAllDataDesc;
 
   /// No description provided for @clear.
@@ -761,7 +761,7 @@ abstract class AppLocalizations {
   /// No description provided for @clearAllDataConfirmMessage.
   ///
   /// In en, this message translates to:
-  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes and settings. This cannot be undone.'**
+  /// **'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes, shared image caches, temporary exports and settings. Server data is kept. This cannot be undone.'**
   String get clearAllDataConfirmMessage;
 
   /// No description provided for @cancel.

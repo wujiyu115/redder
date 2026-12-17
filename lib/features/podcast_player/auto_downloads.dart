@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/episode_downloads.dart';
+import '../../data/services/storage_cleanup.dart';
 import '../../data/services/podcast_service.dart';
 import '../../shared/providers/account_provider.dart';
 import 'podcast_controller.dart';
 
 final autoDownloadsProvider = FutureProvider<void>((ref) async {
+  if (ref.watch(resettingDataProvider)) return;
   final account = ref.watch(activeAccountIdProvider);
   final activeId = ref.watch(accountSwitchProvider);
   if (account is! AsyncData<int?> || account.value != activeId) return;

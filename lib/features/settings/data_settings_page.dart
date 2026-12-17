@@ -12,6 +12,8 @@ import 'package:reeder/l10n/app_localizations.dart';
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/services/episode_downloads.dart';
+import '../../data/services/image_cache_manager.dart';
+import '../../data/services/storage_cleanup.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
@@ -87,16 +89,23 @@ class DataSettingsPage extends ConsumerWidget {
                   },
                   onChanged: notifier.setContentExpiryDays,
                 ),
-                if (ref.watch(activeAccountIdProvider) case AsyncData(value: final account))
+                if (ref.watch(activeAccountIdProvider)
+                    case AsyncData(value: final account))
                   SettingsPicker<int>(
                     title: l10n.wifiPrefetch,
                     subtitle: l10n.wifiPrefetchHint,
-                    value: ref.watch(prefetchLimitProvider(account)).asData?.value ?? 0,
+                    value: ref
+                            .watch(prefetchLimitProvider(account))
+                            .asData
+                            ?.value ??
+                        0,
                     options: const [0, 10, 25, 50],
                     label: (n) => n == 0 ? l10n.never : l10n.prefetchCount(n),
                     onChanged: (n) async {
                       await setPrefetchLimit(account, n);
-                      if (context.mounted) ref.invalidate(prefetchLimitProvider(account));
+                      if (context.mounted) {
+                        ref.invalidate(prefetchLimitProvider(account));
+                      }
                     },
                   ),
                 SettingsToggle(
@@ -115,7 +124,8 @@ class DataSettingsPage extends ConsumerWidget {
                   last: true,
                 ),
               ]),
-              if (ref.watch(activeAccountIdProvider) case AsyncData(value: final account))
+              if (ref.watch(activeAccountIdProvider)
+                  case AsyncData(value: final account))
                 StorageSection(key: ValueKey(account), account: account),
               SettingsSection(title: l10n.importExport, children: [
                 ReederListTile(
@@ -135,6 +145,7 @@ class DataSettingsPage extends ConsumerWidget {
               SettingsSection(title: l10n.dangerZone, children: [
                 ReederListTile(
                   title: l10n.clearAllData,
+                  disabled: ref.watch(resettingDataProvider),
                   titleColor: theme.destructiveColor,
                   subtitle: l10n.clearAllDataDesc,
                   onTap: () => _confirmClear(context, ref),
@@ -213,30 +224,40 @@ class DataSettingsPage extends ConsumerWidget {
       return;
     }
     final container = ProviderScope.containerOf(context, listen: false);
+    if (container.read(resettingDataProvider)) return;
+    container.read(resettingDataProvider.notifier).state = true;
     try {
-      if (container.exists(podcastControllerProvider)) {
-        await container.read(podcastControllerProvider.notifier).stop();
-      }
-      await container.read(episodeDownloadsProvider).clear();
-      await AppDatabase.instance.clearAll();
-      container.read(syncServiceRegistryProvider).clearActiveService();
-      container.invalidate(syncAccountsProvider);
-      container.invalidate(activeSyncAccountProvider);
-      container.invalidate(accountSwitchProvider);
-      container.invalidate(articleListControllerProvider);
-      container.invalidate(articleDetailControllerProvider);
-      container.invalidate(searchControllerProvider);
-      container.invalidate(filtersProvider);
-      container.invalidate(filterByIdProvider);
-      container.invalidate(sourceListControllerProvider);
-      await container.read(settingsProvider.notifier).resetToDefaults();
-      await container.read(authServiceProvider).deleteAllCredentials();
+      await container.read(syncEngineProvider).runExclusive(() async {
+        if (container.exists(podcastControllerProvider)) {
+          await container.read(podcastControllerProvider.notifier).stop();
+        }
+        await container.read(episodeDownloadsProvider).clear();
+        await clearImages(container.read(reederImageCacheManagerProvider));
+        await container.read(clearExportsProvider)(true);
+        await AppDatabase.instance.clearAll();
+        container.invalidate(storageBytesProvider);
+        container.invalidate(prefetchLimitProvider);
+        container.read(syncServiceRegistryProvider).clearActiveService();
+        container.invalidate(syncAccountsProvider);
+        container.invalidate(activeSyncAccountProvider);
+        container.invalidate(accountSwitchProvider);
+        container.invalidate(articleListControllerProvider);
+        container.invalidate(articleDetailControllerProvider);
+        container.invalidate(searchControllerProvider);
+        container.invalidate(filtersProvider);
+        container.invalidate(filterByIdProvider);
+        container.invalidate(sourceListControllerProvider);
+        await container.read(settingsProvider.notifier).resetToDefaults();
+        await container.read(authServiceProvider).deleteAllCredentials();
+      });
       if (context.mounted) ReederToast.show(context, l10n.dataCleared);
     } catch (e) {
       if (context.mounted) {
         ReederToast.show(context, l10n.errorWithMessage(e.toString()),
             isError: true);
       }
+    } finally {
+      container.read(resettingDataProvider.notifier).state = false;
     }
   }
 }

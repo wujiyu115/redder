@@ -8,6 +8,7 @@ import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/data/repositories/settings_repository.dart';
+import 'package:reeder/data/services/storage_cleanup.dart';
 import 'package:reeder/data/services/image_cache_manager.dart';
 import 'package:reeder/features/settings/storage_section.dart';
 import 'package:reeder/data/services/background_refresh_service.dart';
@@ -84,6 +85,7 @@ void main() {
     auth = _TestAuth();
     images = _Images();
     container = ProviderContainer(overrides: [
+      clearExportsProvider.overrideWithValue((all) async => expect(all, isTrue)),
       reederImageCacheManagerProvider.overrideWithValue(images),
       storageBytesProvider((StorageKind.temporary, null)).overrideWith((ref) async => 0),
       storageBytesProvider((StorageKind.images, null))
@@ -408,6 +410,7 @@ void main() {
     await tap(tester, l10n.clearAllData);
     await tap(tester, l10n.cancel);
     expect(auth.clears, 0);
+    expect(images.clears, 0);
     expect(await db.select(db.feeds).get(), hasLength(1));
     await tap(tester, l10n.clearAllData);
     await tap(tester, l10n.clearAll);
@@ -416,6 +419,7 @@ void main() {
     BackgroundRefreshService.dispose();
     expect(find.byType(DataSettingsPage), findsOneWidget);
     expect(auth.clears, 1);
+    expect(images.clears, 1);
     expect(await db.select(db.feeds).get(), isEmpty);
   });
 

@@ -3,9 +3,16 @@ import 'dart:io';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'image_cache_manager.dart';
+
+final resettingDataProvider = StateProvider<bool>((_) => false);
+final clearExportsProvider =
+    Provider<Future<void> Function(bool)>((_) => (all) async {
+          await exportFiles(remove: true, all: all);
+        });
 
 /// Only exports created by Reeder. An open share sheet may still need recent files.
 Future<int> exportFiles(

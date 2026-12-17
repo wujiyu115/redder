@@ -357,7 +357,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearAllData => 'Clear All Data';
 
   @override
-  String get clearAllDataDesc => 'Remove all feeds, articles, and settings';
+  String get clearAllDataDesc =>
+      'Remove accounts, content, caches and settings on this device. Keep server data.';
 
   @override
   String get clear => 'Clear';
@@ -367,7 +368,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes and settings. This cannot be undone.';
+      'This will remove accounts from this device and permanently delete local feeds, articles, tags, pins, reading progress, listening progress, play queue, podcast downloads, excerpts and notes, reading and listening statistics, reading history, unsynced changes, shared image caches, temporary exports and settings. Server data is kept. This cannot be undone.';
 
   @override
   String get cancel => 'Cancel';

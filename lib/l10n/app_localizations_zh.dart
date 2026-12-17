@@ -345,7 +345,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearAllData => '清除所有数据';
 
   @override
-  String get clearAllDataDesc => '删除所有订阅源、文章和设置';
+  String get clearAllDataDesc => '清空本机账户、内容、缓存和设置。保留服务端数据。';
 
   @override
   String get clear => '清除';
@@ -355,7 +355,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get clearAllDataConfirmMessage =>
-      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、摘录和笔记、读听统计、阅读历史、未同步的更改和设置。此操作无法撤销。';
+      '将移除本机所有账户，永久删除本地订阅、文章、标签、置顶记录、阅读进度、收听进度、播放队列、播客下载、摘录和笔记、读听统计、阅读历史、未同步的更改、共享图片缓存、临时导出文件和设置。不会删除服务端数据。此操作无法撤销。';
 
   @override
   String get cancel => '取消';

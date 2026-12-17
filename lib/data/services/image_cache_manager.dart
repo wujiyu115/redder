@@ -97,6 +97,17 @@ class ReederImageCacheManager extends CacheManager {
     }
   }
 
+  @override
+  Future<void> emptyCache() async {
+    await super.emptyCache();
+    // The index can miss files left by interrupted writes.
+    final dir = await _cacheDirectory();
+    if (!await dir.exists()) return;
+    await for (final file in dir.list(followLinks: false)) {
+      if (file is File && await file.exists()) await file.delete();
+    }
+  }
+
   static Future<int> sizeBytes() async {
     final dir = await _cacheDirectory();
     if (!await dir.exists()) return 0;

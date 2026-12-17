@@ -202,7 +202,7 @@ class _StorageState extends ConsumerState<StorageSection> {
                   articleListControllerProvider(SmartList.offline.timeline));
             }
           case StorageKind.temporary:
-            await exportFiles(remove: true);
+            await ref.read(clearExportsProvider)(false);
           case StorageKind.database:
             await db.customStatement('VACUUM');
         }
