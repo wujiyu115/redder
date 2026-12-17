@@ -50,6 +50,7 @@ void main() {
     articleId = await articles.upsert(FeedItemsCompanion.insert(
       feedId: feedId,
       title: articleTitle,
+      content: const Value('<p>Reading tools test paragraph.</p>'),
       url: 'https://example.com/article',
       publishedAt: now,
       fetchedAt: now,
@@ -114,7 +115,9 @@ void main() {
     await tester.tap(result);
     await tester.pumpAndSettle();
     expect(find.byType(ArticleDetailPage), findsOneWidget);
-
+    // Opening a search result starts in find mode, which hides the toolbar.
+    await tester.tap(find.bySemanticsLabel(l10n.cancel));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.favorite));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();

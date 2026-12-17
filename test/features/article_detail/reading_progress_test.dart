@@ -175,10 +175,11 @@ void main() {
     final done = Completer<int>();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
         (call) async {
-      if (call.method == 'getVoices')
+      if (call.method == 'getVoices') {
         return [
           {'name': 'local', 'locale': 'en-US', 'network_required': '0'}
         ];
+      }
       if (call.method == 'speak') return done.future;
       if (call.method == 'stop') done.complete(0);
       return 1;
