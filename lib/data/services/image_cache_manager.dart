@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
 
@@ -6,99 +7,99 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Stable cache key. Also the on-disk subdirectory name under the
-/// platform's temporary directory (`<tempDir>/reederImageCache`) and the
-/// sqlite database name used by [CacheObjectProvider].
 const _kCacheKey = 'reederImageCache';
 
-/// Custom image cache manager for article/feed images.
-///
-/// All `CachedNetworkImage` widgets that opt in share this single on-disk
-/// cache directory and sqlite metadata index.
-///
-/// `flutter_cache_manager` only enforces [Config.stalePeriod] (file age) and
-/// [Config.maxNrOfCacheObjects] (file count) natively — it does NOT cap by
-/// total bytes. [enforceSizeCap] adds a best-effort byte ceiling on top.
+/// The cache index tracks reads, whereas file modification dates track writes.
+Future<void> trimImageFiles(
+    Directory dir,
+    int maxBytes,
+    Future<List<CacheObject>> Function() index,
+    Future<void> Function(String) remove) async {
+  final files = <(File, FileStat)>[];
+  var total = 0;
+  await for (final file in dir.list(followLinks: false)) {
+    if (file is! File) continue;
+    final stat = await file.stat();
+    if (stat.type != FileSystemEntityType.file) continue;
+    files.add((file, stat));
+    total += stat.size;
+  }
+  if (total <= maxBytes) return;
+  final objects = {for (final item in await index()) item.relativePath: item};
+  final candidates = [
+    for (final (file, stat) in files)
+      (file, stat, objects[p.basename(file.path)])
+  ];
+  candidates.sort((a, b) => (a.$3?.touched ?? a.$2.modified)
+      .compareTo(b.$3?.touched ?? b.$2.modified));
+  for (final (file, stat, item) in candidates) {
+    if (total <= maxBytes) break;
+    try {
+      if (item == null) {
+        // Avoid deleting a file still being downloaded before its index write.
+        if (DateTime.now().difference(stat.modified) <
+            const Duration(minutes: 5)) {
+          continue;
+        }
+        await file.delete();
+      } else {
+        await remove(item.key);
+      }
+      total -= stat.size;
+    } on FileSystemException {
+      // Concurrent cache expiry can remove this file first.
+      continue;
+    }
+  }
+}
+
 class ReederImageCacheManager extends CacheManager {
   ReederImageCacheManager._()
-      : super(
-          Config(
-            _kCacheKey,
-            stalePeriod: const Duration(days: 30),
-            maxNrOfCacheObjects: 1000,
-          ),
-        );
+      : super(Config(_kCacheKey,
+            stalePeriod: const Duration(days: 30), maxNrOfCacheObjects: 1000));
 
-  /// Process-wide singleton. [CacheManager] should only be instantiated
-  /// once per cache key (it owns a sqlite connection + directory).
   static final ReederImageCacheManager instance = ReederImageCacheManager._();
+  int _limit = 0;
+  Timer? _check;
 
-  /// Best-effort byte cap on the image cache directory.
-  ///
-  /// Walks `<tempDir>/reederImageCache`, sums file sizes, and deletes the
-  /// oldest files (by lastModified) until the total is under [maxBytes].
-  ///
-  /// ponytail: not transactional — a concurrent writer can re-create files
-  /// between stat and delete, so the cap is approximate, not exact. Also
-  /// ignores the sqlite metadata index (orphan rows stay until the next
-  /// stale-period sweep). Good enough for a user-facing quota; upgrade to a
-  /// transactional LRU tied to the cache store if a hard byte ceiling is
-  /// required.
+  @override
+  Stream<FileResponse> getFileStream(String url,
+      {String? key, Map<String, String>? headers, bool withProgress = false}) {
+    return super
+        .getFileStream(url,
+            key: key, headers: headers, withProgress: withProgress)
+        .map((event) {
+      if (event is FileInfo &&
+          event.source == FileSource.Online &&
+          _limit > 0) {
+        _check ??= Timer(const Duration(seconds: 15), () {
+          _check = null;
+          unawaited(enforceSizeCap(_limit));
+        });
+      }
+      return event;
+    });
+  }
+
   Future<void> enforceSizeCap(int maxBytes) async {
+    _limit = maxBytes;
     if (maxBytes <= 0) return;
     try {
       final dir = await _cacheDirectory();
-      if (!await dir.exists()) return;
-
-      // file → size in bytes
-      final files = <File, int>{};
-      await for (final entity
-          in dir.list(recursive: false, followLinks: false)) {
-        if (entity is File) {
-          try {
-            files[entity] = await entity.length();
-          } catch (_) {
-            // File vanished mid-scan; skip.
-          }
-        }
-      }
-
-      var total = files.values.fold<int>(0, (a, b) => a + b);
-      if (total <= maxBytes) return;
-
-      // Sort oldest first.
-      final statted = <(File, DateTime)>[];
-      for (final f in files.keys) {
-        try {
-          statted.add((f, f.statSync().modified));
-        } catch (_) {
-          // File vanished; skip.
-        }
-      }
-      statted.sort((a, b) => a.$2.compareTo(b.$2));
-
-      for (final entry in statted) {
-        if (total <= maxBytes) break;
-        final size = files[entry.$1] ?? 0;
-        try {
-          await entry.$1.delete();
-          total -= size;
-        } catch (_) {
-          // Ignore failures on individual deletes.
-        }
+      if (await dir.exists()) {
+        await trimImageFiles(
+            dir, maxBytes, config.repo.getAllObjects, removeFile);
       }
     } catch (e, st) {
-      developer.log(
-        'enforceSizeCap failed: $e',
-        name: 'Reeder.ImageCache',
-        error: e,
-        stackTrace: st,
-      );
+      developer.log('Image cache cleanup failed',
+          name: 'Reeder.ImageCache', error: e, stackTrace: st);
     }
   }
 
   @override
   Future<void> emptyCache() async {
+    _check?.cancel();
+    _check = null;
     await super.emptyCache();
     // The index can miss files left by interrupted writes.
     final dir = await _cacheDirectory();
@@ -124,7 +125,6 @@ class ReederImageCacheManager extends CacheManager {
   }
 }
 
-/// Singleton provider for the reeder image cache manager.
 final reederImageCacheManagerProvider = Provider<ReederImageCacheManager>(
   (_) => ReederImageCacheManager.instance,
 );

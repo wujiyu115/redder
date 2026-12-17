@@ -320,6 +320,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Remove this account’s preloaded text? RSS content, notes, favorites and reading positions will stay. Preloading may resume on Wi-Fi.';
 
   @override
+  String reusableSpace(Object size) {
+    return 'About $size reusable. No need to compact yet.';
+  }
+
+  @override
+  String compactionRecommended(Object size) {
+    return 'About $size reusable. Tap to compact.';
+  }
+
+  @override
   String get compactDatabaseHint =>
       'Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.';
 

@@ -308,6 +308,16 @@ class AppLocalizationsZh extends AppLocalizations {
       '清理当前账户预取的正文？RSS 原文、笔记、收藏和阅读位置都会保留。连接 Wi-Fi 后可能再次预取。';
 
   @override
+  String reusableSpace(Object size) {
+    return '可复用空间约 $size，暂时无需压缩。';
+  }
+
+  @override
+  String compactionRecommended(Object size) {
+    return '可复用空间约 $size，建议点此压缩。';
+  }
+
+  @override
   String get compactDatabaseHint =>
       '回收本机所有账户共用数据库中的空闲空间，保留全部记录。压缩过程中可能临时占用额外空间。';
 

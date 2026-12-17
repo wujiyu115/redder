@@ -60,6 +60,15 @@ final storageBytesProvider = FutureProvider.autoDispose
   }
 });
 
+final _freeDatabaseBytes =
+    FutureProvider.autoDispose.family<int, int?>((ref, account) async {
+  await ref.watch(storageBytesProvider((StorageKind.database, account)).future);
+  final db = AppDatabase.instance;
+  final pages = await db.customSelect('PRAGMA freelist_count').getSingle();
+  final size = await db.customSelect('PRAGMA page_size').getSingle();
+  return pages.read<int>('freelist_count') * size.read<int>('page_size');
+});
+
 String _size(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1048576) return '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -244,10 +253,18 @@ class _StorageState extends ConsumerState<StorageSection> {
         (parts[StorageKind.database]! - parts[StorageKind.text]!)
             .clamp(0, parts[StorageKind.database]!);
     final total = parts.values.fold<int>(0, (a, b) => a + b);
+    final free = ref.watch(_freeDatabaseBytes(widget.account)).valueOrNull;
+    final database = sizes[StorageKind.database]!.valueOrNull ?? 0;
+    final compactHint = free == null
+        ? null
+        : free >= 10 * 1024 * 1024 && free * 5 >= database
+            ? t.compactionRecommended(_size(free))
+            : t.reusableSpace(_size(free));
     Widget row(StorageKind kind, String title, String? prompt) {
       final size = sizes[kind]!;
       return ReederListTile(
           title: title,
+          subtitle: kind == StorageKind.database ? compactHint : null,
           leading:
               Icon(CupertinoIcons.circle_fill, size: 10, color: colors[kind]),
           trailing: Text(size.when(

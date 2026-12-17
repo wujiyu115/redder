@@ -668,6 +668,18 @@ abstract class AppLocalizations {
   /// **'Remove this account’s preloaded text? RSS content, notes, favorites and reading positions will stay. Preloading may resume on Wi-Fi.'**
   String get clearArticleFiles;
 
+  /// No description provided for @reusableSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} reusable. No need to compact yet.'**
+  String reusableSpace(Object size);
+
+  /// No description provided for @compactionRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} reusable. Tap to compact.'**
+  String compactionRecommended(Object size);
+
   /// No description provided for @compactDatabaseHint.
   ///
   /// In en, this message translates to:

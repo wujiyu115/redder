@@ -109,6 +109,8 @@
   "clearPodcastFiles": "Remove this account’s automatic downloads? Keep manual downloads, saved and starred episodes, active transfers, the current episode and listening progress. Automatic downloads may resume on Wi-Fi.",
   "clearImageFiles": "Remove cached images for all accounts on this device? They can be downloaded again. Articles and podcast downloads will stay.",
   "clearArticleFiles": "Remove this account’s preloaded text? RSS content, notes, favorites and reading positions will stay. Preloading may resume on Wi-Fi.",
+  "reusableSpace": "About {size} reusable. No need to compact yet.",
+  "compactionRecommended": "About {size} reusable. Tap to compact.",
   "compactDatabaseHint": "Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.",
   "cacheImages": "Cache Images",
   "cacheImagesDesc": "Save images for offline reading",
