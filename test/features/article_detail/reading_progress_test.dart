@@ -839,6 +839,39 @@ void main() {
     });
   }
 
+  testWidgets('dragging past the article end keeps the last paragraph still',
+      (tester) async {
+    await start(tester);
+    await open(tester, id);
+    final view = find.byType(ReadingProgress);
+    final position = tester.widget<ReadingProgress>(view).controller.position;
+    for (var i = 0; i < 4 && position.extentAfter > 1; i++) {
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    expect(position.extentAfter, lessThanOrEqualTo(1));
+    final last = find.textContaining('Section 79', findRichText: true);
+    final end = tester.getTopLeft(last).dy;
+    final drag = await tester.startGesture(tester.getCenter(view));
+    for (var i = 0; i < 4; i++) {
+      await drag.moveBy(const Offset(0, -40));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getTopLeft(last).dy, closeTo(end, 1));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(last).dy, closeTo(end, 1));
+    expect(find.byKey(const ValueKey('next-article-footer')).hitTestable(),
+        findsOneWidget);
+    await tester.drag(view, const Offset(0, 120));
+    await tester.pumpAndSettle();
+    expect(position.extentAfter, greaterThan(0));
+  },
+      variant: const TargetPlatformVariant(<TargetPlatform>{
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }));
+
   testWidgets(
       'opening alone does not count, manual scrolling resumes after restart and font change',
       (tester) async {

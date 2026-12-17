@@ -434,6 +434,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
                 final view = CustomScrollView(
                   controller: _scrollController,
+                  physics: const ClampingScrollPhysics(),
                   slivers: [
                     // Article header
                     SliverToBoxAdapter(
