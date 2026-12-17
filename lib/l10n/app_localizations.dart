@@ -2204,6 +2204,36 @@ abstract class AppLocalizations {
   /// **'Mark All as Read'**
   String get markAllAsRead;
 
+  /// No description provided for @syncMaintenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Maintenance'**
+  String get syncMaintenance;
+
+  /// No description provided for @rebuildReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild Local Sync Data'**
+  String get rebuildReader;
+
+  /// No description provided for @rebuildReaderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send pending changes for this account, then fetch folders, feeds, the latest 1,000 items, unread items and favorites. Keeps notes, progress and settings. Requires a connection.'**
+  String get rebuildReaderHint;
+
+  /// No description provided for @rebuildDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Local sync data rebuilt'**
+  String get rebuildDone;
+
+  /// No description provided for @rebuildFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Rebuild incomplete. Check your connection, pending changes and local records for removed feeds.'**
+  String get rebuildFailed;
+
   /// No description provided for @syncing.
   ///
   /// In en, this message translates to:

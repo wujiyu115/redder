@@ -1137,6 +1137,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get markAllAsRead => '全部标为已读';
 
   @override
+  String get syncMaintenance => '同步维护';
+
+  @override
+  String get rebuildReader => '重建本地同步数据';
+
+  @override
+  String get rebuildReaderHint =>
+      '先提交本账户待同步的操作，再重新获取订阅、分组、最近 1,000 条内容以及未读和收藏。保留笔记、进度和设置。请在联网时使用。';
+
+  @override
+  String get rebuildDone => '本地同步数据已重建';
+
+  @override
+  String get rebuildFailed => '重建未完成。请检查连接、待同步操作和已退订节目的本地记录。';
+
+  @override
   String get syncing => '同步中…';
 
   @override

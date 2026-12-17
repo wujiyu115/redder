@@ -386,8 +386,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
 
   /// Both sync modes reconcile the current subscription and folder lists.
   Future<(int, int, int, bool)> _syncSubscriptions(
-      int acctId, DateTime now, Set<String> unsubscribed) async {
-    final (remoteFolders, subscriptions) = await (getFolders(), getFeeds()).wait;
+      int acctId, DateTime now, Set<String> unsubscribed,
+      {(List<SyncFolder>, List<SyncFeed>)? snapshot}) async {
+    final (remoteFolders, subscriptions) = snapshot ?? await (getFolders(), getFeeds()).wait;
     final remoteFeeds = subscriptions.where((f) =>
         !unsubscribed.contains(f.remoteId) && !unsubscribed.contains(f.feedUrl));
     final db = AppDatabase.instance;
@@ -499,6 +500,15 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           if (feedMappings.containsKey(feed.id) && !remoteUrls.contains(feed.feedUrl))
             feed.id,
       ];
+      if (snapshot != null && missing.isNotEmpty) {
+        final protected = await db.customSelect('''SELECT 1 FROM feed_items a
+          WHERE a.account_id=? AND a.feed_id IN (${missing.join(',')}) AND (
+          a.id IN (SELECT article_id FROM reading_positions UNION SELECT article_id FROM listening_positions
+          UNION SELECT article_id FROM excerpts UNION SELECT article_id FROM episode_downloads
+          UNION SELECT article_id FROM queued_episodes UNION SELECT item_id FROM tagged_items)) LIMIT 1''',
+          variables: [Variable(acctId)]).getSingleOrNull();
+        if (protected != null) throw StateError('Removed feed contains personal data');
+      }
       final removed = missing.isEmpty ? 0 : await _feedLocalDs.deleteAll(missing);
       final retained = folderIds.values.toSet();
       final stale = [
@@ -526,6 +536,58 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         ''', [acctId]);
       }
       return (added, updated, removed, foldersChanged);
+    });
+  }
+
+  /// Stage the network snapshot before changing any local data. Reuse local IDs
+  /// so notes, playback and reading positions stay attached to their articles.
+  Future<SyncResult> rebuild(int id) async {
+    final start = DateTime.now();
+    Future<void> checkAccount() async {
+      if (accountId != id || (await _syncLocalDs.getActiveAccount())?.id != id ||
+          (await _syncLocalDs.getAllQueueItems(id)).isNotEmpty) {
+        throw StateError('Account changed or changes pending');
+      }
+    }
+    await checkAccount();
+    final (folders, feeds, recent, unread, starred) = await (
+      getFolders(), getFeeds(), getArticles(limit: 1000),
+      getUnreadArticleIds(), getStarredArticleIds(),
+    ).wait;
+    final ids = {...unread, ...starred}.map(_normalizeItemId).toSet()
+      ..removeAll(recent.map((a) => _normalizeItemId(a.remoteId)));
+    final missing = ids.toList();
+    final articles = [...recent];
+    for (var i = 0; i < missing.length; i += 200) {
+      final page = await getArticlesByIds(missing.sublist(i, (i + 200).clamp(0, missing.length)));
+      articles.addAll(page);
+      ids.removeAll(page.map((a) => _normalizeItemId(a.remoteId)));
+    }
+    final sources = feeds.map((f) => f.remoteId).toSet();
+    if (ids.isNotEmpty || articles.any((a) => a.url.isEmpty || !sources.contains('feed/${a.feedRemoteId}'))) {
+      throw StateError('Incomplete Reader snapshot');
+    }
+    final db = AppDatabase.instance;
+    return db.transaction(() async {
+      await checkAccount();
+      final (added, changed, removed, foldersChanged) = await _syncSubscriptions(
+        id, start, const {}, snapshot: (folders, feeds));
+      var inserted = 0;
+      var updated = 0;
+      for (var i = 0; i < articles.length; i += 200) {
+        final counts = await _syncArticles(id, start,
+          articles.sublist(i, (i + 200).clamp(0, articles.length)),
+          preserveStates: true, rebuild: true);
+        inserted += counts.$1;
+        updated += counts.$2;
+      }
+      final (changes, missingIds) = await _applyStates(db, id, (unread, starred));
+      if (missingIds.isNotEmpty) throw StateError('Incomplete Reader mappings');
+      await _updateUnreadCounts(id);
+      await checkAccount();
+      return SyncResult(newFeeds: added, updatedFeeds: changed, removedFeeds: removed,
+        foldersChanged: foldersChanged, newArticles: inserted, updatedArticles: updated + changes,
+        removedArticles: 0, errors: const {}, completedAt: DateTime.now(), duration: DateTime.now().difference(start));
     });
   }
 
@@ -618,6 +680,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     DateTime now,
     List<SyncArticle> remoteArticles, {
     required bool preserveStates,
+    bool rebuild = false,
   }) async {
     if (remoteArticles.isEmpty) return (0, 0);
 
@@ -655,7 +718,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
-      final bodies = <String>[];
       final inserts = <(int,String), FeedItemsCompanion>{};
       final remoteIds = <(int, String), String>{};
       final updates = <int, FeedItemsCompanion>{};
@@ -671,6 +733,14 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         final previous = existing[key];
         final type = article.audioUrl != null ? ContentType.audio
             : article.videoUrl != null ? ContentType.video : ContentType.article;
+        if (previous != null && rebuild) {
+          updates[previous.$1] = FeedItemsCompanion(
+            title: Value(article.title), summary: Value(article.summary), content: Value(article.content),
+            imageUrl: Value(article.imageUrl), audioUrl: Value(article.audioUrl), videoUrl: Value(article.videoUrl),
+            contentType: Value(type), audioDuration: Value(article.audioDuration), author: Value(article.author),
+            publishedAt: Value(article.publishedAt), fetchedAt: Value(now));
+          continue;
+        }
         if (previous != null) {
           final (id, isRead, isStarred, oldType) = previous;
           final repair = oldType == ContentType.article && type != oldType;
@@ -697,7 +767,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           );
           continue;
         }
-        bodies.add(type == ContentType.article ? article.content ?? '' : '');
         inserts[key] = FeedItemsCompanion.insert(
           accountId: Value(accountId),
           feedId: localFeedId,
@@ -719,7 +788,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         );
       }
 
-      final estimates = await estimateReadingBatch(bodies);
+      final estimates = await estimateReadingBatch([
+        for (final row in inserts.values.followedBy(rebuild ? updates.values : const []))
+          row.contentType.value == ContentType.article ? row.content.value ?? '' : '',
+      ]);
       await db.batch((batch) {
         batch.insertAll(table, [
           for (final (i, row) in inserts.values.indexed)
@@ -728,8 +800,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
               readingTimeMinutes: Value(estimates[i].$2),
             ),
         ]);
-        for (final entry in updates.entries) {
-          batch.update(table, entry.value, where: (t) => t.id.equals(entry.key));
+        for (final (i, entry) in updates.entries.indexed) {
+          final update = rebuild ? entry.value.copyWith(
+            wordCount: Value(estimates[inserts.length + i].$1),
+            readingTimeMinutes: Value(estimates[inserts.length + i].$2),
+          ) : entry.value;
+          batch.update(table, update, where: (t) => t.id.equals(entry.key));
         }
       });
       final insertedIds =

@@ -4372,6 +4372,22 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
       ) as _i6.Future<_i2.SyncResult>);
 
   @override
+  _i6.Future<_i2.SyncResult> rebuildReader(int? accountId) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #rebuildReader,
+          [accountId],
+        ),
+        returnValue: _i6.Future<_i2.SyncResult>.value(_FakeSyncResult_2(
+          this,
+          Invocation.method(
+            #rebuildReader,
+            [accountId],
+          ),
+        )),
+      ) as _i6.Future<_i2.SyncResult>);
+
+  @override
   _i6.Future<_i2.SyncResult> syncFeed(int? feedId) => (super.noSuchMethod(
         Invocation.method(
           #syncFeed,

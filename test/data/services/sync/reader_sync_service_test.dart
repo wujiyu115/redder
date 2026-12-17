@@ -132,6 +132,47 @@ void main() {
     expect(reader.batches.length, 2);
   });
 
+  test(
+      'Reader rebuild repairs content in place and rolls back failed snapshots',
+      () async {
+    final db = AppDatabase.instance;
+    final local = SyncLocalDataSource();
+    final id = await local.upsertAccount(SyncAccountsCompanion.insert(
+        serviceType: SyncServiceType.reader.index, createdAt: DateTime.now()));
+    await local.setActiveAccount(id);
+    final reader = _Reader()..bindAccount(id);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Test',
+          feedUrl: 'https://example.org/rss')
+    ];
+    reader.unread = ['1'];
+    await reader.fullSync();
+    final article = await db.select(db.feedItems).getSingle();
+    await db.customStatement("UPDATE feed_items SET title='broken'");
+    reader.starred = ['1'];
+    reader.unread = ['2'];
+    reader.failPage = '2';
+    await expectLater(reader.rebuild(id), throwsStateError);
+    expect((await db.select(db.feedItems).getSingle()).title, 'broken');
+    reader.failPage = null;
+    await db.customStatement(
+        "CREATE TRIGGER fail_rebuild BEFORE UPDATE ON feed_items BEGIN SELECT RAISE(ABORT,'rollback'); END");
+    await expectLater(reader.rebuild(id), throwsA(anything));
+    expect((await db.select(db.feedItems).getSingle()).title, 'broken');
+    await db.customStatement('DROP TRIGGER fail_rebuild');
+    await reader.rebuild(id);
+    final repaired = await (db.select(db.feedItems)
+          ..where((t) => t.id.equals(article.id)))
+        .getSingle();
+    expect(repaired.title, 'Old 1');
+    expect(repaired.isStarred && repaired.isRead, isTrue);
+    expect(await db.select(db.feedItems).get(), hasLength(2));
+    await SyncQueue(local).enqueue(id, SyncQueueAction.markUnread, ['1']);
+    await expectLater(reader.rebuild(id), throwsStateError);
+  });
+
   test('incomplete state pages cannot replace existing read or star values',
       () async {
     final reader = _Reader()..bindAccount(1);

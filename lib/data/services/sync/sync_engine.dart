@@ -3,6 +3,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
 import '../auth/auth_service.dart';
+import 'reader_sync_service.dart';
 import 'sync_models.dart';
 import 'sync_queue.dart';
 import 'sync_service.dart';
@@ -141,8 +142,11 @@ class SyncEngine {
           {int? expectedAccountId, SyncService? verifiedSession}) =>
       runExclusive(() => _sync(expectedAccountId, verifiedSession));
 
+  Future<SyncResult> rebuildReader(int accountId) =>
+      runExclusive(() => _sync(accountId, null, rebuild: true));
+
   Future<SyncResult> _sync(
-      int? expectedAccountId, SyncService? verifiedSession) async {
+      int? expectedAccountId, SyncService? verifiedSession, {bool rebuild = false}) async {
     _statusAccountId = expectedAccountId;
     _updateStatus(SyncStatus.syncing);
     try {
@@ -177,6 +181,9 @@ class SyncEngine {
 
       final accountId = account.id;
       _statusAccountId = accountId;
+      if (rebuild && activeService is! ReaderSyncService) {
+        throw StateError('Reader account required');
+      }
       final syncStartedAt = DateTime.now();
       _log.info(
           'sync: starting for account $accountId (${activeService.serviceName})');
@@ -187,7 +194,9 @@ class SyncEngine {
       final lastSyncAt = account.lastSyncAt;
       SyncResult result;
 
-      if (lastSyncAt == null || verifiedSession != null) {
+      if (rebuild) {
+        result = await (activeService as ReaderSyncService).rebuild(accountId);
+      } else if (lastSyncAt == null || verifiedSession != null) {
         // 首次同步，执行全量同步
         _log.info(
             'sync: performing full sync (first time) for account $accountId');

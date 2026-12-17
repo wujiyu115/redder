@@ -1166,6 +1166,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markAllAsRead => 'Mark All as Read';
 
   @override
+  String get syncMaintenance => 'Sync Maintenance';
+
+  @override
+  String get rebuildReader => 'Rebuild Local Sync Data';
+
+  @override
+  String get rebuildReaderHint =>
+      'Send pending changes for this account, then fetch folders, feeds, the latest 1,000 items, unread items and favorites. Keeps notes, progress and settings. Requires a connection.';
+
+  @override
+  String get rebuildDone => 'Local sync data rebuilt';
+
+  @override
+  String get rebuildFailed =>
+      'Rebuild incomplete. Check your connection, pending changes and local records for removed feeds.';
+
+  @override
   String get syncing => 'Syncing...';
 
   @override

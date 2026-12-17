@@ -40,6 +40,9 @@ class DataSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final accountInfo = ref.watch(activeAccountInfoProvider).valueOrNull;
+    final rebuilding =
+        ref.watch(syncStatusProvider).valueOrNull == SyncStatus.syncing;
     final notifier = ref.read(settingsProvider.notifier);
     return ReederScaffold(
       navBar: ReederNavBar(
@@ -127,6 +130,17 @@ class DataSettingsPage extends ConsumerWidget {
               if (ref.watch(activeAccountIdProvider)
                   case AsyncData(value: final account))
                 StorageSection(key: ValueKey(account), account: account),
+              if (accountInfo != null &&
+                  accountInfo.serviceType == SyncServiceType.reader)
+                SettingsSection(title: l10n.syncMaintenance, children: [
+                  ReederListTile(
+                      title: l10n.rebuildReader,
+                      subtitle:
+                          rebuilding ? l10n.syncing : l10n.rebuildReaderHint,
+                      disabled: rebuilding || ref.watch(resettingDataProvider),
+                      showSeparator: false,
+                      onTap: () => _rebuild(context, ref, accountInfo.id)),
+                ]),
               SettingsSection(title: l10n.importExport, children: [
                 ReederListTile(
                   title: l10n.importOpml,
@@ -155,6 +169,36 @@ class DataSettingsPage extends ConsumerWidget {
             ]),
           ),
     );
+  }
+
+  Future<void> _rebuild(BuildContext context, WidgetRef ref, int id) async {
+    final t = AppLocalizations.of(context)!;
+    final confirmed = await ReederDialog.show<bool>(
+        context: context,
+        builder: (_) => ReederDialog(
+                title: t.rebuildReader,
+                message: t.rebuildReaderHint,
+                actions: [
+                  ReederDialogAction(label: t.cancel),
+                  ReederDialogAction(label: t.rebuildReader, value: true)
+                ]));
+    if (!context.mounted ||
+        confirmed != true ||
+        ref.read(accountSwitchProvider) != id) {
+      return;
+    }
+    try {
+      await ref.read(syncEngineProvider).rebuildReader(id);
+      if (!context.mounted || ref.read(accountSwitchProvider) != id) return;
+      ref.invalidate(storageBytesProvider);
+      ref.invalidate(articleListControllerProvider);
+      ref.invalidate(sourceListControllerProvider);
+      ReederToast.show(context, t.rebuildDone);
+    } catch (_) {
+      if (context.mounted) {
+        ReederToast.show(context, t.rebuildFailed, isError: true);
+      }
+    }
   }
 
   Future<void> _importOpml(BuildContext context, WidgetRef ref) async {
