@@ -234,6 +234,7 @@ void main() {
     await tester.pump();
     expect(find.text(l10n.noFeedsYet), findsNothing);
     expect(find.text(l10n.syncCanLeave), findsNothing);
+    expect(find.text('12%'), findsOneWidget);
     expect(find.text(l10n.syncProcessed(1200, 10000)), findsOneWidget);
     container.read(syncProgressProvider.notifier).state = null;
     reader.imported.completeError(StateError('Connection lost'));

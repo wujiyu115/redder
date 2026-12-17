@@ -325,6 +325,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         onBack: () => context.pop(),
         actions: [
           SyncIconButton(
+            importAccountId: ref.watch(initialImportProvider),
             externalActive: _isRefreshing || syncStatus.valueOrNull == SyncStatus.syncing,
             label: l10n.refresh,
             successMessage: l10n.refreshComplete,

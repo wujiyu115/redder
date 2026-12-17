@@ -156,6 +156,7 @@ class _AccountTile extends ConsumerWidget {
                 () => context.push('/settings/accounts/edit/${account.id}')),
             if (account.isActive) ...[
               SyncIconButton(
+                importAccountId: syncing && first ? ref.watch(initialImportProvider) : null,
                 label: l10n.syncNow,
                 externalActive: syncing,
                 successMessage: l10n.refreshComplete,

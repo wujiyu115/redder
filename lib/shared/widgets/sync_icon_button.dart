@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../providers/sync_provider.dart';
 import 'reeder_toast.dart';
 
 /// A refresh button that shows progress during a tap or automatic sync.
@@ -23,6 +25,8 @@ class SyncIconButton extends StatefulWidget {
   /// Whether another refresh, such as startup sync, is in progress.
   final bool externalActive;
 
+  final int? importAccountId;
+
   /// Toast shown when a tap-driven sync succeeds. No toast if null.
   final String? successMessage;
 
@@ -37,6 +41,7 @@ class SyncIconButton extends StatefulWidget {
     this.color,
     this.size = 44,
     this.externalActive = false,
+    this.importAccountId,
     this.successMessage,
     this.errorMessage,
     this.label,
@@ -126,7 +131,17 @@ class _SyncIconButtonState extends State<SyncIconButton> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CupertinoActivityIndicator(radius: 7, color: color),
+                      if (widget.importAccountId == null)
+                        CupertinoActivityIndicator(radius: 7, color: color)
+                      else
+                        Consumer(builder: (context, ref, _) {
+                          final p = ref.watch(syncProgressProvider);
+                          if (p == null || p.accountId != widget.importAccountId) {
+                            return const SizedBox.shrink();
+                          }
+                          return Text('${(p.processed * 100 ~/ p.total).clamp(0, 100)}%',
+                              style: theme.typography.caption.copyWith(color: color));
+                        }),
                       const SizedBox(width: 4),
                       Text(l10n.syncing,
                           style:

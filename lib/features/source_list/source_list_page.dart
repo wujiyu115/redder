@@ -80,6 +80,7 @@ class SourceListPage extends ConsumerWidget {
           ),
           // Sync button (spins while syncing/refreshing)
           SyncIconButton(
+            importAccountId: ref.watch(initialImportProvider),
             externalActive:
                 syncStatus.valueOrNull == SyncStatus.syncing,
             successMessage: l10n.refreshComplete,
