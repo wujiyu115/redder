@@ -500,6 +500,7 @@
   "nextArticle": "下一篇",
   "endOfTimeline": "已到达时间线末尾",
   "openOriginal": "打开原文",
+  "markingAsRead": "正在标为已读…",
   "markedAsRead": "已标为已读",
   "markAsReadInTimeline": "将「{title}」中的文章全部标为已读？",
   "nextArticleFailed": "无法打开下一篇文章",

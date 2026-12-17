@@ -25,6 +25,7 @@ void main() {
     mockSyncService = MockSyncService();
     mockConnectivity = MockConnectivity();
 
+    when(mockLocalDataSource.dequeueAction(any)).thenAnswer((_) async => null);
     when(mockRegistry.activeService).thenReturn(mockSyncService);
     when(mockSyncService.serviceName).thenReturn('MockService');
     when(mockConnectivity.checkConnectivity())

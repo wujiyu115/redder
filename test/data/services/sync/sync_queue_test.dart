@@ -14,6 +14,7 @@ void main() {
   setUp(() {
     mockLocalDataSource = MockSyncLocalDataSource();
     mockSyncService = MockSyncService();
+    when(mockSyncService.serviceType).thenReturn(SyncServiceType.local);
     syncQueue = SyncQueue(mockLocalDataSource);
   });
 

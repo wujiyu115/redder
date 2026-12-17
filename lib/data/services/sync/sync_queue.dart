@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
+import 'sync_models.dart';
 import 'sync_service.dart';
 
 /// 离线操作类型枚举
@@ -67,34 +68,55 @@ class SyncQueue {
         break;
       }
 
-      try {
-        final action = SyncQueueAction.values.firstWhere(
-          (e) => e.name == queueItem.action,
-        );
-        final itemIds = List<String>.from(jsonDecode(queueItem.itemIds));
-
-        await execute(syncService, action, itemIds);
-
-        // 成功后删除队列项
-        await _localDataSource.deleteQueueItem(queueItem.id);
-      } catch (e) {
-        final newRetryCount = queueItem.retryCount + 1;
-        _log.error(
-          'processQueue: ${queueItem.action} failed '
-          '(attempt $newRetryCount/$_maxRetries, ${queueItem.itemIds})',
-          error: e,
-        );
-
-        if (newRetryCount >= _maxRetries) {
-          // 不丢弃用户操作：挪到队尾，让新操作先走，下次同步再试
-          await _localDataSource.deferQueueItem(queueItem.id);
-        } else {
-          await _localDataSource.incrementRetryCount(queueItem.id);
+      if (syncService.serviceType == SyncServiceType.reader) {
+        final pending = await _localDataSource.getAllQueueItems(accountId);
+        for (var i = 0; i < pending.length;) {
+          final first = pending[i++];
+          // Upload at most two adjacent reads. Keep all other actions in order.
+          final pair = first.action == SyncQueueAction.markRead.name &&
+              i < pending.length &&
+              pending[i].action == first.action;
+          final results = await Future.wait([
+            _push(first, syncService),
+            if (pair) _push(pending[i++], syncService),
+          ]);
+          if (results.contains(false)) return;
         }
-
-        // 网络可能整体不可用，本轮到此为止
-        break;
+      } else if (!await _push(queueItem, syncService)) {
+        return;
       }
+    }
+  }
+
+  Future<bool> _push(SyncQueueItem queueItem, SyncService syncService) async {
+    try {
+      final action = SyncQueueAction.values.firstWhere(
+        (e) => e.name == queueItem.action,
+      );
+      final itemIds = List<String>.from(jsonDecode(queueItem.itemIds));
+
+      await execute(syncService, action, itemIds);
+
+      // 成功后删除队列项
+      await _localDataSource.deleteQueueItem(queueItem.id);
+      return true;
+    } catch (e) {
+      final newRetryCount = queueItem.retryCount + 1;
+      _log.error(
+        'processQueue: ${queueItem.action} failed '
+        '(attempt $newRetryCount/$_maxRetries, ${queueItem.itemIds})',
+        error: e,
+      );
+
+      if (newRetryCount >= _maxRetries) {
+        // 不丢弃用户操作：挪到队尾，让新操作先走，下次同步再试
+        await _localDataSource.deferQueueItem(queueItem.id);
+      } else {
+        await _localDataSource.incrementRetryCount(queueItem.id);
+      }
+
+      // 网络可能整体不可用，本轮到此为止
+      return false;
     }
   }
 

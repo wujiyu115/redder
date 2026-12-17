@@ -822,7 +822,14 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     if (isCurrentlyRead) {
       await syncBridge.markAsUnreadWithSync([itemId]);
     } else {
-      await syncBridge.markAsReadWithSync([itemId]);
+      final text = AppLocalizations.of(context)!;
+      try {
+        await ReederToast.whileSlow(
+            context, text.markingAsRead, syncBridge.markAsReadWithSync([itemId]));
+      } catch (_) {
+        if (mounted) ReederToast.show(context, text.markReadFailed, isError: true);
+        return;
+      }
     }
     // Reload list to reflect changes
     if (mounted) {

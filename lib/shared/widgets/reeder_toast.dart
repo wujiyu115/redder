@@ -1,4 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
@@ -17,8 +19,28 @@ class ReederToast {
     bool isError = false,
     Duration duration = const Duration(seconds: 2),
   }) {
+    _insert(context, message, isError: isError, duration: duration);
+  }
+
+  /// Show a non-blocking spinner only if the operation is still running.
+  static Future<T> whileSlow<T>(
+      BuildContext context, String message, Future<T> operation) async {
+    OverlayEntry? progress;
+    final timer = Timer(const Duration(milliseconds: 800), () {
+      if (context.mounted) progress = _insert(context, message);
+    });
+    try {
+      return await operation;
+    } finally {
+      timer.cancel();
+      progress?.remove();
+    }
+  }
+
+  static OverlayEntry? _insert(BuildContext context, String message,
+      {bool isError = false, Duration? duration}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
-    if (overlay == null) return;
+    if (overlay == null) return null;
 
     final theme = ReederTheme.of(context);
     late final OverlayEntry entry;
@@ -32,6 +54,7 @@ class ReederToast {
       ),
     );
     overlay.insert(entry);
+    return entry;
   }
 }
 
@@ -39,7 +62,7 @@ class _ToastWidget extends StatefulWidget {
   final String message;
   final bool isError;
   final ReederThemeData theme;
-  final Duration duration;
+  final Duration? duration;
   final VoidCallback onDismissed;
 
   const _ToastWidget({
@@ -70,7 +93,9 @@ class _ToastWidgetState extends State<_ToastWidget>
 
   Future<void> _run() async {
     await _controller.forward();
-    await Future<void>.delayed(widget.duration);
+    final duration = widget.duration;
+    if (duration == null) return;
+    await Future<void>.delayed(duration);
     if (!mounted) return;
     await _controller.reverse();
     widget.onDismissed();
@@ -86,8 +111,7 @@ class _ToastWidgetState extends State<_ToastWidget>
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final mq = MediaQuery.of(context);
-    final accent =
-        widget.isError ? theme.destructiveColor : theme.successColor;
+    final accent = widget.isError ? theme.destructiveColor : theme.successColor;
 
     return Positioned(
       left: AppDimensions.spacingXL,
@@ -95,34 +119,43 @@ class _ToastWidgetState extends State<_ToastWidget>
       bottom: mq.padding.bottom + AppDimensions.spacingXXL,
       child: FadeTransition(
         opacity: _controller,
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.spacingL,
-              vertical: AppDimensions.spacing,
-            ),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(AppDimensions.radiusL),
-              border: Border.all(color: theme.separatorColor),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.isError ? '✕' : '✓',
-                  style: TextStyle(fontSize: 15, color: accent),
-                ),
-                const SizedBox(width: AppDimensions.spacingS),
-                Flexible(
-                  child: Text(
-                    widget.message,
-                    style: theme.typography.body.copyWith(
-                      color: theme.primaryTextColor,
+        child: IgnorePointer(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.spacingL,
+                vertical: AppDimensions.spacing,
+              ),
+              decoration: BoxDecoration(
+                color: theme.cardBackgroundColor,
+                borderRadius: BorderRadius.circular(AppDimensions.radiusL),
+                border: Border.all(color: theme.separatorColor),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.duration == null)
+                    CupertinoActivityIndicator(
+                        radius: 8, color: theme.primaryTextColor)
+                  else
+                    Text(
+                      widget.isError ? '✕' : '✓',
+                      style: TextStyle(fontSize: 15, color: accent),
+                    ),
+                  const SizedBox(width: AppDimensions.spacingS),
+                  Flexible(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        widget.message,
+                        style: theme.typography.body.copyWith(
+                          color: theme.primaryTextColor,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -621,6 +621,7 @@
   "nextArticle": "Next article",
   "endOfTimeline": "You’ve reached the end of this timeline",
   "openOriginal": "Open original",
+  "markingAsRead": "Marking as read…",
   "markedAsRead": "Marked as read",
   "markAsReadInTimeline": "Mark all articles in “{title}” as read?",
   "nextArticleFailed": "Could not open the next article",

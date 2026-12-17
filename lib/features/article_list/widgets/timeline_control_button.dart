@@ -64,11 +64,7 @@ class TimelineControlButton extends ConsumerWidget {
           window != controller.window) {
         return;
       }
-      final pending = await controller.markRangeAsRead(ids, window);
-      if (context.mounted) {
-        ReederToast.show(
-            context, pending ? text.readSyncPending : text.markedAsRead);
-      }
+      await _markRead(context, () => controller.markRangeAsRead(ids, window));
     } catch (_) {
       if (context.mounted) {
         ReederToast.show(context, text.markReadFailed, isError: true);
@@ -151,8 +147,15 @@ Future<void> confirmMarkAllRead(
     ),
   );
   if (confirmed != true || !context.mounted) return;
+  await _markRead(context, apply);
+}
+
+Future<void> _markRead(
+    BuildContext context, Future<bool> Function() apply) async {
+  final text = AppLocalizations.of(context)!;
   try {
-    final pending = await apply();
+    final pending =
+        await ReederToast.whileSlow(context, text.markingAsRead, apply());
     if (context.mounted) {
       ReederToast.show(
           context, pending ? text.readSyncPending : text.markedAsRead);

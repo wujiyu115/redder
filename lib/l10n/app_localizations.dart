@@ -2918,6 +2918,12 @@ abstract class AppLocalizations {
   /// **'Open original'**
   String get openOriginal;
 
+  /// No description provided for @markingAsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Marking as read…'**
+  String get markingAsRead;
+
   /// No description provided for @markedAsRead.
   ///
   /// In en, this message translates to:

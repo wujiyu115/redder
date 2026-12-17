@@ -1553,6 +1553,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openOriginal => 'Open original';
 
   @override
+  String get markingAsRead => 'Marking as read…';
+
+  @override
   String get markedAsRead => 'Marked as read';
 
   @override

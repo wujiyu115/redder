@@ -1518,6 +1518,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get openOriginal => '打开原文';
 
   @override
+  String get markingAsRead => '正在标为已读…';
+
+  @override
   String get markedAsRead => '已标为已读';
 
   @override

@@ -247,6 +247,35 @@ class SyncEngine {
     return sync();
   }
 
+  /// Drain committed changes without making the caller wait for the network.
+  void flushPending(int accountId) {
+    unawaited(runExclusive(() async {
+      if ((await _localDataSource.getActiveAccount())?.id != accountId) return;
+      final service = await _onlineService(accountId);
+      if (service != null) await _syncQueue.processQueue(accountId, service);
+    }).catchError((Object error, StackTrace stack) {
+      _log.error('Background push failed for account $accountId',
+          error: error, stackTrace: stack);
+    }));
+  }
+
+  Future<SyncService?> _onlineService(int ownerId) async {
+    final connectivity = await _connectivity.checkConnectivity();
+    if (connectivity.contains(ConnectivityResult.none)) {
+      if (_currentStatus != SyncStatus.syncing) {
+        _updateStatus(SyncStatus.waitingForNetwork);
+      }
+      return null;
+    }
+    if (!await ensureActiveService()) return null;
+    final service = _registry.activeService;
+    final currentAccount = await _localDataSource.getActiveAccount();
+    if (currentAccount?.id != ownerId || !identical(service, _registry.activeService)) {
+      return null;
+    }
+    return service;
+  }
+
   /// 推送状态变更到远程服务
   /// [action] 操作类型
   /// [itemIds] 操作项 ID 列表
@@ -282,28 +311,16 @@ class SyncEngine {
       return;
     }
 
-    // 先判网络：离线时不要尝试重建服务（否则白等一次 HTTP 超时）
-    final connectivityResult = await _connectivity.checkConnectivity();
-    final isOnline = !connectivityResult.contains(ConnectivityResult.none);
-    if (!isOnline) {
+    // A later toggle must not overtake an earlier batch still being uploaded.
+    if ((action == SyncQueueAction.markUnread || action == SyncQueueAction.markRead) &&
+        await _localDataSource.dequeueAction(ownerId) != null) {
       await enqueue();
-      if (_currentStatus != SyncStatus.syncing) {
-        _updateStatus(SyncStatus.waitingForNetwork);
-      }
+      flushPending(ownerId);
       return;
     }
 
-    // 在线但服务实例可能还没恢复（冷启动）：恢复失败也入队，绝不丢掉操作
-    if (!await ensureActiveService()) {
-      await enqueue();
-      return;
-    }
-
-    final activeService = _registry.activeService;
-    final currentAccount = await _localDataSource.getActiveAccount();
-    if (activeService == null ||
-        currentAccount?.id != ownerId ||
-        !identical(activeService, _registry.activeService)) {
+    final activeService = await _onlineService(ownerId);
+    if (activeService == null) {
       await enqueue();
       return;
     }

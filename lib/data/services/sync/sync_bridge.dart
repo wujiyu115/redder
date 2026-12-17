@@ -353,27 +353,39 @@ class SyncBridge {
   /// Keep queued operations tied to the IDs selected at confirmation time.
   Future<bool> markReadBatch(List<int> ids, {required int? accountId}) async {
     if (ids.isEmpty) return false;
-    if (accountId == null) {
+    Future<void> markLocal() async {
       for (var i = 0; i < ids.length; i += 500) {
-        await _articleRepo.markMultipleAsRead(ids.sublist(i, (i + 500).clamp(0, ids.length)));
+        await _articleRepo.markMultipleAsRead(
+            ids.sublist(i, (i + 500).clamp(0, ids.length)));
       }
+    }
+
+    if (accountId == null) {
+      await AppDatabase.instance.transaction(markLocal);
       return false;
     }
     return _syncEngine.runExclusive(() async {
-      final before = await _syncQueue.getQueueSize(accountId);
       final account = await _syncLocalDs.getAccountById(accountId);
-      final reader = account?.serviceType == SyncServiceType.reader.index;
-      final size = reader ? 500 : 200;
-      // Bound both the form size and simultaneous requests on self-hosted readers.
-      final stride = reader ? 2 * size : size;
-      for (var i = 0; i < ids.length; i += stride) {
-        await Future.wait([
-          for (var j = i; j < ids.length && j < i + stride; j += size)
-            markAsReadWithSync(ids.sublist(j, (j + size).clamp(0, ids.length)),
-                accountId: accountId),
-        ]);
+      final size =
+          account?.serviceType == SyncServiceType.reader.index ? 500 : 200;
+      if (ids.length <= size) {
+        final before = await _syncQueue.getQueueSize(accountId);
+        await markAsReadWithSync(ids, accountId: accountId);
+        return await _syncQueue.getQueueSize(accountId) > before;
       }
-      return await _syncQueue.getQueueSize(accountId) > before;
+
+      // Commit the exact retry IDs with the local changes before releasing the UI.
+      final queued = await AppDatabase.instance.transaction(() async {
+        final remoteIds = await _resolveRemoteIds(accountId, 'article', ids);
+        await markLocal();
+        for (var i = 0; i < remoteIds.length; i += size) {
+          await _syncQueue.enqueue(accountId, SyncQueueAction.markRead,
+              remoteIds.sublist(i, (i + size).clamp(0, remoteIds.length)));
+        }
+        return remoteIds.isNotEmpty;
+      });
+      if (queued) _syncEngine.flushPending(accountId);
+      return queued;
     });
   }
 
