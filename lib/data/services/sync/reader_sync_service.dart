@@ -4,7 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
-import '../../../core/utils/html_parser.dart';
+import '../reading_estimates.dart';
 import '../../datasources/local/feed_local_ds.dart';
 import '../../datasources/local/article_local_ds.dart';
 import '../../datasources/local/sync_local_ds.dart';
@@ -654,6 +654,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
+      final bodies = <String>[];
       final inserts = <(int,String), FeedItemsCompanion>{};
       final remoteIds = <(int, String), String>{};
       final updates = <int, FeedItemsCompanion>{};
@@ -695,16 +696,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           );
           continue;
         }
-        if (inserts.isNotEmpty && inserts.length % 100 == 0) {
-          // Let the UI paint during large imports with expensive HTML estimates.
-          await Future<void>.delayed(Duration.zero);
-        }
-        final (words, minutes) = HtmlParser.readingEstimate(
-          article.audioUrl == null && article.videoUrl == null ? article.content : null,
-        );
+        bodies.add(type == ContentType.article ? article.content ?? '' : '');
         inserts[key] = FeedItemsCompanion.insert(
-          wordCount: Value(words),
-          readingTimeMinutes: Value(minutes),
           accountId: Value(accountId),
           feedId: localFeedId,
           title: article.title,
@@ -725,8 +718,15 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         );
       }
 
+      final estimates = await estimateReadingBatch(bodies);
       await db.batch((batch) {
-        batch.insertAll(table, inserts.values);
+        batch.insertAll(table, [
+          for (final (i, row) in inserts.values.indexed)
+            row.copyWith(
+              wordCount: Value(estimates[i].$1),
+              readingTimeMinutes: Value(estimates[i].$2),
+            ),
+        ]);
         for (final entry in updates.entries) {
           batch.update(table, entry.value, where: (t) => t.id.equals(entry.key));
         }
@@ -913,6 +913,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     return SyncFolder(remoteId: id, name: id.substring('folder/'.length));
   }
 
+  static final _imageSrc = RegExp(r'<img[^>]+src="([^"]+)"');
+
   SyncArticle _convertItemToSyncArticle(GReaderItem item) {
     // Extract feed ID from the stream ID
     // Stream format: feed/http://example.com/feed.xml
@@ -937,16 +939,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       (category) => category.endsWith('/state/com.google/read'),
     );
 
-    // Extract image URL from content
-    String? imageUrl;
-    if (item.content?.content != null) {
-      // Simple regex to find first image URL
-      final imgRegex = RegExp(r'<img[^>]+src="([^"]+)"');
-      final imageMatch = imgRegex.firstMatch(item.content!.content ?? '');
-      if (imageMatch != null) {
-        imageUrl = imageMatch.group(1);
-      }
-    }
+    final imageUrl = _imageSrc.firstMatch(item.content?.content ?? '')?.group(1);
 
     String? audioUrl;
     String? videoUrl;

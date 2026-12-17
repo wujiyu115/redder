@@ -34,5 +34,17 @@ Future<void> backfillReadingEstimates(AppDatabase db) async {
   }
 }
 
+Future<List<(int, int?)>> estimateReadingBatch(List<String> bodies) async {
+  // Avoid starting an isolate for a handful of short snippets.
+  var length = 0;
+  for (final body in bodies) {
+    length += body.length;
+    if (length >= 16384 || (bodies.length >= 64 && body.contains('<'))) {
+      return compute(_estimateBatch, bodies, debugLabel: 'Reader estimates');
+    }
+  }
+  return _estimateBatch(bodies);
+}
+
 List<(int, int?)> _estimateBatch(List<String> bodies) =>
     bodies.map(HtmlParser.readingEstimate).toList();

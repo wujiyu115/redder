@@ -218,6 +218,43 @@ void main() {
   });
 
   test(
+      'large HTML estimates follow new rows after deduplication and skip media',
+      () async {
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Long',
+          feedUrl: 'https://example.org/rss')
+    ];
+    SyncArticle item(int id, String body, {String? audio}) => SyncArticle(
+        remoteId: '$id',
+        feedRemoteId: '55',
+        title: 'Entry $id',
+        url: 'https://example.org/$id',
+        content: body,
+        audioUrl: audio,
+        isRead: false,
+        isStarred: false,
+        publishedAt: DateTime(2026));
+    final body = '<p>中文 text</p><script>hidden</script>' * 600;
+    reader.articles = [
+      item(1, body),
+      item(1, 'duplicate'),
+      item(2, body, audio: 'https://example.org/audio.mp3'),
+      item(3, 'single')
+    ];
+    reader.unread = ['1', '2', '3'];
+    final result = await reader.fullSync();
+    expect(result.errors, isEmpty);
+    final db = AppDatabase.instance;
+    final rows = await db.select(db.feedItems).get();
+    expect(rows.map((r) => r.wordCount), [1800, 0, 1]);
+    expect(rows.map((r) => r.readingTimeMinutes), [9, null, null]);
+    expect((await reader.incrementalSync()).newArticles, 0);
+  });
+
+  test(
       'existing Reader accounts repair media on the first successful refresh only',
       () async {
     final now = DateTime(2026);
