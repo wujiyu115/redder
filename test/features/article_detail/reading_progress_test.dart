@@ -5,6 +5,7 @@ import 'package:reeder/features/article_detail/bilingual_page.dart';
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,7 @@ import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/excerpts/excerpts.dart';
 import 'package:reeder/features/excerpts/article_selection.dart';
+import 'package:reeder/features/article_detail/widgets/article_header.dart';
 import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -64,6 +66,41 @@ void main() {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
   }
+
+  testWidgets('article tools have labeled icons in the header above the body', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await start(tester);
+    await open(tester, id);
+    final header = find.byType(ArticleHeader);
+    final t = AppLocalizations.of(tester.element(header))!;
+    for (final (label, icon) in [
+      (t.openOriginal, CupertinoIcons.arrow_up_right_square),
+      (t.readAloud, CupertinoIcons.speaker_2),
+      (t.bilingual, CupertinoIcons.globe),
+    ]) {
+      final text = find.descendant(of: header, matching: find.text(label));
+      final glyph = find.descendant(of: header, matching: find.byIcon(icon));
+      expect(tester.getCenter(text).dx, closeTo(tester.getCenter(glyph).dx, 1));
+      expect(tester.getBottomLeft(text).dy, lessThan(tester.getBottomLeft(header).dy));
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('article without an original URL keeps the reading tools only', (tester) async {
+    await db.customStatement("UPDATE feed_items SET url = 'file:///private'");
+    await start(tester);
+    await open(tester, id);
+    final header = find.byType(ArticleHeader);
+    final t = AppLocalizations.of(tester.element(header))!;
+    expect(find.text(t.openOriginal), findsNothing);
+    expect(find.text(t.readAloud), findsOneWidget);
+    expect(find.text(t.bilingual), findsOneWidget);
+  });
 
   for (final fail in [false, true]) {
     testWidgets(

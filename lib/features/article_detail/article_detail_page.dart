@@ -333,6 +333,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
     }
     final matches = _matches;
+    final canRead = resolveMediaKind(state.article) == MediaKind.article && content.isNotEmpty;
     final highlights = resolveMediaKind(state.article) == MediaKind.article
         ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
         : const <Excerpt>[];
@@ -387,24 +388,23 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: maxContentWidth + AppDimensions.pagePaddingH * 2),
-                          child: SelectionContainer.disabled(child: ArticleHeader(
+                          child: ReederTheme(data: contentTheme, child: SelectionContainer.disabled(child: ArticleHeader(
                             article: state.article,
                             markedTitle: matches?.markedTitle,
                             feedTitle: state.feedTitle,
                             feedIconUrl: state.feedIconUrl,
                             onOpenOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
-                          )),
+                            readingAloud: canRead && ref.watch(narrationProvider) == widget.articleId,
+                            onReadAloud: canRead ? () => _readAloud(content) : null,
+                            onBilingual: canRead ? () => Navigator.of(context).push(
+                              CupertinoPageRoute<void>(builder: (_) => BilingualPage(
+                                content: content, account: state.article.accountId)),
+                            ) : null,
+                          ))),
                         ),
                       ),
                     ),
 
-                    if (resolveMediaKind(state.article) == MediaKind.article && content.isNotEmpty)
-                      SliverToBoxAdapter(child: Wrap(alignment: WrapAlignment.center, children: [
-                        ReederButton.text(label: ref.watch(narrationProvider) == widget.articleId ? l10n.stopReading : l10n.readAloud,
-                          onPressed: () => _readAloud(content)),
-                        ReederButton.text(label: l10n.bilingual, onPressed: () => Navigator.of(context).push(
-                          CupertinoPageRoute<void>(builder: (_) => BilingualPage(content: content, account: state.article.accountId)))),
-                      ])),
                     if (matches == null && highlights.isNotEmpty)
                       SliverToBoxAdapter(child: ReederButton.text(label: '${l10n.myExcerpts} · ${highlights.length}',
                         onPressed: () => _chooseExcerpt(state, highlights))),

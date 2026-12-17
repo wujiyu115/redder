@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +8,6 @@ import '../../../core/extensions/datetime_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/feed_icon.dart';
 import '../../../shared/widgets/reeder_image_provider.dart';
-import '../../../shared/widgets/reeder_button.dart';
 
 /// Article header widget displayed at the top of the detail page.
 ///
@@ -27,6 +26,9 @@ class ArticleHeader extends ConsumerWidget {
   /// The feed icon URL.
   final String? feedIconUrl;
   final VoidCallback? onOpenOriginal;
+  final VoidCallback? onReadAloud;
+  final VoidCallback? onBilingual;
+  final bool readingAloud;
 
   const ArticleHeader({
     super.key,
@@ -35,6 +37,9 @@ class ArticleHeader extends ConsumerWidget {
     this.feedTitle,
     this.feedIconUrl,
     this.onOpenOriginal,
+    this.onReadAloud,
+    this.onBilingual,
+    this.readingAloud = false,
   });
 
   @override
@@ -73,8 +78,13 @@ class ArticleHeader extends ConsumerWidget {
 
               // Feed info row
               _buildFeedInfoRow(context, theme),
-
-              const SizedBox(height: AppDimensions.spacingXL),
+              if (onOpenOriginal != null ||
+                  onReadAloud != null ||
+                  onBilingual != null) ...[
+                const SizedBox(height: AppDimensions.spacing),
+                _buildActions(context, theme),
+              ],
+              const SizedBox(height: AppDimensions.spacing),
 
               // Separator
               Container(
@@ -111,9 +121,56 @@ class ArticleHeader extends ConsumerWidget {
     );
   }
 
+  Widget _buildActions(BuildContext context, ReederThemeData theme) {
+    final t = AppLocalizations.of(context)!;
+    final actions = [
+      if (onOpenOriginal != null)
+        (CupertinoIcons.arrow_up_right_square, t.openOriginal, onOpenOriginal!),
+      if (onReadAloud != null)
+        (
+          readingAloud ? CupertinoIcons.stop_circle : CupertinoIcons.speaker_2,
+          readingAloud ? t.stopReading : t.readAloud,
+          onReadAloud!
+        ),
+      if (onBilingual != null)
+        (CupertinoIcons.globe, t.bilingual, onBilingual!),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.accentColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+      ),
+      child: Row(children: [
+        for (final (icon, label, onPressed) in actions)
+          Expanded(
+            child: CupertinoButton(
+              onPressed: onPressed,
+              padding: const EdgeInsets.all(AppDimensions.spacingS),
+              child: Flex(
+                direction:
+                    actions.length == 1 ? Axis.horizontal : Axis.vertical,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppDimensions.spacingXS,
+                children: [
+                  Icon(icon, color: theme.accentColor, size: 20),
+                  Text(label,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.caption.copyWith(
+                          color: theme.accentColor,
+                          fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
   Widget _buildFeedInfoRow(BuildContext context, ReederThemeData theme) {
     final l10n = AppLocalizations.of(context)!;
-    final style = theme.typography.caption.copyWith(color: theme.secondaryTextColor);
+    final style =
+        theme.typography.caption.copyWith(color: theme.secondaryTextColor);
     final source = feedTitle;
     final author = article.author;
     final minutes = article.readingTimeMinutes;
@@ -123,18 +180,26 @@ class ArticleHeader extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (source != null)
-          Text.rich(TextSpan(children: [
-            WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(
-              padding: const EdgeInsets.only(right: AppDimensions.spacingXS),
-              child: FeedIcon(iconUrl: feedIconUrl, title: source, size: 18, borderRadius: 4),
-            )),
-            TextSpan(text: source),
-          ]), style: style),
+          Text.rich(
+              TextSpan(children: [
+                WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Padding(
+                      padding:
+                          const EdgeInsets.only(right: AppDimensions.spacingXS),
+                      child: FeedIcon(
+                          iconUrl: feedIconUrl,
+                          title: source,
+                          size: 18,
+                          borderRadius: 4),
+                    )),
+                TextSpan(text: source),
+              ]),
+              style: style),
         Text(article.publishedAt.timeAgo, style: style),
         if (author != null && author.isNotEmpty) Text(author, style: style),
-        if (minutes != null && minutes > 0) Text(l10n.readingMinutes(minutes), style: style),
-        if (onOpenOriginal != null)
-          ReederButton.text(label: l10n.openOriginal, onPressed: onOpenOriginal),
+        if (minutes != null && minutes > 0)
+          Text(l10n.readingMinutes(minutes), style: style),
       ],
     );
   }
