@@ -17,6 +17,7 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/widgets/shimmer_loading.dart';
+import '../../shared/widgets/account_sync_progress.dart';
 import '../../shared/widgets/sync_icon_button.dart';
 import '../../shared/widgets/reeder_section_header.dart';
 import '../../shared/widgets/reeder_popup_menu.dart';
@@ -149,6 +150,11 @@ class SourceListPage extends ConsumerWidget {
     // The builder mounts only the rows around the viewport, including feeds
     // within expanded folders.
     final hasFeeds = state.feeds.isNotEmpty;
+    final accountId = state.accountId;
+    final owner = ref.read(syncEngineProvider).statusAccountId;
+    final importStatus = !hasFeeds && accountId != null && (owner == null || owner == accountId)
+        ? ref.watch(syncStatusProvider).valueOrNull
+        : null;
     final controller = ref.read(sourceListControllerProvider.notifier);
     bool isReadingShortcut(Tag tag) => tag.isBuiltIn &&
         (tag.name == TagNames.laterName || tag.name == TagNames.favoritesName);
@@ -285,7 +291,15 @@ class SourceListPage extends ConsumerWidget {
           ],
         ),
       ),
-      if (!hasFeeds)
+      if (importStatus == SyncStatus.syncing)
+        _SourceRow.feedMessage(trailing: AccountSyncProgress(accountId: accountId!))
+      else if (importStatus == SyncStatus.error)
+        _SourceRow.feedMessage(
+          title: l10n.refreshFailed,
+          trailing: ReederButton.text(label: l10n.syncAccounts,
+            onPressed: () => context.push('/settings/accounts')),
+        )
+      else if (!hasFeeds)
         _SourceRow.feedMessage(
           title: l10n.noFeedsYet,
           trailing: ReederButton.filled(label: l10n.addFeed,
@@ -391,8 +405,10 @@ class SourceListPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(row.title!, style: theme.typography.body.copyWith(color: theme.secondaryTextColor)),
-              const SizedBox(height: AppDimensions.spacingS),
+              if (row.title != null) ...[
+                Text(row.title!, style: theme.typography.body.copyWith(color: theme.secondaryTextColor)),
+                const SizedBox(height: AppDimensions.spacingS),
+              ],
               row.trailing!,
             ],
           ),
@@ -1204,7 +1220,7 @@ class _SourceRow {
       required bool expanded, required VoidCallback onTap})
       : this._(type: _SourceRowType.header, title: title, trailing: trailing,
             expanded: expanded, onTap: onTap);
-  const _SourceRow.feedMessage({required String title, required Widget trailing})
+  const _SourceRow.feedMessage({String? title, required Widget trailing})
       : this._(type: _SourceRowType.feedMessage, title: title, trailing: trailing);
   const _SourceRow.home({
     required Widget icon,

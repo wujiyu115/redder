@@ -225,9 +225,18 @@ void main() {
         (accountId: account.id, processed: 1200, total: 10000);
     await tester.pump();
     expect(find.text(l10n.syncProcessed(1200, 10000)), findsOneWidget);
+    await tester.tap(find.text('Reader'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text(l10n.noFeedsYet), findsNothing);
+    expect(find.text(l10n.syncCanLeave), findsNothing);
+    expect(find.text(l10n.syncProcessed(1200, 10000)), findsOneWidget);
     container.read(syncProgressProvider.notifier).state = null;
     reader.imported.completeError(StateError('Connection lost'));
     await tester.pumpAndSettle();
+    expect(find.text(l10n.refreshFailed), findsOneWidget);
+    await tap(tester, l10n.syncAccounts);
     expect(find.text(l10n.firstSyncFailed), findsOneWidget);
     expect(container.read(syncAccountsProvider).requireValue.single.lastSyncAt,
         isNull);

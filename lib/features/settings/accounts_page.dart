@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/sync_provider.dart';
+import '../../shared/widgets/account_sync_progress.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
@@ -59,50 +60,6 @@ class AccountsPage extends ConsumerWidget {
                     style: theme.typography.summary)),
           ),
     );
-  }
-}
-
-class _SyncProgress extends ConsumerWidget {
-  const _SyncProgress({required this.account});
-  final SyncAccountInfo account;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = ReederTheme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final first = account.lastSyncAt == null;
-    final current = ref.watch(syncProgressProvider);
-    final progress = current?.accountId == account.id ? current : null;
-    final label = progress == null
-        ? (first ? l10n.loginSuccess : l10n.syncSubscriptions)
-        : l10n.syncProcessed(progress.processed, progress.total);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(label,
-          style:
-              theme.typography.smallButton.copyWith(color: theme.accentColor)),
-      if (progress != null) ...[
-        const SizedBox(height: AppDimensions.spacingS),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(2),
-          child: ColoredBox(
-            color: theme.accentColor.withValues(alpha: 0.14),
-            child: FractionallySizedBox(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor:
-                  (progress.processed / progress.total).clamp(0.0, 1.0),
-              child: ColoredBox(
-                  color: theme.accentColor, child: const SizedBox(height: 4)),
-            ),
-          ),
-        ),
-      ],
-      if (first) ...[
-        const SizedBox(height: AppDimensions.spacingS),
-        Text(l10n.syncCanLeave,
-            style: theme.typography.caption
-                .copyWith(color: theme.secondaryTextColor)),
-      ],
-    ]);
   }
 }
 
@@ -188,7 +145,7 @@ class _AccountTile extends ConsumerWidget {
                       style: theme.typography.summary
                           .copyWith(color: theme.destructiveColor)),
                 )
-              : _SyncProgress(account: account),
+              : AccountSyncProgress(accountId: account.id, afterLogin: first),
         ),
       Wrap(
           key: const ValueKey('account-actions'),

@@ -380,6 +380,8 @@ v34 新增三项独立的节目设置，默认关闭。Android 播放器跳过�
 
 ## Miniflux 双向同步
 
+- 首次导入时，空首页与账户页共用[同步进度条](../lib/shared/widgets/account_sync_progress.dart)，中断后可从首页进入同步账户页重试。低配 MuMu Release 复测在账户页显示 3,000 / 10,000 条时返回，首页继续显示 5,800 / 10,000 条，完成后自动展示 10,000 条未读。已有订阅的首页保持原布局。全量 831 项通过，静态分析通过。
+
 - 低配 MuMu Release、OpenGL、Miniflux 2.3.6 临时账户实测，登录后账户卡显示补拉进度，手动刷新成功。第二轮在 5,000 / 10,000 条时返回首页，同步完成后首页自动更新为 10,000 条未读，账户页显示本地日期和时间。全量 831 项通过，静态分析通过。
 
 - 登录与刷新共用[账户同步入口](../lib/data/services/sync/sync_bridge.dart)。凭证验证成功并保存后立即回到[同步账户页](../lib/features/settings/accounts_page.dart)，取消登录后的固定等待。首次导入、编辑后全量同步、首页与列表手动刷新均由同步引擎排队处理，成功才更新上次同步时间。Reader 补拉时按本轮首批条目和待补拉 ID 计算总数，每页处理完成更新一次。总数未知时只显示阶段。首次导入失败保留账户，点击刷新重试。[登录与重试测试](../test/features/settings/settings_page_test.dart)和[分页中断测试](../test/data/services/sync/reader_sync_service_test.dart)覆盖这两条路径。
