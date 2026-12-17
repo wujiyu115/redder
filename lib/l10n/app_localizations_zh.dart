@@ -111,6 +111,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bionicReadingDesc => '加粗单词开头以加快阅读速度';
 
   @override
+  String get exitFullscreen => '退出全屏';
+
+  @override
   String get fullscreenReading => '全屏阅读';
 
   @override

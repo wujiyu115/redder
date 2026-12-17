@@ -115,6 +115,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Bold the beginning of words for faster reading';
 
   @override
+  String get exitFullscreen => 'Exit fullscreen';
+
+  @override
   String get fullscreenReading => 'Fullscreen Reading';
 
   @override

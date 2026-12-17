@@ -36,6 +36,7 @@
   "fontSizeAndLineHeightDesc": "自定义阅读体验",
   "bionicReading": "仿生阅读",
   "bionicReadingDesc": "加粗单词开头以加快阅读速度",
+  "exitFullscreen": "退出全屏",
   "fullscreenReading": "全屏阅读",
   "fullscreenReadingDesc": "默认以无干扰的全屏视图打开文章",
   "markAsReadOnScroll": "滚动时标记为已读",

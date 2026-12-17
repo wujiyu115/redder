@@ -113,6 +113,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   double _dragStartX = 0.0;
   bool _isDraggingFromEdge = false;
   bool _isFullscreen = false;
+  final _exitVisible = ValueNotifier(false);
+  Timer? _hideExit;
   bool _openingNext = false;
   bool _visitRecorded = false;
 
@@ -160,6 +162,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final speech = _narration;
     final id = widget.articleId;
     if (speech != null) scheduleMicrotask(() => speech.stopArticle(id));
+    _hideExit?.cancel();
+    _exitVisible.dispose();
     _findController.dispose();
     _debounce?.cancel();
     _scrollController.removeListener(_onScroll);
@@ -169,7 +173,19 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     super.dispose();
   }
 
+  void _revealExit() {
+    _exitVisible.value = true;
+    _hideExit?.cancel();
+    _hideExit = Timer(const Duration(seconds: 3), () => _exitVisible.value = false);
+  }
+
   void _applyFullscreen(bool on) {
+    if (on) {
+      _revealExit();
+    } else {
+      _hideExit?.cancel();
+      _navBarController.show();
+    }
     SystemChrome.setEnabledSystemUIMode(
       on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
     );
@@ -181,7 +197,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   void _onScroll() {
-    _navBarController.onScroll(_scrollController.offset);
+    if (!_isFullscreen) _navBarController.onScroll(_scrollController.offset);
   }
 
   @override
@@ -194,7 +210,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         (detailState.valueOrNull?.isReaderLoading ?? false);
 
     return PopScope<Object?>(
+      canPop: !_isFullscreen,
       onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && mounted && _isFullscreen) {
+          _toggleFullscreen();
+          return;
+        }
         if (didPop && mounted) {
           ref.invalidate(articleListControllerProvider(widget.timelineId));
         }
@@ -203,12 +224,34 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         onHorizontalDragStart: _onHorizontalDragStart,
         onHorizontalDragCancel: _onHorizontalDragCancel,
         onHorizontalDragEnd: _onHorizontalDragEnd,
-        // In fullscreen, a tap on empty content area restores the chrome.
-        onTap: _isFullscreen ? _toggleFullscreen : null,
         child: ReederScaffold(
           useSafeAreaTop: !_isFullscreen,
+          extendBodyBehindNavBar: _isFullscreen,
           navBar: _isFullscreen
-              ? null
+              ? ValueListenableBuilder<bool>(
+                  valueListenable: _exitVisible,
+                  builder: (context, visible, _) => !visible && !MediaQuery.accessibleNavigationOf(context)
+                      ? const SizedBox.shrink()
+                      : SafeArea(
+                          bottom: false,
+                          minimum: const EdgeInsets.all(AppDimensions.spacingS),
+                          child: Align(
+                            alignment: Alignment.topRight,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.cardBackgroundColor,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: theme.separatorColor),
+                              ),
+                              child: ReederButton.icon(
+                                label: AppLocalizations.of(context)!.exitFullscreen,
+                                icon: Icon(CupertinoIcons.fullscreen_exit, color: theme.accentColor),
+                                onPressed: _toggleFullscreen,
+                              ),
+                            ),
+                          ),
+                        ),
+                )
               : ListenableBuilder(
             listenable: _navBarController,
             builder: (context, _) => ReederNavBar(
@@ -458,14 +501,29 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     ),
                   ],
                 );
-                if (resolveMediaKind(state.article) != MediaKind.article) return view;
+                // Handle taps inside SelectableRegion so plain text can exit
+                // fullscreen while links, images and long presses still win.
+                final interactive = NotificationListener<ScrollStartNotification>(
+                  onNotification: (event) {
+                    if (_isFullscreen && event.depth == 0 && event.dragDetails != null) {
+                      _revealExit();
+                    }
+                    return false;
+                  },
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _isFullscreen ? _toggleFullscreen : null,
+                    child: view,
+                  ),
+                );
+                if (resolveMediaKind(state.article) != MediaKind.article) return interactive;
                 return ReadingProgress(
                   article: state.article,
                   controller: _scrollController,
                   finding: matches != null || _marked!.$2 != null,
                   readerView: state.isReaderView,
                   bodyKey: _bodyKey,
-                  child: ArticleSelection(item: state.article, reader: state.isReaderView, bodyKey: _bodyKey, child: view),
+                  child: ArticleSelection(item: state.article, reader: state.isReaderView, bodyKey: _bodyKey, child: interactive),
                 );
               },
             ),

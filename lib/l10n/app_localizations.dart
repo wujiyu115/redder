@@ -296,6 +296,12 @@ abstract class AppLocalizations {
   /// **'Bold the beginning of words for faster reading'**
   String get bionicReadingDesc;
 
+  /// No description provided for @exitFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit fullscreen'**
+  String get exitFullscreen;
+
   /// No description provided for @fullscreenReading.
   ///
   /// In en, this message translates to:

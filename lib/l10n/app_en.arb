@@ -41,6 +41,7 @@
   "fontSizeAndLineHeightDesc": "Customize reading experience",
   "bionicReading": "Bionic Reading",
   "bionicReadingDesc": "Bold the beginning of words for faster reading",
+  "exitFullscreen": "Exit fullscreen",
   "fullscreenReading": "Fullscreen Reading",
   "fullscreenReadingDesc": "Open articles in a distraction-free fullscreen view by default",
   "markAsReadOnScroll": "Mark as Read on Scroll",

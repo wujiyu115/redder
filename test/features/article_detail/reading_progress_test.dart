@@ -23,6 +23,7 @@ import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
 import 'package:reeder/l10n/app_localizations.dart';
+import 'package:reeder/shared/widgets/reeder_nav_bar.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 
 void main() {
@@ -168,6 +169,69 @@ void main() {
     expect(find.text(t.openOriginal), findsNothing);
     expect(find.text(t.readAloud), findsOneWidget);
     expect(find.text(t.bilingual), findsOneWidget);
+  });
+
+  testWidgets(
+      'tap ordinary selectable text after scrolling exits fullscreen with visible navigation',
+      (tester) async {
+    await start(tester);
+    await open(tester, id);
+    final bar = find.byType(ArticleActionBar);
+    final t = AppLocalizations.of(tester.element(bar))!;
+    await tester.tap(find.bySemanticsLabel(t.fullscreenReading));
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    final view = find.byType(ReadingProgress);
+    await tester.timedDrag(
+        view, const Offset(0, -340), const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<ReadingProgress>(view).controller;
+    final before = scroll.offset;
+    await tester.tapAt(const Offset(130, 240));
+    await tester.pumpAndSettle();
+    expect(bar, findsOneWidget);
+    expect(tester.widget<ReederNavBar>(find.byType(ReederNavBar)).opacity, 1);
+    expect(scroll.offset, closeTo(before, 1));
+  });
+
+  testWidgets(
+      'default fullscreen reveals exit on either scroll direction and back stays in article',
+      (tester) async {
+    await start(tester);
+    await container
+        .read(settingsProvider.notifier)
+        .toggleDefaultFullscreenReading();
+    await open(tester, id);
+    final view = find.byType(ReadingProgress);
+    final t = AppLocalizations.of(tester.element(view))!;
+    final exit = find.bySemanticsLabel(t.exitFullscreen);
+    expect(exit, findsOneWidget);
+    final scroll = tester.widget<ReadingProgress>(view).controller;
+    for (final delta in [-240.0, 120.0]) {
+      final offset = scroll.offset;
+      await tester.pump(const Duration(seconds: 4));
+      expect(exit, findsNothing);
+      expect(scroll.offset, offset);
+      await tester.timedDrag(
+          view, Offset(0, delta), const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(exit, findsOneWidget);
+      expect(find.byType(ArticleActionBar), findsNothing);
+    }
+    await tester.tap(exit);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ReederNavBar>(find.byType(ReederNavBar)).opacity, 1);
+    expect(find.byType(ArticleActionBar), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(t.fullscreenReading));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleActionBar), findsOneWidget);
+    expect(find.byType(ReadingProgress), findsOneWidget);
+    expect(container.read(defaultFullscreenReadingProvider), isTrue);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(SourceListPage), findsOneWidget);
   });
 
   testWidgets('the middle button stops narration in one tap', (tester) async {
