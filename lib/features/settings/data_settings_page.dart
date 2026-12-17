@@ -55,6 +55,9 @@ class DataSettingsPage extends ConsumerWidget {
             loading: () => Center(child: Text(l10n.loading)),
             error: (_, __) => Center(child: Text(l10n.failedToLoadSettings)),
             data: (s) => SettingsList(children: [
+              if (ref.watch(activeAccountIdProvider)
+                  case AsyncData(value: final account))
+                StorageSection(key: ValueKey(account), account: account),
               SettingsSection(title: l10n.refresh, children: [
                 SettingsPicker<int>(
                   title: l10n.autoRefresh,
@@ -128,9 +131,6 @@ class DataSettingsPage extends ConsumerWidget {
                   last: true,
                 ),
               ]),
-              if (ref.watch(activeAccountIdProvider)
-                  case AsyncData(value: final account))
-                StorageSection(key: ValueKey(account), account: account),
               if (ref.watch(activeAccountIdProvider)
                   case AsyncData(value: final account))
                 SettingsSection(title: l10n.historyCleanup, children: [

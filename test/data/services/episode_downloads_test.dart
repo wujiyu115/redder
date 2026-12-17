@@ -220,6 +220,16 @@ void main() {
     await downloads.clearAutomatic(null, (_) => false);
     expect(await offline(), [1, 2, 5]);
     expect(await downloads.sizeBytes(null), data.length * 3);
+    expect(await downloads.sizeBytes(null, manual: false), 0);
+    expect(await downloads.sizeBytes(null, manual: true), data.length * 2);
+    expect(
+        await downloads.sizeBytes(null, manual: true, playing: item.audioUrl),
+        data.length);
+    await downloads.clearDownloads(null, (url) => url == item.audioUrl,
+        manual: true);
+    expect(await offline(), [1, 2]);
+    await downloads.clearDownloads(null, (_) => false, manual: true);
+    expect(await offline(), [2]);
     expect(
         (await db.select(db.listeningPositions).getSingle()).completed, isTrue);
   });

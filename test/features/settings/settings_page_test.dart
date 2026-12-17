@@ -179,6 +179,7 @@ void main() {
       (tester) async {
     final t = await showSettings(tester);
     await tap(tester, t.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(t.wifiPrefetch), 250);
     await tap(tester, t.wifiPrefetch);
     await tap(tester, t.prefetchCount(25));
     expect(find.text(t.prefetchCount(25)), findsOneWidget);
@@ -464,6 +465,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
+      await tester.scrollUntilVisible(find.text(l10n.contentExpiry), 180);
       await tap(tester, l10n.contentExpiry);
       tester.view.physicalSize = const Size(568, 320);
       await tester.pumpAndSettle();
