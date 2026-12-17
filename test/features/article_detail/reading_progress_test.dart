@@ -13,6 +13,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
+import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/article_list/widgets/article_list_item.dart';
+import 'package:reeder/features/article_list/widgets/article_list_item_compact.dart';
 import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/excerpts/excerpts.dart';
@@ -69,6 +72,201 @@ void main() {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
   }
+
+  final feed = articleListControllerProvider('feed_1');
+
+  Future<void> openFeed(WidgetTester tester, {int count = 40}) async {
+    for (var i = 2; i <= count; i++) {
+      await insert('Row $i', '<p>Body $i</p>');
+    }
+    await start(tester);
+    container.read(appRouterProvider).push('/timeline/feed_1');
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'return dims in place and removes only after scrolling out without moving the next row',
+      (tester) async {
+    await openFeed(tester);
+    final controller = container.read(feed.notifier);
+    await controller.loadMore();
+    await tester.pumpAndSettle();
+    final window = controller.window;
+    final row = find.text('Row 39');
+    final next = find.text('Row 38');
+    final position = tester.getTopLeft(next);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(feed.notifier).window, same(window));
+    expect(container.read(feed).requireValue.items, hasLength(40));
+    expect(container.read(feed).requireValue.items[1].isRead, isTrue);
+    expect(tester.getTopLeft(next), position);
+    final list = find.byType(ArticleListItem).first;
+    final scroll = Scrollable.of(tester.element(list)).position;
+    final top = tester.getTopLeft(list).dy;
+    final height =
+        tester.getTopLeft(find.byType(ArticleListItem).at(2)).dy - top;
+    scroll.jumpTo(height - 2);
+    await tester.pumpAndSettle();
+    expect(container.read(feed).requireValue.items, hasLength(40));
+    scroll.jumpTo(height + 12);
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect(tester.getTopLeft(next).dy, closeTo(position.dy - height - 12, .1));
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    expect(container.read(feed).requireValue.items, hasLength(39));
+  });
+
+  testWidgets(
+      'return keeps unread overrides, removes read rows on reentry and fades to empty',
+      (tester) async {
+    await openFeed(tester, count: 2);
+    await tester.tap(find.text('Row 2'));
+    await tester.pumpAndSettle();
+    await container
+        .read(articleDetailControllerProvider((2, 'feed_1')).notifier)
+        .markAsUnread();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(container.read(feed).requireValue.items.first.isRead, isFalse);
+    await tester.tap(find.text('Row 2'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Row 2'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    container.read(appRouterProvider).push('/timeline/feed_1');
+    await tester.pumpAndSettle();
+    expect(find.text('Row 2'), findsNothing);
+    final t = AppLocalizations.of(tester.element(find.text('Story')))!;
+    await tester.tap(find.text('Story'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(t.noUnreadArticles), findsOneWidget);
+  });
+
+  testWidgets(
+      'cancelled edge swipe keeps list unchanged and pop updates only the opened row',
+      (tester) async {
+    await openFeed(tester);
+    final opened = find.text('Row 39');
+    final next = find.text('Row 38');
+    final controller = container.read(feed.notifier);
+    await tester.tap(opened);
+    await tester.pumpAndSettle();
+    final gesture = await tester.startGesture(const Offset(4, 290));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(8, 0));
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleHeader), findsOneWidget);
+    expect(controller.pendingRemoval, isEmpty);
+    expect(container.read(feed).requireValue.items[1].isRead, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    final sibling =
+        find.ancestor(of: next, matching: find.byType(ArticleListItem));
+    final original = tester.widget<ArticleListItem>(sibling);
+    expect(controller.pendingRemoval, isEmpty);
+    await tester.pumpAndSettle();
+    expect(controller.pendingRemoval, {39});
+    expect(tester.widget<ArticleListItem>(sibling), same(original));
+    expect(container.read(feed).requireValue.items[1].content, isNull);
+    expect(container.read(feed).requireValue.items[1].isRead, isTrue);
+    final scroll = Scrollable.of(tester.element(opened)).position;
+    scroll.jumpTo(1500);
+    await tester.pumpAndSettle();
+    expect(controller.pendingRemoval, isEmpty);
+    expect(container.read(feed).requireValue.items.any((row) => row.id == 39),
+        isFalse);
+    expect(container.read(feed).requireValue.items[1].id, 38);
+  });
+
+  testWidgets(
+      'removing a whole group above the viewport keeps the following article fixed',
+      (tester) async {
+    final other = await db.into(db.feeds).insert(FeedsCompanion.insert(
+        title: 'Other', feedUrl: 'other', createdAt: now, updatedAt: now));
+    for (var i = 2; i <= 20; i++) {
+      await insert('Row $i', '<p>Body $i</p>');
+    }
+    await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+          feedId: other,
+          title: 'Solo',
+          url: 'https://example.org/solo',
+          publishedAt: now,
+          fetchedAt: now,
+          createdAt: now,
+        ));
+    await start(tester);
+    await container.read(settingsProvider.notifier).toggleGroupByFeed();
+    container.read(appRouterProvider).push('/timeline/unread');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Solo'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    final list = find.byType(ArticleListItem);
+    final scroll = Scrollable.of(tester.element(list.first)).position;
+    final before = tester.getTopLeft(find.text('Row 18')).dy;
+    final delta = tester.getTopLeft(list.at(1)).dy -
+        tester.getTopLeft(list.first).dy +
+        40;
+    scroll.jumpTo(delta);
+    await tester.pumpAndSettle();
+    expect(find.text('Solo'), findsNothing);
+    expect(
+        tester.getTopLeft(find.text('Row 18')).dy, closeTo(before - delta, .1));
+  });
+
+  testWidgets(
+      'the final read on an exact page boundary checks for remaining unread items',
+      (tester) async {
+    await openFeed(tester, count: 30);
+    final controller = container.read(feed.notifier);
+    await db.customStatement('UPDATE feed_items SET is_read = 1');
+    for (var i = 1; i <= 30; i++) {
+      controller.openedArticle(i);
+    }
+    await controller.finishReading();
+    await tester.pumpAndSettle();
+    expect(container.read(feed).requireValue.hasMore, isFalse);
+    expect(container.read(feed).requireValue.items, isEmpty);
+  });
+
+  testWidgets(
+      'return to all articles keeps compact read rows and their position',
+      (tester) async {
+    await openFeed(tester);
+    await container.read(settingsProvider.notifier).toggleHideReadArticles();
+    await container.read(settingsProvider.notifier).toggleCompactMode();
+    await tester.pumpAndSettle();
+    final row = find.text('Row 39');
+    final original = tester.getTopLeft(row);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(row), original);
+    final scroll =
+        Scrollable.of(tester.element(find.byType(ArticleListItemCompact).first))
+            .position;
+    scroll.jumpTo(500);
+    await tester.pumpAndSettle();
+    scroll.jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(row), original);
+    expect(container.read(feed).requireValue.items[1].isRead, isTrue);
+  });
 
   testWidgets(
       'bottom tools float over the current paragraph and dismiss on scroll',

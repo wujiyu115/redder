@@ -28,7 +28,10 @@ class ArticleListItemCompact extends StatefulWidget {
   /// action menu opens under the finger.
   final ValueChanged<Offset>? onLongPressAt;
 
+  final double? readAlpha;
+
   const ArticleListItemCompact({
+    this.readAlpha,
     super.key,
     required this.item,
     this.feedTitle,
@@ -45,7 +48,7 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
   bool _isPressed = false;
 
   /// Alpha multiplier applied to read articles.
-  double get _readAlpha => widget.item.isRead ? 0.6 : 1.0;
+  double get _readAlpha => widget.readAlpha ?? (widget.item.isRead ? 0.6 : 1.0);
 
   /// Fades [color] by the read-article alpha.
   ///
@@ -89,9 +92,13 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
                 ),
                 child: Row(
                   children: [
-                    // Unread indicator dot
-                    if (!isRead)
-                      Container(
+                    // Keep the title aligned as the unread dot disappears.
+                    Visibility(
+                      visible: !isRead,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Container(
                         width: 6,
                         height: 6,
                         margin: const EdgeInsets.only(
@@ -102,6 +109,7 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
                           shape: BoxShape.circle,
                         ),
                       ),
+                    ),
 
                     // Content
                     Expanded(

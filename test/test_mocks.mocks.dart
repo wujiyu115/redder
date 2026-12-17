@@ -2080,6 +2080,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     DateTime? recentAsOf,
     _i23.ReadingLength? readingLength,
     _i23.SmartList? smartList,
+    List<int>? itemIds,
     int? insertedAfter,
     bool? includeContent = false,
   }) =>
@@ -2101,6 +2102,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #recentAsOf: recentAsOf,
             #readingLength: readingLength,
             #smartList: smartList,
+            #itemIds: itemIds,
             #insertedAfter: insertedAfter,
             #includeContent: includeContent,
           },
@@ -3395,6 +3397,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     DateTime? recentAsOf,
     _i23.ReadingLength? readingLength,
     _i23.SmartList? smartList,
+    List<int>? itemIds,
     int? insertedAfter,
     bool? includeContent = false,
   }) =>
@@ -3416,6 +3419,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #recentAsOf: recentAsOf,
             #readingLength: readingLength,
             #smartList: smartList,
+            #itemIds: itemIds,
             #insertedAfter: insertedAfter,
             #includeContent: includeContent,
           },

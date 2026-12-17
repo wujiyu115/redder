@@ -37,7 +37,8 @@ final articleListControllerProvider = StateNotifierProvider.family<
     ref.watch(accountSwitchProvider);
     final controller = ArticleListController(
         ref, timelineId, ref.watch(readingLengthProvider(timelineId)));
-    if (ref.read(initialImportProvider) != null) {
+    final importing = ref.read(initialImportProvider) != null;
+    if (importing) {
       // An empty feed may receive its first articles in the last batch.
       ref.listen(initialImportProvider, (_, importing) {
         if (importing == null &&
@@ -45,8 +46,10 @@ final articleListControllerProvider = StateNotifierProvider.family<
           ref.invalidateSelf();
         }
       });
-      ref.onResume(ref.invalidateSelf);
     }
+    ref.onCancel(() {
+      if (importing || controller.pendingRemoval.isNotEmpty) ref.invalidateSelf();
+    });
     return controller;
   },
 );
@@ -152,6 +155,85 @@ class ArticleListController
     return (tag?.isBuiltIn ?? false) ? null : accountId;
   }
 
+  final _opened = <int>{};
+  final pendingRemoval = <int>{};
+
+  // Next replaces the detail route. Collect visits until the final pop.
+  void openedArticle(int id) => _opened.add(id);
+
+  Future<void> finishReading() async {
+    if (!mounted || _opened.isEmpty || !hasItems) return;
+    final visited = _opened.toSet();
+    _opened.clear();
+    if (timelineId.startsWith('filter_')) {
+      await reload();
+      return;
+    }
+    final generation = _loadGeneration;
+    final tag = timelineId.startsWith('tag_') ? int.tryParse(timelineId.substring(4)) : null;
+    final smart = SmartList.from(timelineId);
+    final hideRead = tag == null && smart == null &&
+        (timelineId == 'unread' || _ref.read(hideReadArticlesProvider));
+    final ids = [for (final row in state.requireValue.items) if (visited.contains(row.id)) row.id];
+    if (ids.isEmpty) return;
+    try {
+      final scope = tag == null ? _accountId : await _tagScope(tag, _accountId);
+      final updated = <int, FeedItem>{};
+      for (var i = 0; i < ids.length; i += 400) {
+        final rows = await _articleRepo.getTimelinePage(
+          itemIds: ids.skip(i).take(400).toList(),
+          tagId: tag,
+          smartList: smart,
+          accountId: scope,
+          limit: 400,
+          offset: 0,
+          oldestFirst: false,
+          unreadOnly: false,
+        );
+        if (!mounted || generation != _loadGeneration) return;
+        for (final row in rows) {
+          updated[row.id] = row;
+        }
+      }
+      final current = state.requireValue;
+      pendingRemoval.removeAll(ids);
+      if (hideRead) {
+        pendingRemoval.addAll(updated.values.where((row) => row.isRead).map((row) => row.id));
+      }
+      final missing = ids.toSet().difference(updated.keys.toSet());
+      final next = current.withUpdates(updated);
+      _publish(missing.isEmpty ? next : next.without(missing));
+      if (current.hasMore && current.items.every((row) => row.isRead || pendingRemoval.contains(row.id))) {
+        await loadMore();
+      }
+    } catch (e, st) {
+      _log.error('Failed to refresh opened articles', error: e, stackTrace: st);
+      if (mounted && generation == _loadGeneration) await reload();
+    }
+  }
+
+  final _groupOrder = <int>{};
+
+  List<GroupedRow> groupedRows(List<FeedItem> items) => groupItemsByFeed(items, order: _groupOrder);
+
+  void removeOffscreen(Set<int> ids) {
+    final current = state.requireValue;
+    if (_ref.read(groupByFeedProvider)) {
+      _groupOrder.addAll(current.items.map((item) => item.feedId));
+    }
+    pendingRemoval.removeAll(ids);
+    _publish(current.without(ids));
+  }
+
+  void _publish(ArticleListState next) {
+    if (!next.hasMore && pendingRemoval.isNotEmpty && next.items.every((row) => row.isRead)) {
+      next = ArticleListState(items: const [], feedTitles: next.feedTitles,
+          feedIcons: next.feedIcons, hasMore: false);
+      pendingRemoval.clear();
+    }
+    state = AsyncData(next);
+  }
+
   /// Marks articles the user scrolled past as read.
   ///
   /// The rows are updated in place (no reload) so the list never shifts under
@@ -173,17 +255,10 @@ class ArticleListController
     if (fresh.isEmpty) return;
 
     final freshIds = fresh.toSet();
-    state = AsyncData(
-      ArticleListState(
-        items: [
-          for (final item in current.items)
-            freshIds.contains(item.id) ? item.copyWith(isRead: true) : item,
-        ],
-        feedTitles: current.feedTitles,
-        feedIcons: current.feedIcons,
-        hasMore: current.hasMore,
-      ),
-    );
+    state = AsyncData(current.withUpdates({
+      for (final item in current.items)
+        if (freshIds.contains(item.id)) item.id: item.copyWith(isRead: true),
+    }));
 
     _scrollReadBuffer.enqueue(fresh);
     _scrollReadTimer?.cancel();
@@ -266,6 +341,8 @@ class ArticleListController
       _accountId = accountId;
       _lastId = newest;
       updateCount += updates;
+      _groupOrder.clear();
+      pendingRemoval.clear();
       window = Object();
       state = AsyncValue.data(ArticleListState(
         items: items,
@@ -306,7 +383,7 @@ class ArticleListController
       if (!mounted || generation != _loadGeneration) return;
       // Rows may have been marked read while the page was being fetched.
       final latest = state.requireValue;
-      state = AsyncValue.data(ArticleListState(
+      _publish(ArticleListState(
         items: [...latest.items, ...newItems],
         feedTitles: {...latest.feedTitles, ...feedMeta.titles},
         feedIcons: {...latest.feedIcons, ...feedMeta.icons},
@@ -365,7 +442,7 @@ class ArticleListController
       }
     }
     final ordered = grouped
-        ? groupItemsByFeed(rows).whereType<GroupedArticle>().map((row) => row.item).toList()
+        ? groupedRows(rows).whereType<GroupedArticle>().map((row) => row.item).toList()
         : rows;
     final at = ordered.indexWhere((item) => item.id == anchorId);
     final range = above ? ordered.take(at) : ordered.skip(at + 1);
@@ -631,7 +708,25 @@ class ArticleListState {
   final Map<int, String?> feedIcons;
   final bool hasMore;
 
+  // State-only edits leave the list's grouping, deduplication and keys intact.
+  final ArticleListState? layout;
+  final Map<int, FeedItem> updates;
+
+  ArticleListState withUpdates(Map<int, FeedItem> changes) => ArticleListState(
+    items: [for (final item in items) changes[item.id] ?? item],
+    layout: layout ?? this,
+    updates: {...updates, ...changes},
+    feedTitles: feedTitles, feedIcons: feedIcons, hasMore: hasMore,
+  );
+
+  ArticleListState without(Set<int> ids) => ArticleListState(
+    items: items.where((row) => !ids.contains(row.id)).toList(),
+    feedTitles: feedTitles, feedIcons: feedIcons, hasMore: hasMore,
+  );
+
   const ArticleListState({
+    this.layout,
+    this.updates = const {},
     required this.items,
     required this.feedTitles,
     required this.feedIcons,

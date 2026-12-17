@@ -33,6 +33,16 @@ class ScrollPastReporter {
     return first;
   }
 
+  Map<int, ({double top, double bottom, double height})> rowBounds() {
+    final rows = <int, ({double top, double bottom, double height})>{};
+    for (final entry in _entries) {
+      final bounds = entry.bounds();
+      if (bounds == null) continue;
+      rows[entry.itemId] = (top: bounds.top, bottom: bounds.bottom, height: bounds.bottom - bounds.top);
+    }
+    return rows;
+  }
+
   double? topOf(int id) {
     for (final entry in _entries) {
       if (entry.itemId == id) return entry.bounds()?.top;

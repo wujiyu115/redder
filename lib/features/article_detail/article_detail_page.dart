@@ -132,6 +132,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final list = articleListControllerProvider(widget.timelineId);
+      if (ref.exists(list)) ref.read(list.notifier).openedArticle(widget.articleId);
       // Mark article as read when opened
       ref
           .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)).notifier)
@@ -217,7 +219,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           return;
         }
         if (didPop && mounted) {
-          ref.invalidate(articleListControllerProvider(widget.timelineId));
+          final list = articleListControllerProvider(widget.timelineId);
+          if (ref.exists(list)) {
+            final controller = ref.read(list.notifier);
+            final route = ModalRoute.of(context)!;
+            unawaited(route.completed.then((_) => controller.finishReading()));
+          }
         }
       },
       child: GestureDetector(

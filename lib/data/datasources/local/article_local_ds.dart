@@ -480,6 +480,7 @@ class ArticleLocalDataSource {
     DateTime? recentAsOf,
     ReadingLength? readingLength,
     SmartList? smartList,
+    List<int>? itemIds,
     int? insertedAfter,
     bool includeContent = false,
   }) async {
@@ -494,6 +495,7 @@ class ArticleLocalDataSource {
         ascendingId ? OrderingTerm.asc(items.id) : OrderingTerm.desc(items.id),
       ])
       ..limit(limit, offset: after == null ? offset : 0);
+    if (itemIds != null) query.where(items.id.isIn(itemIds));
     if (includeContent) query.addColumns([items.content]);
     if (since != null && smartList != SmartList.offline) {
       query.where(items.publishedAt.isBiggerOrEqualValue(since));

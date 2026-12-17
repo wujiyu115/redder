@@ -45,6 +45,7 @@ class ArticleListItem extends ConsumerStatefulWidget {
   /// Whether to play the entrance animation. Set false when the item has
   /// already animated once, so scroll-recycling doesn't replay it.
   final bool animate;
+  final double? readAlpha;
 
   const ArticleListItem({
     super.key,
@@ -54,6 +55,7 @@ class ArticleListItem extends ConsumerStatefulWidget {
     this.onTap,
     this.onLongPressAt,
     this.index = 0,
+    this.readAlpha,
     this.animate = true,
   });
 
@@ -124,7 +126,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
   }
 
   /// Alpha multiplier applied to read articles.
-  double get _readAlpha => widget.item.isRead ? 0.6 : 1.0;
+  double get _readAlpha => widget.readAlpha ?? (widget.item.isRead ? 0.6 : 1.0);
 
   /// Fades [color] by the read-article alpha.
   ///

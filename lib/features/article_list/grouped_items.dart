@@ -34,18 +34,19 @@ class GroupedArticle extends GroupedRow {
 /// incoming order.
 ///
 /// Returns `null`-free output: pass an empty list to get an empty list.
-List<GroupedRow> groupItemsByFeed(List<FeedItem> items) {
+List<GroupedRow> groupItemsByFeed(List<FeedItem> items, {Iterable<int> order = const []}) {
   if (items.isEmpty) return const [];
 
   // LinkedHashMap iteration order == first-seen order, which is exactly the
   // group order we want.
-  final groups = <int, List<FeedItem>>{};
+  // Keep sections in place when their first article scrolls out and is removed.
+  final groups = <int, List<FeedItem>>{for (final id in order) id: []};
   for (final item in items) {
     groups.putIfAbsent(item.feedId, () => <FeedItem>[]).add(item);
   }
 
   return [
-    for (final entry in groups.entries) ...[
+    for (final entry in groups.entries.where((entry) => entry.value.isNotEmpty)) ...[
       FeedGroupHeader(feedId: entry.key, itemCount: entry.value.length),
       for (final item in entry.value) GroupedArticle(item),
     ],

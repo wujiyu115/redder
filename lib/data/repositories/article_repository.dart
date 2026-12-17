@@ -183,6 +183,7 @@ class ArticleRepository {
     DateTime? recentAsOf,
     ReadingLength? readingLength,
     SmartList? smartList,
+    List<int>? itemIds,
     int? insertedAfter,
     bool includeContent = false,
   }) {
@@ -193,6 +194,7 @@ class ArticleRepository {
       readingLength: readingLength,
       smartList: smartList,
       insertedAfter: insertedAfter,
+      itemIds: itemIds,
       includeContent: includeContent,
       offset: offset,
       limit: limit,

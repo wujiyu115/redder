@@ -82,6 +82,10 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
 
   /// Rows that scrolled past the viewport, for "mark as read on scroll".
   final ScrollPastReporter _scrollPast = ScrollPastReporter();
+  final _readHeights = <int, double>{};
+  final _headers = ScrollPastReporter();
+  final _headerHeights = <int, double>{};
+  static const _readFade = Duration(milliseconds: 180);
 
   /// Previous scroll offset, to tell down-scrolls from up-scrolls.
   double? _lastScrollOffset;
@@ -124,6 +128,8 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final controller = _listController;
     if (_window == controller.window) return;
     final start = _window == null && widget.startAtTop;
+    _readHeights.clear();
+    _headerHeights.clear();
     _window = controller.window;
     _positionKey = '${controller.accountId ?? 0}/${widget.timelineId}/'
         '${ref.read(sortOrderProvider).name}/${ref.read(hideReadArticlesProvider)}/'
@@ -230,9 +236,66 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     }
   }
 
+  // Wait for the fling to settle. Removing a row above the viewport must
+  // subtract its measured height from the offset in the same frame.
+  void _removeOffscreen() {
+    if (!mounted || !_scrollController.hasClients || _suppressScrollRead ||
+        _scrollController.position.isScrollingNotifier.value) {
+      return;
+    }
+    final controller = _listController;
+    if (controller.pendingRemoval.isEmpty || controller.window != _window) return;
+    final bounds = _scrollPast.rowBounds();
+    final first = _scrollPast.firstVisible();
+    if (first == null) return;
+    final topIndex = _rowIndices[first.$1];
+    if (topIndex == null) return;
+    final viewport = _scrollController.position.viewportDimension;
+    final remove = <int>{};
+    var above = 0.0;
+    for (final id in controller.pendingRemoval) {
+      final main = _sources.indices[id] ?? id;
+      final row = bounds[main];
+      if (row != null && row.bottom > 0 && row.top < viewport) continue;
+      final index = _rowIndices[main];
+      if (index == null) continue;
+      if (index < topIndex && main == id) {
+        final height = row?.height ?? _readHeights[id];
+        if (height == null) continue;
+        above += height;
+      }
+      remove.add(id);
+    }
+    if (remove.isEmpty) return;
+    if (above > 0 && ref.read(groupByFeedProvider)) {
+      final remaining = <int>{};
+      final removedAbove = <int>{};
+      for (final row in _sources.rows) {
+        if (!remove.contains(row.id)) {
+          remaining.add(row.feedId);
+        } else if (_rowIndices[row.id]! < topIndex) {
+          removedAbove.add(row.feedId);
+        }
+      }
+      for (final feed in removedAbove.difference(remaining)) {
+        final height = _headerHeights[feed];
+        if (height == null) return;
+        above += height;
+      }
+    }
+    controller.removeOffscreen(remove);
+    _readHeights.removeWhere((id, _) => remove.contains(id));
+    if (above > 0) {
+      _scrollController.jumpTo((_scrollController.offset - above).clamp(0.0, double.infinity));
+    }
+  }
+
   bool _onScrollEnd(ScrollEndNotification notification) {
     if (notification.depth == 0 && !_suppressScrollRead && _lastScrollOffset != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _saveAnchor());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _removeOffscreen();
+        _saveAnchor();
+      });
       WidgetsBinding.instance.ensureVisualUpdate();
     }
     return false;
@@ -305,7 +368,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final listState = ref.watch(articleListControllerProvider(widget.timelineId));
+    final provider = articleListControllerProvider(widget.timelineId);
+    ref.listen(provider, (previous, next) {
+      if (next.asData?.value.layout != null && _listController.pendingRemoval.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _removeOffscreen());
+      }
+    });
+    final listState = ref.watch(provider.select((value) {
+      final layout = value.asData?.value.layout;
+      return layout == null ? value : AsyncData(layout);
+    }));
     final length = ref.watch(readingLengthProvider(widget.timelineId));
     final isCompact = ref.watch(compactModeProvider);
     final syncStatus = ref.watch(syncStatusProvider);
@@ -386,6 +458,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             child: listState.when(
               data: (state) => NotificationListener<ScrollStartNotification>(
                 onNotification: (event) {
+                  if (event.depth == 0 && _listController.pendingRemoval.isNotEmpty) {
+                    for (final entry in _headers.rowBounds().entries) {
+                      _headerHeights[entry.key] = entry.value.height;
+                    }
+                    final bounds = _scrollPast.rowBounds();
+                    for (final id in _listController.pendingRemoval) {
+                      final row = bounds[id];
+                      if (row != null) _readHeights[id] = row.height;
+                    }
+                  }
                   if (event.depth == 0 && event.dragDetails != null) {
                     _move++;
                     _suppressScrollRead = false;
@@ -396,8 +478,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                   onNotification: _onScrollEnd,
                   child: PullToRefresh(
                     onRefresh: _pullToRefresh,
-                    child: _buildList(context, state, theme, isCompact,
-                        unreadOnly: showReadFilter && unreadOnly),
+                    child: AnimatedSwitcher(
+                      duration: _readFade,
+                      child: _buildList(context, state, theme, isCompact,
+                          unreadOnly: showReadFilter && unreadOnly),
+                    ),
                   ),
                 ),
               ),
@@ -453,7 +538,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       }
     }
     final visible = _sources.rows;
-    final groupedRows = ref.watch(groupByFeedProvider) ? groupItemsByFeed(visible) : null;
+    final groupedRows = ref.watch(groupByFeedProvider) ? _listController.groupedRows(visible) : null;
     final bodyRowCount = groupedRows?.length ?? visible.length;
 
     // Row id -> row index for the current window. Handed to the delegate's
@@ -489,19 +574,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           if (groupedRows != null) {
             switch (groupedRows[index]) {
               case FeedGroupHeader(:final feedId, :final itemCount):
-                return _buildGroupHeader(
-                  state,
-                  feedId,
-                  itemCount,
-                  theme,
-                  isCompact,
+                return ScrollPastProbe(
+                  itemId: feedId,
+                  reporter: _headers,
+                  child: _buildGroupHeader(state, feedId, itemCount, theme, isCompact),
                 );
               case GroupedArticle(:final item):
                 return _buildItemRow(
                   context,
                   state,
                   item,
-                  theme,
                   isCompact,
                 );
             }
@@ -511,7 +593,6 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             context,
             state,
             visible[index],
-            theme,
             isCompact,
           );
         },
@@ -590,9 +671,23 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     BuildContext context,
     ArticleListState state,
     FeedItem item,
-    ReederThemeData theme,
     bool isCompact,
   ) {
+    final provider = articleListControllerProvider(widget.timelineId);
+    return KeyedSubtree(
+      key: ValueKey<int>(item.id),
+      child: ScrollPastProbe(
+        itemId: item.id,
+        reporter: _scrollPast,
+        child: Consumer(builder: (context, ref, _) {
+          final update = ref.watch(provider.select((s) => s.asData?.value.updates[item.id]));
+          return _itemContent(context, state, update ?? item, isCompact);
+        }),
+      ),
+    );
+  }
+
+  Widget _itemContent(BuildContext context, ArticleListState state, FeedItem item, bool isCompact) {
     final audio = resolveMediaKind(item) == MediaKind.audio;
     void openDetails() => context.push('/timeline/${widget.timelineId}/article/${item.id}');
     void openItem() {
@@ -602,8 +697,13 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     }
 
     void onLongPressAt(Offset position) => _showItemActions(context, position, item);
-    final row = isCompact
+    final row = TweenAnimationBuilder<double>(
+      tween: Tween(end: item.isRead ? 0.6 : 1.0),
+      duration: _readFade,
+      curve: Curves.easeOut,
+      builder: (_, alpha, __) => isCompact
         ? ArticleListItemCompact(
+            readAlpha: alpha,
             item: item,
             feedTitle: state.feedTitles[item.feedId],
             onTap: openItem,
@@ -615,8 +715,10 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             feedIconUrl: state.feedIcons[item.feedId],
             onTap: openItem,
             onLongPressAt: onLongPressAt,
+            readAlpha: alpha,
             animate: false,
-          );
+          ),
+    );
 
     // A stable key per item is what makes `findChildIndexCallback` work: rows
     // keep their Element/State when the window shifts instead of being rebuilt.
@@ -639,10 +741,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         }),
       ]);
     }
-    return KeyedSubtree(
-      key: ValueKey<int>(item.id),
-      child: ScrollPastProbe(itemId: item.id, reporter: _scrollPast, child: content),
-    );
+    return content;
   }
 
   /// Opens the long-press action menu for [item] at [position].

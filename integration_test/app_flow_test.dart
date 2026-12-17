@@ -11,6 +11,7 @@ import 'package:reeder/data/repositories/tag_repository.dart';
 import 'package:reeder/features/article_detail/article_detail_page.dart';
 import 'package:reeder/features/article_detail/widgets/article_action_bar.dart';
 import 'package:reeder/features/article_list/article_list_page.dart';
+import 'package:reeder/features/article_list/widgets/article_list_item.dart';
 import 'package:reeder/features/article_list/widgets/timeline_control_button.dart';
 import 'package:reeder/features/search/search_page.dart';
 import 'package:reeder/features/settings/settings_page.dart';
@@ -266,7 +267,7 @@ void main() {
     expect(find.text(olderTitle), findsOneWidget);
   });
 
-  testWidgets('returning from next reloads the unread timeline',
+  testWidgets('returning from next dims both opened rows in the unread timeline',
       (tester) async {
     final l10n = await launch(tester);
     await tester.tap(find.text(l10n.unread));
@@ -281,7 +282,9 @@ void main() {
         unrelatedId);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Article outside the saved timelines'), findsNothing);
+    final rows = tester.widgetList<ArticleListItem>(find.byType(ArticleListItem));
+    expect({for (final row in rows) row.item.id: row.item.isRead},
+        {articleId: true, unrelatedId: true, olderId: false});
     expect(find.text(olderTitle), findsOneWidget);
   });
 
