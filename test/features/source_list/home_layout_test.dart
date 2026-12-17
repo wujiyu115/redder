@@ -7,6 +7,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
 import 'package:reeder/data/services/background_refresh_service.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
+import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/article_list/article_list_page.dart';
 import 'package:reeder/features/podcast_player/listening_progress.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
@@ -81,6 +82,26 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, remove ? text.unpin : text.pinToHome);
   }
+
+  testWidgets(
+      'tapping a feed loads its first page before the route builds and reuses it',
+      (tester) async {
+    await open(tester);
+    final provider = articleListControllerProvider('feed_1');
+    expect(container.exists(provider), isFalse);
+    await tester.tap(find.text('Daily'));
+    expect(container.exists(provider), isTrue);
+    final controller = container.read(provider.notifier);
+    await tester.pumpAndSettle();
+    expect(find.text('News'), findsOneWidget);
+    expect(container.read(provider.notifier), same(controller));
+    final window = controller.window;
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tap(tester, 'Daily');
+    expect(container.read(provider.notifier).window, same(window));
+    expect(find.text('News'), findsOneWidget);
+  });
 
   testWidgets('collapsing at the bottom keeps the tapped header in place',
       (tester) async {

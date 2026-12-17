@@ -467,7 +467,12 @@ class SourceListPage extends ConsumerWidget {
           showCount: showCounts,
           dimWhenRead: true,
           indented: row.indented,
-          onTap: () => context.push('/timeline/feed_${feed.id}'),
+          onTap: () {
+            final timeline = 'feed_${feed.id}';
+            // Start the local query before the first frame of the slide.
+            ref.read(articleListControllerProvider(timeline).notifier).seedFeed(feed);
+            context.push('/timeline/$timeline');
+          },
           onLongPressAt: (position) => _showFeedContextMenu(
             context, ref, feed, state.folders, theme, position,
           ),

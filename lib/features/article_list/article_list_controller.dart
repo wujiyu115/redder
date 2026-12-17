@@ -672,6 +672,13 @@ class ArticleListController
     return matches.sublist(offset, end);
   }
 
+  /// The home row already has the title and icon for this account.
+  void seedFeed(Feed feed) {
+    final cache = _feedMetaCacheByAccount.putIfAbsent(
+        feed.accountId ?? 0, () => <int, Feed>{});
+    cache[feed.id] = feed;
+  }
+
   /// Loads feed titles and icons for the given items.
   Future<_FeedMetadata> _loadFeedMetadata(
       List<FeedItem> items, int? accountId) async {
