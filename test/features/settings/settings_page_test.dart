@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,8 @@ import 'package:reeder/shared/providers/sync_provider.dart';
 import 'package:reeder/shared/widgets/sync_icon_button.dart';
 import 'package:reeder/data/services/sync/local_sync_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
+import 'package:reeder/features/article_list/article_list_controller.dart';
+import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/features/settings/data_settings_page.dart';
 import 'package:reeder/features/settings/settings_page.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -248,6 +251,83 @@ void main() {
         isNotNull);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+      'first import opens a committed page and keeps its window until exit',
+      (tester) async {
+    await repository.setAutoRefreshInterval(0);
+    final reader = _DelayedReader()..verified.complete(true);
+    container
+        .read(syncServiceRegistryProvider)
+        .registerFactory(SyncServiceType.reader, () => reader);
+    await showSettings(tester);
+    await container.read(syncAccountsProvider.notifier).addAccount(
+        SyncServiceType.reader,
+        const SyncCredentials(serviceType: SyncServiceType.reader));
+    final id = container.read(syncAccountsProvider).requireValue.single.id;
+    container.read(appRouterProvider).go('/');
+    Future<void> render() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+    }
+
+    await render();
+    final db = AppDatabase.instance;
+    final now = DateTime.now();
+    final feed = await db.into(db.feeds).insert(FeedsCompanion.insert(
+        title: 'Preview',
+        feedUrl: 'https://example.test/feed',
+        createdAt: now,
+        updatedAt: now,
+        accountId: Value(id)));
+    Future<void> add(int i) async {
+      await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+          feedId: feed,
+          title: 'Item $i',
+          url: 'https://example.test/$i',
+          accountId: Value(id),
+          publishedAt: now,
+          fetchedAt: now,
+          createdAt: now));
+    }
+
+    await add(1);
+    final progress = container.read(syncProgressProvider.notifier);
+    progress.state = (accountId: id, processed: 1, total: 3);
+    await render();
+    expect(
+        container
+            .read(sourceListControllerProvider)
+            .requireValue
+            .totalUnreadCount,
+        1);
+    final list = articleListControllerProvider('all');
+    container.read(appRouterProvider).go('/timeline/all');
+    await render();
+    expect(container.read(list).requireValue.items.single.title, 'Item 1');
+    final window = container.read(list.notifier).window;
+    await add(2);
+    progress.state = (accountId: id, processed: 2, total: 3);
+    await render();
+    await add(3);
+    progress.state = null;
+    reader.imported.complete(
+        SyncResult(newArticles: 3, completedAt: now, duration: Duration.zero));
+    await tester.pumpAndSettle();
+    expect(container.read(list.notifier).window, same(window));
+    container.read(appRouterProvider).go('/');
+    await tester.pumpAndSettle();
+    expect(
+        container
+            .read(sourceListControllerProvider)
+            .requireValue
+            .totalUnreadCount,
+        3);
+    container.read(appRouterProvider).go('/timeline/all');
+    await tester.pumpAndSettle();
+    expect(container.read(list).requireValue.items, hasLength(3));
   });
 
   testWidgets('only the active account offers sync and logout', (tester) async {

@@ -35,7 +35,19 @@ final articleListControllerProvider = StateNotifierProvider.family<
     ref.watch(timelineSinceProvider);
     ref.watch(hideReadArticlesProvider);
     ref.watch(accountSwitchProvider);
-    return ArticleListController(ref, timelineId, ref.watch(readingLengthProvider(timelineId)));
+    final controller = ArticleListController(
+        ref, timelineId, ref.watch(readingLengthProvider(timelineId)));
+    if (ref.read(initialImportProvider) != null) {
+      // An empty feed may receive its first articles in the last batch.
+      ref.listen(initialImportProvider, (_, importing) {
+        if (importing == null &&
+            !controller.hasItems) {
+          ref.invalidateSelf();
+        }
+      });
+      ref.onResume(ref.invalidateSelf);
+    }
+    return controller;
   },
 );
 
@@ -61,6 +73,7 @@ class ArticleListController
   static const int _pageSize = 30;
   int _loadGeneration = 0;
   int? _lastId;
+  bool get hasItems => state.valueOrNull?.items.isNotEmpty == true;
   int updateCount = 0;
   Object window = Object();
   int? get accountId => _accountId;

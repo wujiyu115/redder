@@ -34,6 +34,18 @@ final authServiceProvider = Provider<AuthService>((ref) {
 final syncProgressProvider =
     StateProvider<({int accountId, int processed, int total})?>((_) => null);
 
+/// Only announce a committed batch once, and only for the active first import.
+final initialImportProvider = Provider<int?>((ref) {
+  final id = ref.watch(syncProgressProvider.select(
+      (p) => p != null && p.processed > 0 ? p.accountId : null));
+  if (id == null) return null;
+  final accounts = ref.watch(syncAccountsProvider).valueOrNull;
+  return accounts != null && accounts.any((a) =>
+          a.id == id && a.isActive && a.lastSyncAt == null)
+      ? id
+      : null;
+});
+
 /// Provider for the [SyncServiceRegistry] singleton.
 ///
 /// Registers all available sync service factories so that

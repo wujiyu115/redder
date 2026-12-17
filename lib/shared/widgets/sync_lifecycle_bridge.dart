@@ -62,6 +62,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
 
   /// Guards against overlapping runs (timer tick + resume + startup).
   bool _running = false;
+  int? _previewAccount;
 
   @override
   void initState() {
@@ -101,6 +102,15 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(syncStatusProvider, (_, status) {
+      if (status.valueOrNull != SyncStatus.syncing) _previewAccount = null;
+    });
+    ref.listen(initialImportProvider, (_, accountId) {
+      if (accountId == null || _previewAccount == accountId) return;
+      _previewAccount = accountId;
+      ref.invalidate(sourceListControllerProvider);
+      ref.invalidate(articleListControllerProvider);
+    });
     ref.watch(autoDownloadsProvider);
     ref.watch(articlePrefetchProvider);
     return widget.child;
@@ -252,6 +262,9 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     ref.invalidate(autoDownloadsProvider);
     ref.invalidate(articlePrefetchProvider);
     ref.invalidate(sourceListControllerProvider);
-    ref.invalidate(articleListControllerProvider);
+    // Keep a timeline opened during import anchored to the reader's position.
+    if (_previewAccount == null || _previewAccount != _engine.statusAccountId) {
+      ref.invalidate(articleListControllerProvider);
+    }
   }
 }
