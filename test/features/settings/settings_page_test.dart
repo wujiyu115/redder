@@ -85,9 +85,11 @@ void main() {
     auth = _TestAuth();
     images = _Images();
     container = ProviderContainer(overrides: [
-      clearExportsProvider.overrideWithValue((all) async => expect(all, isTrue)),
+      clearExportsProvider
+          .overrideWithValue((all) async => expect(all, isTrue)),
       reederImageCacheManagerProvider.overrideWithValue(images),
-      storageBytesProvider((StorageKind.temporary, null)).overrideWith((ref) async => 0),
+      storageBytesProvider((StorageKind.temporary, null))
+          .overrideWith((ref) async => 0),
       storageBytesProvider((StorageKind.images, null))
           .overrideWith((ref) async => 1024),
       authServiceProvider.overrideWithValue(auth),
@@ -206,6 +208,25 @@ void main() {
     expect(auth.clears, 0);
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('automatic retention requires confirmation and can be turned off',
+      (tester) async {
+    final t = await showSettings(tester);
+    await tap(tester, t.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(t.autoRetention), 180);
+    await tap(tester, t.autoRetention);
+    await tap(tester, t.dayCount(30));
+    expect(find.textContaining(t.localRetentionWarning), findsOneWidget);
+    await tap(tester, t.cancel);
+    expect(find.text(t.keepForever), findsOneWidget);
+    await tap(tester, t.autoRetention);
+    await tap(tester, t.dayCount(30));
+    await tap(tester, t.save);
+    expect(find.text(t.dayCount(30)), findsOneWidget);
+    await tap(tester, t.autoRetention);
+    await tap(tester, t.keepForever);
+    expect(find.text(t.keepForever), findsOneWidget);
   });
 
   testWidgets(

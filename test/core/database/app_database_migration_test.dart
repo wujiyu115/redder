@@ -655,6 +655,21 @@ void main() {
     expect(article.isRead && article.isStarred,isTrue);
   });
 
+  test('v34 adds empty cleanup records without removing articles', () async {
+    final file = File('${tempDir.path}/retention.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER forget_pruned_feed');
+    await legacy.customStatement('DROP TRIGGER restore_pruned_article');
+    await legacy.customStatement('DROP TABLE pruned_articles');
+    await legacy.customStatement("INSERT INTO feed_items(feed_id,title,url,is_read,published_at,fetched_at,created_at) VALUES(1,'old','url',1,1,1,1)");
+    await legacy.customStatement('PRAGMA user_version = 34');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect(await db.customSelect('SELECT * FROM pruned_articles').get(), isEmpty);
+    expect((await db.select(db.feedItems).getSingle()).title, 'old');
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

@@ -1166,6 +1166,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get markAllAsRead => 'Mark All as Read';
 
   @override
+  String get historyCleanup => 'Article History';
+
+  @override
+  String get cleanupNow => 'Remove Read Articles';
+
+  @override
+  String get historyProtection =>
+      'Both publication and import must be older than the selected age. Keeps unread, starred, tagged and annotated items, reading progress and media. Skips accounts with pending changes.';
+
+  @override
+  String get autoRetention => 'Keep Read Articles';
+
+  @override
+  String get retentionHint =>
+      'At startup, remove eligible read articles for the current account only.';
+
+  @override
+  String get keepForever => 'Forever';
+
+  @override
+  String retentionConfirm(int days) {
+    return 'At startup, remove eligible read articles older than $days days and their history.';
+  }
+
+  @override
+  String pruneCount(int count) {
+    return 'Remove $count read articles and their history from this device?';
+  }
+
+  @override
+  String get localRetentionWarning =>
+      'Local RSS feeds may no longer offer these articles. This cannot be undone.';
+
+  @override
+  String get serverRetentionWarning =>
+      'Only local copies are removed. Server content is kept.';
+
+  @override
+  String prunedCount(int count) {
+    return 'Removed $count articles';
+  }
+
+  @override
+  String get noOldArticles => 'No eligible articles or changes still pending';
+
+  @override
+  String get pruneFailed => 'Could not clean up articles. Try again later.';
+
+  @override
   String get syncMaintenance => 'Sync Maintenance';
 
   @override

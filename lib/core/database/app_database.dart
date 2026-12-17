@@ -73,7 +73,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 34;
+  int get schemaVersion => 35;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -92,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
           await _createDownloads();
           await _createExcerpts();
           await _createUsage();
+          await _createPrunedArticles();
           await _createPinCleanupTriggers();
         },
         onUpgrade: (Migrator m, int from, int to) async {
@@ -335,6 +336,7 @@ class AppDatabase extends _$AppDatabase {
           if (from == 29) await _addTimestamps();
           if (from >= 29 && from < 31) await _addExcerptTags();
           if (from < 32) await _createUsage();
+          if (from < 35) await _createPrunedArticles();
           if (from < 33) {
             final columns = await customSelect('PRAGMA table_info(feed_items)').get();
             if (!columns.any((r) => r.read<String>('name') == 'transcript_url')) {
@@ -343,6 +345,15 @@ class AppDatabase extends _$AppDatabase {
           }
         },
       );
+
+  Future<void> _createPrunedArticles() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS pruned_articles(
+      feed_id INTEGER NOT NULL, url TEXT NOT NULL, PRIMARY KEY(feed_id,url)) WITHOUT ROWID''');
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS forget_pruned_feed AFTER DELETE ON feeds
+      BEGIN DELETE FROM pruned_articles WHERE feed_id=OLD.id; END''');
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS restore_pruned_article AFTER INSERT ON feed_items
+      BEGIN DELETE FROM pruned_articles WHERE feed_id=NEW.feed_id AND url=NEW.url; END''');
+  }
 
   Future<void> _createUsage() async {
     await customStatement('''CREATE TABLE IF NOT EXISTS usage_totals(
@@ -562,6 +573,7 @@ class AppDatabase extends _$AppDatabase {
   /// Use with caution - this is irreversible.
   Future<void> clearAll() async {
     await transaction(() async {
+      await customStatement('DELETE FROM pruned_articles');
       await customStatement('DELETE FROM usage_totals');
       await customStatement('DELETE FROM excerpts');
       await delete(homeEntries).go();

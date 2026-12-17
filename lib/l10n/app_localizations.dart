@@ -2204,6 +2204,84 @@ abstract class AppLocalizations {
   /// **'Mark All as Read'**
   String get markAllAsRead;
 
+  /// No description provided for @historyCleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Article History'**
+  String get historyCleanup;
+
+  /// No description provided for @cleanupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Read Articles'**
+  String get cleanupNow;
+
+  /// No description provided for @historyProtection.
+  ///
+  /// In en, this message translates to:
+  /// **'Both publication and import must be older than the selected age. Keeps unread, starred, tagged and annotated items, reading progress and media. Skips accounts with pending changes.'**
+  String get historyProtection;
+
+  /// No description provided for @autoRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Read Articles'**
+  String get autoRetention;
+
+  /// No description provided for @retentionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At startup, remove eligible read articles for the current account only.'**
+  String get retentionHint;
+
+  /// No description provided for @keepForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Forever'**
+  String get keepForever;
+
+  /// No description provided for @retentionConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'At startup, remove eligible read articles older than {days} days and their history.'**
+  String retentionConfirm(int days);
+
+  /// No description provided for @pruneCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {count} read articles and their history from this device?'**
+  String pruneCount(int count);
+
+  /// No description provided for @localRetentionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Local RSS feeds may no longer offer these articles. This cannot be undone.'**
+  String get localRetentionWarning;
+
+  /// No description provided for @serverRetentionWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Only local copies are removed. Server content is kept.'**
+  String get serverRetentionWarning;
+
+  /// No description provided for @prunedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count} articles'**
+  String prunedCount(int count);
+
+  /// No description provided for @noOldArticles.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible articles or changes still pending'**
+  String get noOldArticles;
+
+  /// No description provided for @pruneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clean up articles. Try again later.'**
+  String get pruneFailed;
+
   /// No description provided for @syncMaintenance.
   ///
   /// In en, this message translates to:

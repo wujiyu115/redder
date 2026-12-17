@@ -554,7 +554,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       getFolders(), getFeeds(), getArticles(limit: 1000),
       getUnreadArticleIds(), getStarredArticleIds(),
     ).wait;
-    final ids = {...unread, ...starred}.map(_normalizeItemId).toSet()
+    final restoreIds = {...unread, ...starred}.map(_normalizeItemId).toSet();
+    final ids = {...restoreIds}
       ..removeAll(recent.map((a) => _normalizeItemId(a.remoteId)));
     final missing = ids.toList();
     final articles = [...recent];
@@ -577,7 +578,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       for (var i = 0; i < articles.length; i += 200) {
         final counts = await _syncArticles(id, start,
           articles.sublist(i, (i + 200).clamp(0, articles.length)),
-          preserveStates: true, rebuild: true);
+          preserveStates: true, rebuild: true, restoreIds: restoreIds);
         inserted += counts.$1;
         updated += counts.$2;
       }
@@ -681,6 +682,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     List<SyncArticle> remoteArticles, {
     required bool preserveStates,
     bool rebuild = false,
+    Set<String>? restoreIds = const {},
   }) async {
     if (remoteArticles.isEmpty) return (0, 0);
 
@@ -718,6 +720,13 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         }
       }
 
+      bool canRestore(SyncArticle article) => restoreIds == null ||
+          (restoreIds.isNotEmpty && restoreIds.contains(_normalizeItemId(article.remoteId)));
+      final pruned = await _articleLocalDs.prunedUrls([
+        for (final a in remoteArticles)
+          if (!canRestore(a) &&
+              !existing.containsKey((feedIds['feed/${a.feedRemoteId}'], a.url))) a.url,
+      ], accountId);
       final inserts = <(int,String), FeedItemsCompanion>{};
       final remoteIds = <(int, String), String>{};
       final updates = <int, FeedItemsCompanion>{};
@@ -729,6 +738,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           isStarred: Value(article.isStarred),
         );
         final key = (localFeedId, article.url);
+        if (pruned.contains(key) && !canRestore(article)) continue;
         remoteIds[key] = article.remoteId;
         final previous = existing[key];
         final type = article.audioUrl != null ? ContentType.audio
@@ -867,7 +877,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       Future<void> store(List<List<SyncArticle>> pages) async {
         for (final page in pages) {
           final counts = await _syncArticles(accountId, DateTime.now(), page,
-              preserveStates: false);
+              preserveStates: false, restoreIds: null);
           added += counts.$1;
           updated += counts.$2;
           processed += page.length;

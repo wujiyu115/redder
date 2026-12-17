@@ -3691,6 +3691,24 @@ class MockArticleLocalDataSource extends _i1.Mock
       ) as _i6.Future<bool>);
 
   @override
+  _i6.Future<Set<(int, String)>> prunedUrls(
+    List<String>? urls,
+    int? accountId, {
+    int? feedId,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #prunedUrls,
+          [
+            urls,
+            accountId,
+          ],
+          {#feedId: feedId},
+        ),
+        returnValue: _i6.Future<Set<(int, String)>>.value(<(int, String)>{}),
+      ) as _i6.Future<Set<(int, String)>>);
+
+  @override
   _i6.Future<Set<String>> existingUrls(
     List<String>? urls, {
     int? accountId,

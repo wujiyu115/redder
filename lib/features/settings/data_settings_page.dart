@@ -14,6 +14,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/services/episode_downloads.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../data/services/storage_cleanup.dart';
+import '../../data/services/article_retention.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
@@ -130,6 +131,30 @@ class DataSettingsPage extends ConsumerWidget {
               if (ref.watch(activeAccountIdProvider)
                   case AsyncData(value: final account))
                 StorageSection(key: ValueKey(account), account: account),
+              if (ref.watch(activeAccountIdProvider)
+                  case AsyncData(value: final account))
+                SettingsSection(title: l10n.historyCleanup, children: [
+                  SettingsPicker<int>(
+                      title: l10n.cleanupNow,
+                      subtitle: l10n.historyProtection,
+                      value: 0,
+                      options: retentionDays,
+                      label: (days) => days == 0 ? '' : l10n.dayCount(days),
+                      onChanged: (days) => _history(context, ref, account, days,
+                          automatic: false)),
+                  SettingsPicker<int>(
+                      title: l10n.autoRetention,
+                      subtitle: l10n.retentionHint,
+                      value:
+                          ref.watch(retentionProvider(account)).valueOrNull ??
+                              0,
+                      options: const [0, ...retentionDays],
+                      last: true,
+                      label: (days) =>
+                          days == 0 ? l10n.keepForever : l10n.dayCount(days),
+                      onChanged: (days) => _history(context, ref, account, days,
+                          automatic: true)),
+                ]),
               if (accountInfo != null &&
                   accountInfo.serviceType == SyncServiceType.reader)
                 SettingsSection(title: l10n.syncMaintenance, children: [
@@ -169,6 +194,63 @@ class DataSettingsPage extends ConsumerWidget {
             ]),
           ),
     );
+  }
+
+  Future<void> _history(
+      BuildContext context, WidgetRef ref, int? account, int days,
+      {required bool automatic}) async {
+    final t = AppLocalizations.of(context)!;
+    try {
+      final ids = await oldReadArticles(account, days);
+      if (!context.mounted || ref.read(accountSwitchProvider) != account) {
+        return;
+      }
+      if (!automatic && ids.isEmpty) {
+        ReederToast.show(context, t.noOldArticles);
+        return;
+      }
+      if (days > 0) {
+        final ok = await ReederDialog.show<bool>(
+            context: context,
+            builder: (_) => ReederDialog(
+                    title: automatic ? t.autoRetention : t.cleanupNow,
+                    message:
+                        '${automatic ? t.retentionConfirm(days) : t.pruneCount(ids.length)}\n\n${account == null ? t.localRetentionWarning : t.serverRetentionWarning}',
+                    actions: [
+                      ReederDialogAction(label: t.cancel),
+                      ReederDialogAction(
+                          label: automatic ? t.save : t.clear,
+                          isDestructive: true,
+                          value: true)
+                    ]));
+        if (ok != true ||
+            !context.mounted ||
+            ref.read(accountSwitchProvider) != account) {
+          return;
+        }
+      }
+      if (automatic) {
+        await setRetention(account, days);
+        if (context.mounted) ref.invalidate(retentionProvider(account));
+        return;
+      }
+      final count = await ref.read(syncEngineProvider).runExclusive(() async {
+        if (!context.mounted || ref.read(accountSwitchProvider) != account) {
+          return 0;
+        }
+        return pruneReadArticles(account, days, confirmed: ids);
+      });
+      if (!context.mounted) return;
+      ref.invalidate(storageBytesProvider);
+      ref.invalidate(articleListControllerProvider);
+      ref.invalidate(sourceListControllerProvider);
+      ref.invalidate(searchControllerProvider);
+      ReederToast.show(context, t.prunedCount(count));
+    } catch (_) {
+      if (context.mounted) {
+        ReederToast.show(context, t.pruneFailed, isError: true);
+      }
+    }
   }
 
   Future<void> _rebuild(BuildContext context, WidgetRef ref, int id) async {
@@ -281,6 +363,7 @@ class DataSettingsPage extends ConsumerWidget {
         await AppDatabase.instance.clearAll();
         container.invalidate(storageBytesProvider);
         container.invalidate(prefetchLimitProvider);
+        container.invalidate(retentionProvider);
         container.read(syncServiceRegistryProvider).clearActiveService();
         container.invalidate(syncAccountsProvider);
         container.invalidate(activeSyncAccountProvider);

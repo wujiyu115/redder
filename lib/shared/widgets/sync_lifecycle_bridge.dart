@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/app_logger.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../features/podcast_player/auto_downloads.dart';
+import '../../data/services/article_retention.dart';
+import '../providers/account_provider.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/background_refresh_service.dart';
 import '../../data/services/sync/sync_engine.dart';
@@ -76,8 +78,31 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _ensureReconnectListener();
+      unawaited(_pruneOnStartup());
       unawaited(_syncIfStale(reason: 'startup'));
     });
+  }
+
+  Future<void> _pruneOnStartup() async {
+    try {
+      final account = await ref.read(activeAccountIdProvider.future);
+      if (!mounted) return;
+      final days = await ref.read(retentionProvider(account).future);
+      if (!mounted || days == 0) return;
+      final count = await _engine.runExclusive(() async {
+        if (!mounted || ref.read(accountSwitchProvider) != account ||
+            ref.read(retentionProvider(account)).valueOrNull != days) {
+          return 0;
+        }
+        return pruneReadArticles(account, days);
+      });
+      if (mounted && count > 0) {
+        ref.invalidate(articleListControllerProvider);
+        ref.invalidate(sourceListControllerProvider);
+      }
+    } catch (e) {
+      _log.warning('Startup retention skipped: ${e.runtimeType}');
+    }
   }
 
   @override

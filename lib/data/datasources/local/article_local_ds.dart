@@ -882,6 +882,21 @@ class ArticleLocalDataSource {
   ///
   /// Uses a single `WHERE url IN (...)` query instead of one query per URL,
   /// avoiding the N+1 pattern during feed refresh deduplication.
+  Future<Set<(int, String)>> prunedUrls(List<String> urls, int? accountId, {int? feedId}) async {
+    final result = <(int, String)>{};
+    for (var i = 0; i < urls.length; i += 400) {
+      final chunk = urls.skip(i).take(400);
+      final rows = await _db.customSelect('''SELECT p.feed_id,p.url FROM pruned_articles p
+        JOIN feeds f ON f.id=p.feed_id WHERE f.account_id IS ?
+        ${feedId == null ? '' : 'AND p.feed_id=?'} AND p.url IN (${chunk.map((_) => '?').join(',')})''',
+        variables: [Variable<int>(accountId), if (feedId != null) Variable(feedId), ...chunk.map(Variable.withString)]).get();
+      for (final r in rows) {
+        result.add((r.read<int>('feed_id'), r.read<String>('url')));
+      }
+    }
+    return result;
+  }
+
   Future<Set<String>> existingUrls(List<String> urls, {int? accountId, int? feedId}) async {
     if (urls.isEmpty) return <String>{};
     final query = _db.selectOnly(_db.feedItems)
@@ -892,6 +907,11 @@ class ArticleLocalDataSource {
         ? _db.feedItems.accountId.isNull()
         : _db.feedItems.accountId.equals(accountId));
     final results = await query.get();
-    return results.map((r) => r.read(_db.feedItems.url)!).toSet();
+    final found = results.map((r) => r.read(_db.feedItems.url)!).toSet();
+    if (feedId != null) {
+      final removed = await prunedUrls(urls.where((u) => !found.contains(u)).toList(), accountId, feedId: feedId);
+      found.addAll(removed.map((r) => r.$2));
+    }
+    return found;
   }
 }

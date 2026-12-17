@@ -1137,6 +1137,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get markAllAsRead => '全部标为已读';
 
   @override
+  String get historyCleanup => '历史文章';
+
+  @override
+  String get cleanupNow => '清理已读文章';
+
+  @override
+  String get historyProtection =>
+      '仅处理发布时间和入库时间都超过所选天数的文章。保留未读、收藏、标签、笔记、阅读进度和音视频。有待同步操作时跳过。';
+
+  @override
+  String get autoRetention => '自动保留期限';
+
+  @override
+  String get retentionHint => '启动时仅清理当前账户中符合条件的已读文章。';
+
+  @override
+  String get keepForever => '永久保留';
+
+  @override
+  String retentionConfirm(int days) {
+    return '以后启动时，自动清理超过 $days 天的已读文章及对应阅读历史。';
+  }
+
+  @override
+  String pruneCount(int count) {
+    return '清理本机 $count 篇已读文章和对应阅读历史？';
+  }
+
+  @override
+  String get localRetentionWarning => '本地 RSS 可能不再提供这些文章。操作无法撤销。';
+
+  @override
+  String get serverRetentionWarning => '仅删除本机副本，服务端内容保留。';
+
+  @override
+  String prunedCount(int count) {
+    return '已清理 $count 篇文章';
+  }
+
+  @override
+  String get noOldArticles => '没有可清理的文章，或仍有待同步操作';
+
+  @override
+  String get pruneFailed => '历史文章清理失败，请稍后重试';
+
+  @override
   String get syncMaintenance => '同步维护';
 
   @override

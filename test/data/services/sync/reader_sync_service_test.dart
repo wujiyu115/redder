@@ -4,6 +4,7 @@ import 'package:reeder/data/datasources/local/article_local_ds.dart';
 import 'package:reeder/data/datasources/local/feed_local_ds.dart';
 import 'package:reeder/data/datasources/local/sync_local_ds.dart';
 import 'package:reeder/data/models/feed_item.dart';
+import 'package:reeder/data/services/article_retention.dart';
 import 'package:reeder/data/services/sync/reader_sync_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/data/services/sync/sync_queue.dart';
@@ -171,6 +172,32 @@ void main() {
     expect(await db.select(db.feedItems).get(), hasLength(2));
     await SyncQueue(local).enqueue(id, SyncQueueAction.markUnread, ['1']);
     await expectLater(reader.rebuild(id), throwsStateError);
+  });
+
+  test('pruned Reader items return only when unread or starred', () async {
+    final db = AppDatabase.instance;
+    final reader = _Reader()..bindAccount(1);
+    reader.feeds = const [
+      SyncFeed(
+          remoteId: 'feed/55',
+          title: 'Test',
+          feedUrl: 'https://example.org/rss')
+    ];
+    reader.articles = await reader.getArticlesByIds(['1']);
+    await reader.fullSync();
+    await db.customStatement('UPDATE feed_items SET fetched_at=1');
+    final queue = SyncQueue(SyncLocalDataSource());
+    await queue.enqueue(1, SyncQueueAction.markRead, ['1']);
+    expect(await pruneReadArticles(1, 7), 0);
+    await db.delete(db.syncQueueItems).go();
+    expect(await pruneReadArticles(1, 7), 1);
+    expect((await reader.fullSync()).hasErrors, isFalse);
+    expect(await db.select(db.feedItems).get(), isEmpty);
+    reader.unread = ['1'];
+    expect((await reader.fullSync()).hasErrors, isFalse);
+    expect((await db.select(db.feedItems).getSingle()).isRead, isFalse);
+    expect(
+        await db.customSelect('SELECT * FROM pruned_articles').get(), isEmpty);
   });
 
   test('incomplete state pages cannot replace existing read or star values',
