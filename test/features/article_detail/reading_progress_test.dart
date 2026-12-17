@@ -6,6 +6,7 @@ import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ import 'package:reeder/features/history/reading_history.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/excerpts/excerpts.dart';
 import 'package:reeder/features/excerpts/article_selection.dart';
+import 'package:reeder/features/article_detail/widgets/article_action_bar.dart';
 import 'package:reeder/features/article_detail/widgets/article_header.dart';
 import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
@@ -67,7 +69,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('article tools have labeled icons in the header above the body', (tester) async {
+  testWidgets(
+      'bottom tools float over the current paragraph and dismiss on scroll',
+      (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 568);
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
@@ -78,28 +82,137 @@ void main() {
     await open(tester, id);
     final header = find.byType(ArticleHeader);
     final t = AppLocalizations.of(tester.element(header))!;
+    final bar = find.byType(ArticleActionBar);
+    final tools = find.descendant(of: bar, matching: find.text(t.readingTools));
+    expect(find.text(t.openOriginal), findsNothing);
+    final button = tester.getCenter(tools);
+    final scroll =
+        tester.widget<ReadingProgress>(find.byType(ReadingProgress)).controller;
+    scroll.jumpTo(1400);
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(tools), button);
+    final before = scroll.offset;
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, before);
     for (final (label, icon) in [
       (t.openOriginal, CupertinoIcons.arrow_up_right_square),
       (t.readAloud, CupertinoIcons.speaker_2),
       (t.bilingual, CupertinoIcons.globe),
     ]) {
-      final text = find.descendant(of: header, matching: find.text(label));
-      final glyph = find.descendant(of: header, matching: find.byIcon(icon));
+      final text = find.text(label);
+      final glyph = find.byIcon(icon);
       expect(tester.getCenter(text).dx, closeTo(tester.getCenter(glyph).dx, 1));
-      expect(tester.getBottomLeft(text).dy, lessThan(tester.getBottomLeft(header).dy));
+      expect(
+          tester.getBottomLeft(text).dy, lessThan(tester.getTopLeft(bar).dy));
     }
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    expect(find.text(t.readAloud), findsNothing);
+    expect(scroll.offset, before);
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    await tester.dragFrom(const Offset(100, 180), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(find.text(t.readAloud), findsNothing);
+    expect(scroll.offset, greaterThan(before));
+    await tester.tap(tools);
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(100, 180));
+    await tester.pumpAndSettle();
+    expect(find.text(t.readAloud), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('article without an original URL keeps the reading tools only', (tester) async {
+  testWidgets(
+      'Chinese tools fit landscape, back closes the panel and find hides the bar',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(568, 320);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    tester.platformDispatcher.localesTestValue = const [Locale('zh')];
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await start(tester);
+    await open(tester, id);
+    final bar = find.byType(ArticleActionBar);
+    final t = AppLocalizations.of(tester.element(bar))!;
+    await tester.tap(find.text('阅读工具'));
+    await tester.pumpAndSettle();
+    expect(find.text('双语阅读').hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(t.readAloud), findsNothing);
+    expect(bar, findsOneWidget);
+    await tester.tap(find.text(t.readingTools));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(t.findInArticle));
+    await tester.pumpAndSettle();
+    expect(find.byType(ArticleFindBar), findsOneWidget);
+    expect(find.text(t.bilingual), findsNothing);
+    expect(bar, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('article without an original URL keeps the reading tools only',
+      (tester) async {
     await db.customStatement("UPDATE feed_items SET url = 'file:///private'");
     await start(tester);
     await open(tester, id);
     final header = find.byType(ArticleHeader);
     final t = AppLocalizations.of(tester.element(header))!;
+    await tester.tap(find.text(t.readingTools));
+    await tester.pumpAndSettle();
     expect(find.text(t.openOriginal), findsNothing);
     expect(find.text(t.readAloud), findsOneWidget);
     expect(find.text(t.bilingual), findsOneWidget);
+  });
+
+  testWidgets('the middle button stops narration in one tap', (tester) async {
+    const channel = MethodChannel('flutter_tts');
+    final done = Completer<int>();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      if (call.method == 'getVoices')
+        return [
+          {'name': 'local', 'locale': 'en-US', 'network_required': '0'}
+        ];
+      if (call.method == 'speak') return done.future;
+      if (call.method == 'stop') done.complete(0);
+      return 1;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await start(tester);
+    await open(tester, id);
+    final t =
+        AppLocalizations.of(tester.element(find.byType(ArticleActionBar)))!;
+    await tester.tap(find.text(t.readingTools));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.readAloud));
+    await tester.pumpAndSettle();
+    expect(find.text(t.bilingual), findsNothing);
+    expect(find.byIcon(CupertinoIcons.stop_circle), findsOneWidget);
+    await tester.tap(find.text(t.stopReading));
+    await tester.pumpAndSettle();
+    expect(done.isCompleted, isTrue);
+    expect(find.text(t.readingTools), findsOneWidget);
+  });
+
+  testWidgets('media with only an original link gets a direct shortcut',
+      (tester) async {
+    await db.customStatement(
+        "UPDATE feed_items SET audio_url='https://example.org/sound.mp3', content_type=1");
+    await start(tester);
+    await open(tester, id);
+    final bar = find.byType(ArticleActionBar);
+    final t = AppLocalizations.of(tester.element(bar))!;
+    expect(find.descendant(of: bar, matching: find.text(t.openOriginal)),
+        findsOneWidget);
+    expect(find.text(t.readingTools), findsNothing);
+    expect(find.text(t.readAloud), findsNothing);
   });
 
   for (final fail in [false, true]) {
@@ -112,6 +225,8 @@ void main() {
       final t =
           AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
       await open(tester, item);
+      await tester.tap(find.text(t.readingTools));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(t.bilingual));
       await tester.pumpAndSettle();
       expect(find.text(t.translationConsent), findsOneWidget);
@@ -336,7 +451,8 @@ void main() {
     await saveTimestamp(2, null, 'clip', 1338, 'Interview');
     // A later change to the feed default must not move an RSS highlight into the reader copy.
     await db.customStatement('UPDATE feeds SET auto_reader_view=1 WHERE id=1');
-    await db.customStatement("INSERT INTO article_cache(article_id,html) VALUES(1,'<p>Different reader copy</p>')");
+    await db.customStatement(
+        "INSERT INTO article_cache(article_id,html) VALUES(1,'<p>Different reader copy</p>')");
     await start(tester);
     final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
     await tester.tap(find.bySemanticsLabel(t.myExcerpts));
@@ -496,8 +612,13 @@ void main() {
     expect(tester.getTopLeft(paragraph).dy - tester.getTopLeft(view).dy,
         closeTo(position.anchorOffset, 3));
     expect(await container.read(readingStoreProvider).get(id), position);
-    await tester.drag(view, const Offset(0, -30000));
-    await tester.pumpAndSettle();
+    // A lazy sliver refines its extent as the final paragraphs are laid out.
+    for (var i = 0; i < 4 && controller.position.extentAfter > 1; i++) {
+      await tester.drag(
+          view, Offset(0, -controller.position.extentAfter - 100));
+      await tester.pumpAndSettle();
+    }
+    expect(controller.position.extentAfter, lessThanOrEqualTo(1));
     expect(await container.read(readingStoreProvider).get(id), isNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

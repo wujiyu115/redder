@@ -25,10 +25,6 @@ class ArticleHeader extends ConsumerWidget {
 
   /// The feed icon URL.
   final String? feedIconUrl;
-  final VoidCallback? onOpenOriginal;
-  final VoidCallback? onReadAloud;
-  final VoidCallback? onBilingual;
-  final bool readingAloud;
 
   const ArticleHeader({
     super.key,
@@ -36,10 +32,6 @@ class ArticleHeader extends ConsumerWidget {
     this.markedTitle,
     this.feedTitle,
     this.feedIconUrl,
-    this.onOpenOriginal,
-    this.onReadAloud,
-    this.onBilingual,
-    this.readingAloud = false,
   });
 
   @override
@@ -78,12 +70,6 @@ class ArticleHeader extends ConsumerWidget {
 
               // Feed info row
               _buildFeedInfoRow(context, theme),
-              if (onOpenOriginal != null ||
-                  onReadAloud != null ||
-                  onBilingual != null) ...[
-                const SizedBox(height: AppDimensions.spacing),
-                _buildActions(context, theme),
-              ],
               const SizedBox(height: AppDimensions.spacing),
 
               // Separator
@@ -118,52 +104,6 @@ class ArticleHeader extends ConsumerWidget {
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         );
       },
-    );
-  }
-
-  Widget _buildActions(BuildContext context, ReederThemeData theme) {
-    final t = AppLocalizations.of(context)!;
-    final actions = [
-      if (onOpenOriginal != null)
-        (CupertinoIcons.arrow_up_right_square, t.openOriginal, onOpenOriginal!),
-      if (onReadAloud != null)
-        (
-          readingAloud ? CupertinoIcons.stop_circle : CupertinoIcons.speaker_2,
-          readingAloud ? t.stopReading : t.readAloud,
-          onReadAloud!
-        ),
-      if (onBilingual != null)
-        (CupertinoIcons.globe, t.bilingual, onBilingual!),
-    ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.accentColor.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppDimensions.radiusM),
-      ),
-      child: Row(children: [
-        for (final (icon, label, onPressed) in actions)
-          Expanded(
-            child: CupertinoButton(
-              onPressed: onPressed,
-              padding: const EdgeInsets.all(AppDimensions.spacingS),
-              child: Flex(
-                direction:
-                    actions.length == 1 ? Axis.horizontal : Axis.vertical,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                spacing: AppDimensions.spacingXS,
-                children: [
-                  Icon(icon, color: theme.accentColor, size: 20),
-                  Text(label,
-                      textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(
-                          color: theme.accentColor,
-                          fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ),
-      ]),
     );
   }
 

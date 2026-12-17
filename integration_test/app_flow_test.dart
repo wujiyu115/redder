@@ -300,7 +300,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(articleTitle));
     await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.readingTools));
+    await tester.pumpAndSettle();
     expect(find.text(l10n.openOriginal), findsOneWidget);
+    await tester.tap(find.text(l10n.readingTools));
+    await tester.pumpAndSettle();
     await openNext(tester, l10n);
     expect(
         tester

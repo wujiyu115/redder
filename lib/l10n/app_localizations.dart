@@ -212,6 +212,12 @@ abstract class AppLocalizations {
   /// **'Translation incomplete. You can keep reading the original.'**
   String get translationFailed;
 
+  /// No description provided for @readingTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get readingTools;
+
   /// No description provided for @readAloud.
   ///
   /// In en, this message translates to:

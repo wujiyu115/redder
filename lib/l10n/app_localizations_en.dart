@@ -71,6 +71,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Translation incomplete. You can keep reading the original.';
 
   @override
+  String get readingTools => 'Tools';
+
+  @override
   String get readAloud => 'Read aloud';
 
   @override

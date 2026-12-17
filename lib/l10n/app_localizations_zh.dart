@@ -69,6 +69,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get translationFailed => '翻译未完成，可继续阅读原文';
 
   @override
+  String get readingTools => '阅读工具';
+
+  @override
   String get readAloud => '朗读';
 
   @override

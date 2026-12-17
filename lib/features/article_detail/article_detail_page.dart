@@ -333,6 +333,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
     }
     final matches = _matches;
+    final VoidCallback? openOriginal = hasOriginal
+        ? () => context.push('/browser', extra: state.article.url) : null;
+    final readingAloud = ref.watch(narrationProvider.select((id) => id == widget.articleId));
     final canRead = resolveMediaKind(state.article) == MediaKind.article && content.isNotEmpty;
     final highlights = resolveMediaKind(state.article) == MediaKind.article
         ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
@@ -361,7 +364,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           },
           onMove: _moveHit,
           onClose: _toggleFind,
-          onOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
+          onOriginal: openOriginal,
         ),
         // Scrollable content
         Expanded(
@@ -393,13 +396,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             markedTitle: matches?.markedTitle,
                             feedTitle: state.feedTitle,
                             feedIconUrl: state.feedIconUrl,
-                            onOpenOriginal: hasOriginal ? () => context.push('/browser', extra: state.article.url) : null,
-                            readingAloud: canRead && ref.watch(narrationProvider) == widget.articleId,
-                            onReadAloud: canRead ? () => _readAloud(content) : null,
-                            onBilingual: canRead ? () => Navigator.of(context).push(
-                              CupertinoPageRoute<void>(builder: (_) => BilingualPage(
-                                content: content, account: state.article.accountId)),
-                            ) : null,
                           ))),
                         ),
                       ),
@@ -479,6 +475,13 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         // Bottom action bar (hidden in fullscreen reading)
         if (!_isFullscreen && matches == null)
         ArticleActionBar(
+          onOpenOriginal: openOriginal,
+          readingAloud: readingAloud,
+          onReadAloud: canRead || readingAloud ? () => _readAloud(content) : null,
+          onBilingual: canRead ? () => Navigator.of(context).push(
+            CupertinoPageRoute<void>(builder: (_) => BilingualPage(
+              content: content, account: state.article.accountId)),
+          ) : null,
           isStarred: state.article.isStarred,
           isRead: state.article.isRead,
           tagStates: state.tagStates,
