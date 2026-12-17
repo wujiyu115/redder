@@ -548,6 +548,84 @@ abstract class AppLocalizations {
   /// **'Storage usage'**
   String get storageUsage;
 
+  /// No description provided for @storageTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Total {size}'**
+  String storageTotal(String size);
+
+  /// No description provided for @storageScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Images, temporary files and the database are shared. Podcasts and preloaded text are for this account only.'**
+  String get storageScope;
+
+  /// No description provided for @clearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get clearCache;
+
+  /// No description provided for @clearCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to remove. Keep feeds, favorites, notes and progress.'**
+  String get clearCacheHint;
+
+  /// No description provided for @cacheEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'About {size} selected. The database can reuse text storage before space is returned to the device.'**
+  String cacheEstimate(String size);
+
+  /// No description provided for @cacheCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected items cleared'**
+  String get cacheCleared;
+
+  /// No description provided for @cacheEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No cache to clear'**
+  String get cacheEmpty;
+
+  /// No description provided for @cacheUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some items could not be measured and were excluded.'**
+  String get cacheUnavailable;
+
+  /// No description provided for @temporaryExports.
+  ///
+  /// In en, this message translates to:
+  /// **'Temporary exports'**
+  String get temporaryExports;
+
+  /// No description provided for @autoEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic downloads'**
+  String get autoEpisodes;
+
+  /// No description provided for @manualEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual and kept downloads'**
+  String get manualEpisodes;
+
+  /// No description provided for @removeManualEpisodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove selected caches and manually downloaded or kept episodes? Downloads may not be available again. Starred, playing and downloading episodes will be kept.'**
+  String get removeManualEpisodes;
+
+  /// No description provided for @cacheSelectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Images and temporary exports older than a day are shared. Text and podcasts are for this account. Starred, playing and downloading episodes are kept.'**
+  String get cacheSelectionHint;
+
   /// No description provided for @imageStorage.
   ///
   /// In en, this message translates to:

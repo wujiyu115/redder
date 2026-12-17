@@ -248,6 +248,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageUsage => 'Storage usage';
 
   @override
+  String storageTotal(String size) {
+    return 'Total $size';
+  }
+
+  @override
+  String get storageScope =>
+      'Images, temporary files and the database are shared. Podcasts and preloaded text are for this account only.';
+
+  @override
+  String get clearCache => 'Clear cache';
+
+  @override
+  String get clearCacheHint =>
+      'Choose what to remove. Keep feeds, favorites, notes and progress.';
+
+  @override
+  String cacheEstimate(String size) {
+    return 'About $size selected. The database can reuse text storage before space is returned to the device.';
+  }
+
+  @override
+  String get cacheCleared => 'Selected items cleared';
+
+  @override
+  String get cacheEmpty => 'No cache to clear';
+
+  @override
+  String get cacheUnavailable =>
+      'Some items could not be measured and were excluded.';
+
+  @override
+  String get temporaryExports => 'Temporary exports';
+
+  @override
+  String get autoEpisodes => 'Automatic downloads';
+
+  @override
+  String get manualEpisodes => 'Manual and kept downloads';
+
+  @override
+  String get removeManualEpisodes =>
+      'Remove selected caches and manually downloaded or kept episodes? Downloads may not be available again. Starred, playing and downloading episodes will be kept.';
+
+  @override
+  String get cacheSelectionHint =>
+      'Images and temporary exports older than a day are shared. Text and podcasts are for this account. Starred, playing and downloading episodes are kept.';
+
+  @override
   String get imageStorage => 'Shared image cache';
 
   @override

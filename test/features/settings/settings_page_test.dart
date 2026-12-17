@@ -8,6 +8,8 @@ import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/data/repositories/settings_repository.dart';
+import 'package:reeder/data/services/image_cache_manager.dart';
+import 'package:reeder/features/settings/storage_section.dart';
 import 'package:reeder/data/services/background_refresh_service.dart';
 import 'package:reeder/data/services/auth/auth_service.dart';
 import 'package:reeder/shared/providers/sync_provider.dart';
@@ -23,6 +25,16 @@ import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:reeder/shared/widgets/reeder_dialog.dart';
 import 'package:reeder/shared/widgets/reeder_slider.dart';
 import 'package:reeder/shared/widgets/reeder_switch.dart';
+
+class _Images implements ReederImageCacheManager {
+  int clears = 0;
+  @override
+  Future<void> enforceSizeCap(int maxBytes) async {}
+  @override
+  Future<void> emptyCache() async => clears++;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _TestAuth extends AuthService {
   int clears = 0;
@@ -64,12 +76,18 @@ void main() {
   late ProviderContainer container;
   late _CountingSettings repository;
   late _TestAuth auth;
+  late _Images images;
 
   setUp(() async {
     await AppDatabase.initializeForTesting();
     repository = _CountingSettings();
     auth = _TestAuth();
+    images = _Images();
     container = ProviderContainer(overrides: [
+      reederImageCacheManagerProvider.overrideWithValue(images),
+      storageBytesProvider((StorageKind.temporary, null)).overrideWith((ref) async => 0),
+      storageBytesProvider((StorageKind.images, null))
+          .overrideWith((ref) async => 1024),
       authServiceProvider.overrideWithValue(auth),
       settingsRepositoryProvider.overrideWithValue(repository),
     ]);
@@ -165,6 +183,29 @@ void main() {
     expect(find.text(t.prefetchCount(25)), findsNothing);
   });
 
+  testWidgets('cache picker estimates selected files and honors cancellation',
+      (tester) async {
+    final t = await showSettings(tester);
+    await tap(tester, t.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(t.clearCache), 250);
+    await tap(tester, t.clearCache);
+    expect(find.text(t.cacheEstimate('1.0 KB')), findsOneWidget);
+    await tap(tester, '${t.imageStorage} · 1.0 KB');
+    expect(find.text(t.cacheEstimate('0 B')), findsOneWidget);
+    expect(find.text(t.clear), findsNothing);
+    await tap(tester, t.cancel);
+    expect(images.clears, 0);
+    await tap(tester, t.clearCache);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(t.loading), findsNothing);
+    expect(find.text(t.cacheEstimate('1.0 KB')), findsOneWidget);
+    await tap(tester, t.clear);
+    expect(images.clears, 1);
+    expect(auth.clears, 0);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
       'cached text cleanup is scoped and compaction preserves original content',
       (tester) async {
@@ -187,6 +228,8 @@ void main() {
     expect(find.text('7 B'), findsNothing);
     await tap(tester, t.databaseStorage);
     await tap(tester, t.compactDatabase);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
     expect(
         (await db.customSelect('SELECT * FROM article_cache').getSingle())
             .read<String>('html'),

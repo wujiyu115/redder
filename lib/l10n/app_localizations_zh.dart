@@ -240,6 +240,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get storageUsage => '存储占用';
 
   @override
+  String storageTotal(String size) {
+    return '合计 $size';
+  }
+
+  @override
+  String get storageScope => '图片、临时文件和数据库由所有账户共用。播客和预取正文仅统计当前账户。';
+
+  @override
+  String get clearCache => '清除缓存';
+
+  @override
+  String get clearCacheHint => '选择清理项目，保留订阅、收藏、笔记及进度。';
+
+  @override
+  String cacheEstimate(String size) {
+    return '预计可清理 $size。正文占用的空间可由数据库复用，磁盘空间可能不会立即释放。';
+  }
+
+  @override
+  String get cacheCleared => '已清理所选项目';
+
+  @override
+  String get cacheEmpty => '暂无可清理的缓存';
+
+  @override
+  String get cacheUnavailable => '部分项目无法统计，未纳入清理。';
+
+  @override
+  String get temporaryExports => '临时导出文件';
+
+  @override
+  String get autoEpisodes => '自动下载的播客';
+
+  @override
+  String get manualEpisodes => '手动下载及保留的播客';
+
+  @override
+  String get removeManualEpisodes =>
+      '确定删除所选缓存及手动下载、明确保留的播客文件？这些单集可能无法重新下载。收藏、正在播放和正在下载的单集将保留。';
+
+  @override
+  String get cacheSelectionHint =>
+      '图片和超过一天的临时导出文件由所有账户共用。正文与播客仅清理当前账户。收藏、正在播放和正在下载的单集会保留。';
+
+  @override
   String get imageStorage => '共享图片缓存';
 
   @override

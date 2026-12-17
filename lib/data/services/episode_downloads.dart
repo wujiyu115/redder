@@ -300,31 +300,40 @@ class EpisodeDownloads {
     }
   }
 
-  Future<int> sizeBytes(int? account) async {
-    final rows = await _db.customSelect(
-        '''SELECT d.article_id, d.url FROM episode_downloads d
-        JOIN feed_items a ON a.id=d.article_id WHERE a.account_id IS ?''',
-        variables: [Variable<int>(account)]).get();
+  Future<List<(int, String)>> _files(int? account, {bool? manual}) async {
+    final rows = await _db.customSelect('''
+      SELECT d.article_id, d.url FROM episode_downloads d
+      JOIN feed_items a ON a.id=d.article_id WHERE a.account_id IS ?
+      ${manual == null ? '' : 'AND d.manual=? AND a.is_starred=0'}''',
+        variables: [
+          Variable<int>(account),
+          if (manual != null) Variable(manual ? 1 : 0)
+        ]).get();
+    return [
+      for (final row in rows)
+        (row.read<int>('article_id'), row.read<String>('url'))
+    ];
+  }
+
+  Future<int> sizeBytes(int? account, {bool? manual, String? playing}) async {
     var bytes = 0;
-    for (final row in rows) {
-      final file =
-          await _file(row.read<int>('article_id'), row.read<String>('url'));
+    for (final (id, url) in await _files(account, manual: manual)) {
+      if (manual != null && (playing == url || _jobs.containsKey(id))) continue;
+      final file = await _file(id, url);
       final stat = await file.stat();
       if (stat.type == FileSystemEntityType.file) bytes += stat.size;
     }
     return bytes;
   }
 
-  Future<void> clearAutomatic(
-      int? account, bool Function(String) playing) async {
-    final rows = await _db.customSelect(
-        '''SELECT d.article_id, d.url FROM episode_downloads d
-        JOIN feed_items a ON a.id=d.article_id WHERE a.account_id IS ? AND d.manual=0 AND a.is_starred=0''',
-        variables: [Variable<int>(account)]).get();
-    for (final row in rows) {
+  Future<void> clearAutomatic(int? account, bool Function(String) playing) =>
+      clearDownloads(account, playing, manual: false);
+
+  Future<void> clearDownloads(int? account, bool Function(String) playing,
+      {required bool manual}) async {
+    for (final (id, url) in await _files(account, manual: manual)) {
       if (_disposed || current() != account) return;
-      final id = row.read<int>('article_id');
-      if (playing(row.read<String>('url')) || _jobs.containsKey(id)) continue;
+      if (playing(url) || _jobs.containsKey(id)) continue;
       await remove(id);
     }
   }
