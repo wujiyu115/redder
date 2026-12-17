@@ -44,6 +44,8 @@ Future<void> trimImageFiles(
         await file.delete();
       } else {
         await remove(item.key);
+        // Some cache manager versions remove the index but leave the file.
+        if (await file.exists()) await file.delete();
       }
       total -= stat.size;
     } on FileSystemException {

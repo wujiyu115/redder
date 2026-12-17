@@ -28,9 +28,10 @@ void main() {
                   relativePath: 'cold', validTill: now, touched: lastWeek),
             ], (key) async {
       removed.add(key);
-      await File('${dir.path}/$key').delete();
+      if (key == 'hot') await File('${dir.path}/$key').delete();
     });
     expect(removed, ['cold', 'hot']);
+    expect(await File('${dir.path}/cold').exists(), isFalse);
     expect(await File('${dir.path}/new').exists(), isTrue);
     await trimImageFiles(dir, 4, () async => fail('unnecessary index query'),
         (_) async => fail('below cap'));
