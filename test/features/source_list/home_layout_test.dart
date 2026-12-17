@@ -159,8 +159,7 @@ void main() {
     expect(position.maxScrollExtent, lessThan(bottom));
   });
 
-  testWidgets('folder toggles keep resume rows and unread queries stable',
-      (tester) async {
+  Future<void> addResumeRows() async {
     await db.into(db.readingPositions).insert(const ReadingPosition(
         articleId: 1,
         fraction: .45,
@@ -182,6 +181,38 @@ void main() {
         durationMs: 300000,
         completed: false,
         updatedMs: 1));
+  }
+
+  for (final folder in [false, true]) {
+    testWidgets(
+        'marking a ${folder ? 'folder' : 'feed'} read keeps resume rows in place during refresh',
+        (tester) async {
+      await addResumeRows();
+      await open(tester);
+      final header = find.text('Tech');
+      final top = tester.getTopLeft(header);
+      final controller = container.read(sourceListControllerProvider.notifier);
+      if (folder) {
+        await controller.markSourceRead(folderId: 1);
+      } else {
+        await controller.markSourceRead(feedId: 1);
+      }
+      // Check the first frame, before the progress queries finish again.
+      await tester.pump();
+      expect(tester.getTopLeft(header), top);
+      expect(find.text('News'), findsOneWidget);
+      expect(find.text('Episode'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(header), top);
+      final state = container.read(sourceListControllerProvider).requireValue;
+      expect(state.folders.single.unreadCount, 0);
+      expect(state.feeds.single.unreadCount, 0);
+    });
+  }
+
+  testWidgets('folder toggles keep resume rows and unread queries stable',
+      (tester) async {
+    await addResumeRows();
     await open(tester);
     final before = container.read(sourceListControllerProvider).requireValue;
     final top = tester.getTopLeft(find.text('Tech'));

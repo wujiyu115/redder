@@ -168,9 +168,10 @@ class SourceListPage extends ConsumerWidget {
               ? null
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
-    final resume = ref.watch(continueReadingProvider(state.accountId)).asData?.value;
+    // Keep resume rows in place while unread changes refresh their queries.
+    final resume = ref.watch(continueReadingProvider(state.accountId)).valueOrNull;
     final playing = ref.watch(podcastControllerProvider.select((s) => s.hasEpisode ? s.audioUrl : null));
-    final listening = ref.watch(continueListeningProvider(state.accountId)).asData?.value;
+    final listening = ref.watch(continueListeningProvider(state.accountId)).valueOrNull;
     final shortcuts = <_SourceRow>[
       if (listening != null && listening.url != playing)
         _SourceRow.resume(ReederListTile(
