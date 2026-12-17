@@ -58,6 +58,9 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase._() : super(_openConnection());
 
+  /// Reuse the open Drift connection in a sync worker.
+  AppDatabase.connect(DatabaseConnection super.e);
+
   /// Returns the database instance.
   ///
   /// Throws if [initialize] has not been called.

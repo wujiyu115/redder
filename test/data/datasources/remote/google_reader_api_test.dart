@@ -216,6 +216,13 @@ void main() {
       expect(ids.last, '9999');
     });
 
+    test('large ID snapshots reject duplicates in the worker', () async {
+      api = buildApi((_) => {
+            'itemRefs': List.generate(3000, (i) => {'id': '${i % 2999}'}),
+          });
+      await expectLater(api.getUnreadItemIds(), throwsFormatException);
+    });
+
     test('stops after the first page when a count is given', () async {
       api = buildApi((_) => {
             'itemRefs': [

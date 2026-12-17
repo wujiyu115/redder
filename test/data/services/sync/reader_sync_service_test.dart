@@ -181,6 +181,18 @@ void main() {
     expect(rows.where((r) => r.isStarred).map((r) => r.title),
         unorderedEquals(['Old 2', 'Old 3']));
     expect((await reader.incrementalSync()).hasChanges, isFalse);
+    reader.unread = [];
+    reader.starred = [];
+    final cleared = await reader.incrementalSync();
+    expect(cleared.errors, isEmpty);
+    expect(cleared.updatedArticles, 3);
+    expect(
+        (await db.select(db.feedItems).get())
+            .every((r) => r.isRead && !r.isStarred),
+        isTrue);
+    reader.unread = List.generate(1000, (i) => '${i + 1}');
+    expect((await reader.incrementalSync()).updatedArticles, 1000);
+    expect(reader.batches.expand((batch) => batch), hasLength(1000));
   });
 
   test('a failed prefetch keeps committed pages and retries only missing IDs',

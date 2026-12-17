@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import '../../../core/network/dio_client.dart';
 import '../../../core/utils/app_logger.dart';
@@ -455,6 +458,20 @@ class GoogleReaderApi {
   /// Maximum number of pages followed by [_getAllItemIds].
   static const int _maxIdPages = 50;
 
+  static (Set<String>, String?) _decodeIdPage(List<int> bytes) {
+    final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    final refs = json['itemRefs'];
+    if (refs is! List) throw const FormatException('Missing Reader item IDs');
+    final ids = <String>{};
+    for (final ref in refs) {
+      final id = ref['id'];
+      if (id is! String || id.isEmpty || !ids.add(id)) {
+        throw const FormatException('Invalid or duplicate Reader item ID');
+      }
+    }
+    return (ids, json['continuation'] as String?);
+  }
+
   /// Collects item ids for [streamId].
   ///
   /// Without [count] every page is followed via the `c` continuation, so the
@@ -465,7 +482,7 @@ class GoogleReaderApi {
     int? count,
     String? excludeTarget,
   }) async {
-    final ids = <String>{};
+    Set<String>? ids;
     String? continuation;
 
     for (var page = 0; page < _maxIdPages; page++) {
@@ -481,26 +498,27 @@ class GoogleReaderApi {
         queryParameters['c'] = continuation;
       }
 
-      final response = await _dio.get(
+      final response = await _dio.get<List<int>>(
         _apiUrl('/reader/api/0/stream/items/ids'),
         queryParameters: queryParameters,
-        options: _authOptions(),
+        options: _authOptions().copyWith(responseType: ResponseType.bytes),
       );
-
-      final json = response.data as Map<String, dynamic>;
-      final itemRefs = json['itemRefs'];
-      if (itemRefs is! List) throw const FormatException('Missing Reader item IDs');
-      for (final ref in itemRefs) {
-        final id = ref['id'] as String;
-        // Offset pages can overlap on tied publication times. Never infer read
-        // or unstarred status from a snapshot that may have skipped another ID.
-        if (id.isEmpty || !ids.add(id)) {
+      final bytes = response.data!;
+      final (pageIds, next) = bytes.length >= 16384
+          ? await compute(_decodeIdPage, bytes, debugLabel: 'Reader IDs')
+          : _decodeIdPage(bytes);
+      if (ids == null) {
+        ids = pageIds;
+      } else {
+        // Reject overlapping pages before using absence to infer read state.
+        final expected = ids.length + pageIds.length;
+        ids.addAll(pageIds);
+        if (ids.length != expected) {
           throw const FormatException('Invalid or duplicate Reader item ID');
         }
       }
-      final next = json['continuation'] as String?;
       if (count != null || next == null || next.isEmpty) return ids.toList();
-      if (itemRefs.isEmpty || next == continuation) break;
+      if (pageIds.isEmpty || next == continuation) break;
       continuation = next;
     }
     throw const FormatException('Incomplete Reader item ID pages');

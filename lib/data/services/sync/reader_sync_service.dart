@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
@@ -783,53 +784,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     var added = 0;
     var updated = 0;
     try {
-      final (unreadIds, starredIds) = states;
-      final unread = unreadIds.map(_normalizeItemId).toSet();
-      final starred = starredIds.map(_normalizeItemId).toSet();
-      final db = AppDatabase.instance;
-      final articles = db.feedItems;
-      final mappings = db.remoteIdMappings;
-      final query = db.selectOnly(articles).join([
-        innerJoin(mappings, mappings.localId.equalsExp(articles.id)),
-      ])
-        ..addColumns([
-          articles.id,
-          articles.isRead,
-          articles.isStarred,
-          mappings.remoteId,
-        ])
-        ..where(articles.accountId.equals(accountId) &
-            mappings.accountId.equals(accountId) &
-            mappings.localType.equals('article'));
-      // Miniflux filters `ot` by publication date, even on a newly added feed.
-      // Use the complete state lists to recover older items missed by the window.
-      final missing = {...unread, ...starred};
-      await db.transaction(() async {
-        final rows = await query.get();
-        final changes = <(bool, bool), List<int>>{};
-        for (final row in rows) {
-          final id = _normalizeItemId(row.read(mappings.remoteId)!);
-          missing.remove(id);
-          final state = (!unread.contains(id), starred.contains(id));
-          if (row.read(articles.isRead) == state.$1 &&
-              row.read(articles.isStarred) == state.$2) {
-            continue;
-          }
-          (changes[state] ??= []).add(row.read(articles.id)!);
-        }
-        for (final entry in changes.entries) {
-          final (read, star) = entry.key;
-          final ids = entry.value;
-          for (var i = 0; i < ids.length; i += 400) {
-            updated += await (db.update(articles)
-                  ..where((t) => t.accountId.equals(accountId) &
-                      t.id.isIn(ids.skip(i).take(400))))
-                .write(FeedItemsCompanion(isRead: Value(read), isStarred: Value(star)));
-          }
-        }
-      });
-      final total = processed + missing.length;
-      if (missing.isNotEmpty) onProgress?.call(accountId, processed, total);
+      final (changed, ids) = await _reconcileStates(accountId, states);
+      updated = changed;
+      final total = processed + ids.length;
+      if (ids.isNotEmpty) onProgress?.call(accountId, processed, total);
       Future<void> store(List<List<SyncArticle>> pages) async {
         for (final page in pages) {
           final counts = await _syncArticles(accountId, DateTime.now(), page,
@@ -842,7 +800,6 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       }
 
       // Fetch at most two pages ahead while committing the last pair in order.
-      final ids = missing.toList();
       const size = 200;
       var ready = <List<SyncArticle>>[];
       for (var i = 0; i < ids.length; i += 2 * size) {
@@ -862,11 +819,70 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     return (added, updated);
   }
 
-  String _normalizeItemId(String id) {
+  static Future<(int, List<String>)> _reconcileStates(
+      int accountId, (List<String>, List<String>) states) async {
+    final db = AppDatabase.instance;
+    // Even an empty remote snapshot may mark a large local library as read.
+    final large = states.$1.length + states.$2.length >= 1000 ||
+        await (db.selectOnly(db.remoteIdMappings)
+              ..addColumns([db.remoteIdMappings.localId])
+              ..where(db.remoteIdMappings.accountId.equals(accountId) &
+                  db.remoteIdMappings.localType.equals('article'))
+              ..limit(1, offset: 999))
+            .getSingleOrNull() != null;
+    if (!large) return _applyStates(db, accountId, states);
+    // Drift 2.28 shares the existing connection so rows never cross the UI isolate.
+    // ignore: experimental_member_use
+    return db.computeWithDatabase(
+      connect: AppDatabase.connect,
+      computation: (worker) => _applyStates(worker, accountId, states),
+    );
+  }
+
+  static Future<(int, List<String>)> _applyStates(AppDatabase db,
+      int accountId, (List<String>, List<String>) states) async {
+    final unread = states.$1.map(_normalizeItemId).toSet();
+    final starred = states.$2.map(_normalizeItemId).toSet();
+    // Miniflux filters by publication date. Recover old items outside the window.
+    final missing = {...unread, ...starred};
+    var updated = 0;
+    await db.transaction(() async {
+      final rows = await db.customSelect('''
+        SELECT m.remote_id, a.id, a.is_read, a.is_starred
+        FROM remote_id_mappings m JOIN feed_items a ON a.id = m.local_id
+        WHERE m.account_id = ? AND m.local_type = 'article' AND a.account_id = ?
+      ''', variables: [Variable(accountId), Variable(accountId)]).get();
+      final changes = <(bool, bool), List<int>>{};
+      for (final row in rows) {
+        final id = _normalizeItemId(row.read<String>('remote_id'));
+        missing.remove(id);
+        final state = (!unread.contains(id), starred.contains(id));
+        if (row.read<bool>('is_read') == state.$1 &&
+            row.read<bool>('is_starred') == state.$2) {
+          continue;
+        }
+        (changes[state] ??= []).add(row.read<int>('id'));
+      }
+      for (final entry in changes.entries) {
+        final (read, star) = entry.key;
+        final ids = entry.value;
+        for (var i = 0; i < ids.length; i += 400) {
+          updated += await (db.update(db.feedItems)
+                ..where((t) => t.accountId.equals(accountId) &
+                    t.id.isIn(ids.skip(i).take(400))))
+              .write(FeedItemsCompanion(isRead: Value(read), isStarred: Value(star)));
+        }
+      }
+    });
+    return (updated, missing.toList());
+  }
+
+  static String _normalizeItemId(String id) {
     const prefix = 'tag:google.com,2005:reader/item/';
     if (!id.startsWith(prefix)) return id;
-    return BigInt.tryParse(id.substring(prefix.length), radix: 16)?.toString() ??
-        id;
+    final hex = id.substring(prefix.length);
+    return int.tryParse(hex, radix: 16)?.toString() ??
+        BigInt.tryParse(hex, radix: 16)?.toString() ?? id;
   }
 
   SyncFeed _convertSubscriptionToSyncFeed(GReaderSubscription subscription) {
