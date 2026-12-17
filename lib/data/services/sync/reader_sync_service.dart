@@ -527,12 +527,12 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         await (db.delete(db.feedItems)..where((t) =>
             t.accountId.equals(acctId) & t.feedId.isIn(missing))).go();
       }
-      if (missing.isNotEmpty || stale.isNotEmpty) {
+      if (snapshot != null || missing.isNotEmpty || stale.isNotEmpty) {
         await db.customStatement('''
           DELETE FROM remote_id_mappings WHERE account_id = ? AND (
-            (local_type = 'feed' AND NOT EXISTS (SELECT 1 FROM feeds WHERE id = local_id)) OR
-            (local_type = 'folder' AND NOT EXISTS (SELECT 1 FROM folders WHERE id = local_id)) OR
-            (local_type = 'article' AND NOT EXISTS (SELECT 1 FROM feed_items WHERE id = local_id)))
+            (local_type = 'feed' AND NOT EXISTS (SELECT 1 FROM feeds f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
+            (local_type = 'folder' AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
+            (local_type = 'article' AND NOT EXISTS (SELECT 1 FROM feed_items a WHERE a.id = local_id AND a.account_id = remote_id_mappings.account_id)))
         ''', [acctId]);
       }
       return (added, updated, removed, foldersChanged);

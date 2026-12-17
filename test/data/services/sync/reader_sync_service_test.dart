@@ -152,6 +152,8 @@ void main() {
     await reader.fullSync();
     final article = await db.select(db.feedItems).getSingle();
     await db.customStatement("UPDATE feed_items SET title='broken'");
+    await local.upsertMapping(RemoteIdMappingsCompanion.insert(
+        accountId: id, localType: 'article', localId: 999, remoteId: '2'));
     reader.starred = ['1'];
     reader.unread = ['2'];
     reader.failPage = '2';
@@ -168,6 +170,7 @@ void main() {
           ..where((t) => t.id.equals(article.id)))
         .getSingle();
     expect(repaired.title, 'Old 1');
+    expect(await local.getMappings(id, 'article'), hasLength(2));
     expect(repaired.isStarred && repaired.isRead, isTrue);
     expect(await db.select(db.feedItems).get(), hasLength(2));
     await SyncQueue(local).enqueue(id, SyncQueueAction.markUnread, ['1']);
