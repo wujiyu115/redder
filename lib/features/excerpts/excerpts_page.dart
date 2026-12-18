@@ -20,7 +20,8 @@ import 'article_selection.dart';
 import 'excerpts.dart';
 
 class ExcerptsPage extends ConsumerStatefulWidget {
-  const ExcerptsPage({super.key});
+  const ExcerptsPage({super.key, this.notesOnly = false});
+  final bool notesOnly;
   @override
   ConsumerState<ExcerptsPage> createState() => _ExcerptsPageState();
 }
@@ -66,7 +67,7 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
     final ok = await ReederDialog.show<bool>(
         context: context,
         builder: (_) => ReederDialog(
-                title: t.editExcerpt,
+                title: widget.notesOnly ? t.editPrivateNote : t.editExcerpt,
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(entry.label),
                   CupertinoTextFormFieldRow(
@@ -90,6 +91,10 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
         (ref.read(accountSwitchProvider) ?? 0) != entry.scope) {
       return;
     }
+    if (widget.notesOnly && note.trim().isEmpty) {
+      await confirmRemoveExcerpt(context, ref, entry, noteOnly: true);
+      return;
+    }
     await updateNote(entry, note, tags: labels);
     if (mounted) ref.invalidate(excerptsProvider);
   }
@@ -107,7 +112,7 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
       }
       final box = context.findRenderObject()! as RenderBox;
       await Share.shareXFiles([XFile(file.path, mimeType: 'text/markdown')],
-          subject: t.myExcerpts,
+          subject: widget.notesOnly ? t.privateNotes : t.myExcerpts,
           sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size);
     } catch (e) {
       if (mounted) {
@@ -132,11 +137,16 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
     });
     final account = ref.watch(accountSwitchProvider);
     final result = ref.watch(excerptsProvider((account, null)));
-    final entries = result.asData?.value ?? const <Excerpt>[];
+    final notesOnly = widget.notesOnly;
+    final entries = (result.asData?.value ?? const <Excerpt>[])
+        .where((e) => !notesOnly || e.note.trim().isNotEmpty);
     final tags = entries.expand((e) => e.tags).toSet();
+    // Keep an empty filter selectable after editing its last note. Export must
+    // never silently expand from one tag to the entire account.
+    if (tag != null) tags.add(tag!);
     final visible = entries
         .where((e) =>
-            (!tags.contains(tag) || e.tags.contains(tag)) &&
+            (tag == null || e.tags.contains(tag)) &&
             [e.title, e.source, e.note, e.label, ...e.tags]
                 .any((s) => s.toLowerCase().contains(query)))
         .toList();
@@ -144,15 +154,21 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
         theme.typography.caption.copyWith(color: theme.secondaryTextColor);
     return ReederScaffold(
         navBar: ReederNavBar(
-            title: t.myExcerpts,
+            title: notesOnly ? t.privateNotes : t.myExcerpts,
             showBackButton: true,
             onBack: () => context.pop(),
             actions: [
-              ReederButton.icon(
-                  label: t.exportMarkdown,
-                  icon: const Icon(CupertinoIcons.share),
-                  disabled: visible.isEmpty,
-                  onPressed: () => _export(visible))
+              if (notesOnly)
+                ReederButton.text(
+                    label: t.exportNotes(visible.length),
+                    disabled: visible.isEmpty,
+                    onPressed: () => _export(visible))
+              else
+                ReederButton.icon(
+                    label: t.exportMarkdown,
+                    icon: const Icon(CupertinoIcons.share),
+                    disabled: visible.isEmpty,
+                    onPressed: () => _export(visible))
             ]),
         body: Column(children: [
           Padding(
@@ -179,7 +195,18 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                   error: (e, _) =>
                       Center(child: Text(t.errorWithMessage(e.toString()))),
                   data: (_) => visible.isEmpty
-                      ? Center(child: Text(t.noResultsFound, style: detail))
+                      ? Center(
+                          child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                  notesOnly &&
+                                          entries.isEmpty &&
+                                          tag == null &&
+                                          query.isEmpty
+                                      ? t.noPrivateNotes
+                                      : t.noResultsFound,
+                                  textAlign: TextAlign.center,
+                                  style: detail)))
                       : ListView.builder(
                           itemCount: visible.length,
                           itemBuilder: (_, i) {
@@ -205,7 +232,9 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                                     .join(' · '),
                                                 style: detail)),
                                         ReederButton.icon(
-                                            label: t.editExcerpt,
+                                            label: notesOnly
+                                                ? t.editPrivateNote
+                                                : t.editExcerpt,
                                             icon: const Icon(
                                                 CupertinoIcons.pencil),
                                             onPressed: () => _edit(e)),
@@ -215,7 +244,8 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                                 CupertinoIcons.trash),
                                             onPressed: () =>
                                                 confirmRemoveExcerpt(
-                                                    context, ref, e))
+                                                    context, ref, e,
+                                                    noteOnly: notesOnly))
                                       ]),
                                       CupertinoButton(
                                           padding: EdgeInsets.zero,
@@ -225,7 +255,10 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                               crossAxisAlignment:
                                                   CrossAxisAlignment.start,
                                               children: [
-                                                Text(e.label,
+                                                Text(
+                                                    notesOnly
+                                                        ? e.note
+                                                        : e.label,
                                                     style: theme.typography.body
                                                         .copyWith(
                                                             color: theme
@@ -235,7 +268,10 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                                       padding:
                                                           const EdgeInsets.only(
                                                               top: 6),
-                                                      child: Text(e.note,
+                                                      child: Text(
+                                                          notesOnly
+                                                              ? e.label
+                                                              : e.note,
                                                           style: detail)),
                                                 if (e.tags.isNotEmpty)
                                                   Text(

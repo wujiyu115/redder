@@ -80,6 +80,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stopReading => 'Stop reading';
 
   @override
+  String get pauseNarration => 'Pause narration';
+
+  @override
+  String get resumeNarration => 'Resume narration';
+
+  @override
+  String get previousParagraph => 'Previous paragraph';
+
+  @override
+  String get nextParagraph => 'Next paragraph';
+
+  @override
+  String get narrationSpeed => 'Reading speed';
+
+  @override
+  String get returnToNarration => 'Back to narration';
+
+  @override
+  String get mandarinVoice => 'Mandarin';
+
+  @override
+  String get englishVoice => 'English';
+
+  @override
+  String get mandarinUnavailable =>
+      'Mandarin voice unavailable. Download a Simplified Chinese voice in system settings.';
+
+  @override
   String get voiceUnavailable => 'Cannot read aloud. Check system voices.';
 
   @override
@@ -625,6 +653,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privateNote => 'Private note';
+
+  @override
+  String get privateNotes => 'Private notes';
+
+  @override
+  String get editPrivateNote => 'Edit note';
+
+  @override
+  String get removePrivateNote =>
+      'Delete this note? Your highlight or podcast timestamp and tags will be kept.';
+
+  @override
+  String get noPrivateNotes =>
+      'No private notes yet. Select text in an article or tap the bookmark in the podcast player to add a note.';
+
+  @override
+  String exportNotes(int count) {
+    return 'Export ($count)';
+  }
 
   @override
   String get editExcerpt => 'Edit excerpt';

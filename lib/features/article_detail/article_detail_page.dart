@@ -34,6 +34,7 @@ import 'widgets/reader_suggestion.dart';
 import 'widgets/reading_progress.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
+import 'widgets/narration_controls.dart';
 
 /// The article detail page for reading a single article.
 ///
@@ -41,7 +42,7 @@ import 'widgets/article_action_bar.dart';
 /// - Article header with hero image, title, source, date
 /// - HTML content rendering
 /// - Reading actions and navigation to the next article
-/// - Nav bar hides on scroll
+/// - Persistent navigation outside fullscreen reading
 /// - Left swipe to load next article
 /// - Right swipe (edge gesture) to go back
 class ArticleDetailPage extends ConsumerStatefulWidget {
@@ -101,6 +102,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   void _toggleFind() {
+    if (_query == null) unawaited(_narration?.stopArticle(widget.articleId));
     _debounce?.cancel();
     _findController.clear();
     setState(() {
@@ -109,7 +111,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     });
   }
   final ScrollController _scrollController = ScrollController();
-  late final ReederNavBarController _navBarController;
   double _dragStartX = 0.0;
   bool _isDraggingFromEdge = false;
   bool _isFullscreen = false;
@@ -124,8 +125,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   @override
   void initState() {
     super.initState();
-    _navBarController = ReederNavBarController();
-    _scrollController.addListener(_onScroll);
 
     // Start in fullscreen when the user made it the default.
     _isFullscreen = _query == null && ref.read(defaultFullscreenReadingProvider);
@@ -147,7 +146,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   Future<void> _readAloud(String content) async {
     final speech = ref.read(narrationProvider.notifier);
     _narration = speech;
-    if (ref.read(narrationProvider) == widget.articleId) {
+    if (ref.read(narrationProvider)?.id == widget.articleId) {
       await speech.stop();
       return;
     }
@@ -156,7 +155,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         await ref.read(podcastControllerProvider.notifier).pauseForNarration();
       }
     });
-    if (!ok && mounted) ReederToast.show(context, AppLocalizations.of(context)!.voiceUnavailable);
+    if (!ok && mounted) {
+      final text = AppLocalizations.of(context)!;
+      ReederToast.show(context, speech.missingMandarin ? text.mandarinUnavailable : text.voiceUnavailable);
+    }
   }
 
   @override
@@ -168,9 +170,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     _exitVisible.dispose();
     _findController.dispose();
     _debounce?.cancel();
-    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
-    _navBarController.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -186,7 +186,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       _revealExit();
     } else {
       _hideExit?.cancel();
-      _navBarController.show();
     }
     SystemChrome.setEnabledSystemUIMode(
       on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
@@ -196,10 +195,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   void _toggleFullscreen() {
     setState(() => _isFullscreen = !_isFullscreen);
     _applyFullscreen(_isFullscreen);
-  }
-
-  void _onScroll() {
-    if (!_isFullscreen) _navBarController.onScroll(_scrollController.offset);
   }
 
   @override
@@ -233,6 +228,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         onHorizontalDragEnd: _onHorizontalDragEnd,
         child: ReederScaffold(
           useSafeAreaTop: !_isFullscreen,
+          useSafeAreaBottom: !_isFullscreen,
           extendBodyBehindNavBar: _isFullscreen,
           navBar: _isFullscreen
               ? ValueListenableBuilder<bool>(
@@ -259,13 +255,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           ),
                         ),
                 )
-              : ListenableBuilder(
-            listenable: _navBarController,
-            builder: (context, _) => ReederNavBar(
+              : ReederNavBar(
               title: '',
               showBackButton: true,
               onBack: () => context.pop(),
-              opacity: _query == null ? _navBarController.opacity : 1,
               actions: [
                 ReederButton.icon(
                   label: AppLocalizations.of(context)!.findInArticle,
@@ -312,6 +305,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           color: readerActive ? theme.accentColor : theme.iconColor,
                         ),
                   onPressed: () {
+                    unawaited(_narration?.stopArticle(widget.articleId));
                     ref
                         .read(articleDetailControllerProvider((widget.articleId, widget.timelineId))
                             .notifier)
@@ -320,7 +314,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 ),
               ],
             ),
-          ),
           body: detailState.when(
             data: (state) {
               if (!_visitRecorded) {
@@ -385,7 +378,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final matches = _matches;
     final VoidCallback? openOriginal = hasOriginal
         ? () => context.push('/browser', extra: state.article.url) : null;
-    final readingAloud = ref.watch(narrationProvider.select((id) => id == widget.articleId));
+    final speech = ref.watch(narrationProvider.select((value) =>
+        value?.id == widget.articleId ? value : null));
+    final readingAloud = speech != null;
     final canRead = resolveMediaKind(state.article) == MediaKind.article && content.isNotEmpty;
     final highlights = resolveMediaKind(state.article) == MediaKind.article
         ? ref.watch(excerptsProvider((state.article.accountId, state.article.id))).valueOrNull ?? const <Excerpt>[]
@@ -478,8 +473,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         data: contentTheme,
                         child: ArticleContentView(
                           key: _bodyKey,
-                          content: matches?.content ?? _marked!.$1,
-                          findAnchor: matches == null ? _marked!.$2 : matches.count > 0 && !matches.inTitle ? matches.anchor : null,
+                          content: speech?.document.markup ?? matches?.content ?? _marked!.$1,
+                          spokenSentence: speech?.index,
+                          followSpeech: speech?.follow ?? false,
+                          findAnchor: readingAloud ? null : matches == null ? _marked!.$2 : matches.count > 0 && !matches.inTitle ? matches.anchor : null,
                           onAnchorMiss: () => ReederToast.show(context, l10n.noArticleHit),
                           fontSize: state.fontSize,
                           lineHeight: state.lineHeight,
@@ -492,8 +489,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(hPadding, AppDimensions.spacing, hPadding, AppDimensions.spacingXL),
+                    // Let text scroll to the edge, but keep the footer button clear of the home indicator.
+                    SliverSafeArea(
+                      top: false,
+                      bottom: _isFullscreen,
+                      minimum: EdgeInsets.fromLTRB(hPadding, AppDimensions.spacing, hPadding, AppDimensions.spacingXL),
                       sliver: SliverToBoxAdapter(
                         child: Align(
                           alignment: Alignment.centerLeft,
@@ -509,41 +509,53 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     ),
                   ],
                 );
-                // Handle taps inside SelectableRegion so plain text can exit
-                // fullscreen while links, images and long presses still win.
+                // Short articles may not scroll, so a tap also reveals the exit control.
                 final interactive = NotificationListener<ScrollStartNotification>(
                   onNotification: (event) {
-                    if (_isFullscreen && event.depth == 0 && event.dragDetails != null) {
-                      _revealExit();
+                    if (event.depth == 0 && event.dragDetails != null) {
+                      if (_isFullscreen) _revealExit();
+                      if (readingAloud) _narration?.follow(false);
                     }
                     return false;
                   },
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: _isFullscreen ? _toggleFullscreen : null,
+                    onTap: _isFullscreen ? _revealExit : null,
                     child: view,
                   ),
                 );
                 if (resolveMediaKind(state.article) != MediaKind.article) return interactive;
-                return ReadingProgress(
-                  article: state.article,
-                  controller: _scrollController,
-                  finding: matches != null || _marked!.$2 != null,
-                  readerView: state.isReaderView,
-                  bodyKey: _bodyKey,
-                  child: ArticleSelection(item: state.article, reader: state.isReaderView, bodyKey: _bodyKey, child: interactive),
-                );
+                return Stack(fit: StackFit.expand, children: [
+                  ReadingProgress(
+                    article: state.article,
+                    controller: _scrollController,
+                    finding: readingAloud || matches != null || _marked!.$2 != null,
+                    readerView: state.isReaderView,
+                    bodyKey: _bodyKey,
+                    child: ArticleSelection(item: state.article, reader: state.isReaderView, bodyKey: _bodyKey, child: interactive),
+                  ),
+                  if (speech != null && !speech.follow)
+                    Positioned(
+                      bottom: 12 + (_isFullscreen ? MediaQuery.paddingOf(context).bottom : 0),
+                      right: 12,
+                      child: ReederButton.filled(
+                        label: l10n.returnToNarration,
+                        onPressed: () => _narration?.follow(true),
+                      ),
+                    ),
+                ]);
               },
             ),
           ),
         ),
 
         // Bottom action bar (hidden in fullscreen reading)
+        if (!_isFullscreen && speech != null) NarrationControls(speech),
         if (!_isFullscreen && matches == null)
         ArticleActionBar(
           onOpenOriginal: openOriginal,
           readingAloud: readingAloud,
-          onReadAloud: canRead || readingAloud ? () => _readAloud(content) : null,
+          onReadAloud: canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
           onBilingual: canRead ? () => Navigator.of(context).push(
             CupertinoPageRoute<void>(builder: (_) => BilingualPage(
               content: content, account: state.article.accountId)),

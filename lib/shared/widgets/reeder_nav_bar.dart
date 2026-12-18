@@ -10,7 +10,6 @@ import '../../core/theme/app_theme.dart';
 /// - Back button (optional)
 /// - Centered title
 /// - Right-side action buttons
-/// - Scroll-to-hide behavior (via [ReederNavBarController])
 /// - Separator line at the bottom
 class ReederNavBar extends StatelessWidget {
   /// Title text displayed in the center.
@@ -149,41 +148,5 @@ class _BackButton extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Controller for managing nav bar scroll-to-hide behavior.
-class ReederNavBarController extends ChangeNotifier {
-  double _opacity = 1.0;
-  double _lastScrollOffset = 0.0;
-
-  double get opacity => _opacity;
-
-  /// Call this from a scroll listener to update nav bar visibility.
-  void onScroll(double scrollOffset) {
-    final delta = scrollOffset - _lastScrollOffset;
-    _lastScrollOffset = scrollOffset;
-
-    final previousOpacity = _opacity;
-    if (delta > 0 && scrollOffset > AppDimensions.navBarHeight) {
-      // Scrolling down - hide
-      _opacity = (_opacity - 0.1).clamp(0.0, 1.0);
-    } else if (delta < 0) {
-      // Scrolling up - show
-      _opacity = (_opacity + 0.1).clamp(0.0, 1.0);
-    }
-    if (_opacity != previousOpacity) notifyListeners();
-  }
-
-  /// Force show the nav bar.
-  void show() {
-    _opacity = 1.0;
-    notifyListeners();
-  }
-
-  /// Force hide the nav bar.
-  void hide() {
-    _opacity = 0.0;
-    notifyListeners();
   }
 }

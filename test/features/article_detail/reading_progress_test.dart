@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory, File;
 import 'package:dio/dio.dart'
     show InterceptorsWrapper, Response, RequestOptions;
 import 'package:reeder/features/article_detail/bilingual_page.dart';
@@ -21,6 +22,8 @@ import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/excerpts/excerpts.dart';
 import 'package:reeder/features/excerpts/article_selection.dart';
 import 'package:reeder/features/article_detail/widgets/article_action_bar.dart';
+import 'package:reeder/features/article_detail/narration.dart';
+import 'package:reeder/features/article_detail/widgets/narration_focus.dart';
 import 'package:reeder/features/article_detail/widgets/article_header.dart';
 import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
@@ -369,8 +372,50 @@ void main() {
     expect(find.text(t.bilingual), findsOneWidget);
   });
 
-  testWidgets(
-      'tap ordinary selectable text after scrolling exits fullscreen with visible navigation',
+  testWidgets('scrolling never hides navigation in normal reading mode',
+      (tester) async {
+    await start(tester);
+    await open(tester, id);
+    final view = find.byType(ReadingProgress);
+    for (final delta in [-400.0, 180.0]) {
+      await tester.timedDrag(
+          view, Offset(0, delta), const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(tester.widget<ReederNavBar>(find.byType(ReederNavBar)).opacity, 1);
+    }
+  });
+
+  testWidgets('fullscreen content extends through the bottom safe area',
+      (tester) async {
+    tester.view.padding =
+        FakeViewPadding(bottom: 34 * tester.view.devicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    await start(tester);
+    await open(tester, id);
+    final view = find.byType(ReadingProgress);
+    final t = AppLocalizations.of(tester.element(view))!;
+    final height =
+        tester.view.physicalSize.height / tester.view.devicePixelRatio;
+    final bar = find.byType(ArticleActionBar);
+    expect(tester.getBottomLeft(bar).dy, closeTo(height - 34, 1));
+    await tester.tap(find.bySemanticsLabel(t.fullscreenReading));
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    expect(tester.getBottomLeft(view).dy, closeTo(height, 1));
+    final scroll = tester.widget<ReadingProgress>(view).controller;
+    for (var i = 0; i < 4 && scroll.position.extentAfter > 1; i++) {
+      scroll.jumpTo(scroll.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+    }
+    final next = find.byKey(const ValueKey('next-article-footer'));
+    expect(next.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(next).dy, lessThanOrEqualTo(height - 34));
+    await tester.tap(find.bySemanticsLabel(t.exitFullscreen));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(bar).dy, closeTo(height - 34, 1));
+  });
+
+  testWidgets('tapping text reveals the exit button without leaving fullscreen',
       (tester) async {
     await start(tester);
     await open(tester, id);
@@ -385,7 +430,15 @@ void main() {
     await tester.pumpAndSettle();
     final scroll = tester.widget<ReadingProgress>(view).controller;
     final before = scroll.offset;
+    final exit = find.bySemanticsLabel(t.exitFullscreen);
+    await tester.pump(const Duration(seconds: 4));
+    expect(exit, findsNothing);
     await tester.tapAt(const Offset(130, 240));
+    await tester.pumpAndSettle();
+    expect(bar, findsNothing);
+    expect(exit, findsOneWidget);
+    expect(scroll.offset, closeTo(before, 1));
+    await tester.tap(exit);
     await tester.pumpAndSettle();
     expect(bar, findsOneWidget);
     expect(tester.widget<ReederNavBar>(find.byType(ReederNavBar)).opacity, 1);
@@ -430,6 +483,92 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(SourceListPage), findsOneWidget);
+  });
+
+  testWidgets('Mandarin tracks styled sentences, follows across screens and lets readers scroll away', (tester) async {
+    const channel = MethodChannel('flutter_tts');
+    final spoken = <String>[];
+    final rates = <double>[];
+    late Completer<int> done;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'getVoices') {
+        return [{'name': 'local', 'locale': 'zh-CN'}];
+      }
+      if (call.method == 'setSpeechRate') rates.add(call.arguments as double);
+      if (call.method == 'speak') {
+        spoken.add(call.arguments as String);
+        done = Completer<int>();
+        return done.future;
+      }
+      if (call.method == 'stop') done.complete(0);
+      return 1;
+    });
+    final item = await insert('Speech', '<p>今天<strong>晴天</strong>。第二句！</p>'
+        '${List.generate(40, (i) => '<p>第$i段，${'测试内容' * 16}。</p>').join()}');
+    await start(tester);
+    await open(tester, item);
+    final t = AppLocalizations.of(tester.element(find.byType(ArticleActionBar)))!;
+    await tester.tap(find.text(t.readingTools));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.readAloud));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<ReadingProgress>(find.byType(ReadingProgress)).controller;
+    final player = container.read(narrationProvider.notifier);
+    String highlighted() {
+      final color = tester.widget<NarrationFocus>(find.byType(NarrationFocus)).color;
+      final result = StringBuffer();
+      for (final widget in tester.widgetList<RichText>(find.byType(RichText))) {
+        widget.text.visitChildren((span) {
+          if (span.style?.backgroundColor == color && span is TextSpan) result.write(span.text);
+          return true;
+        });
+      }
+      return result.toString();
+    }
+    expect(find.text(t.mandarinVoice), findsOneWidget);
+    expect(spoken.last, '今天晴天。');
+    expect(highlighted(), '今天晴天。');
+    done.complete(1);
+    await tester.pumpAndSettle();
+    expect(highlighted(), '第二句！');
+    await tester.tap(find.byIcon(CupertinoIcons.forward_end_fill));
+    await tester.pumpAndSettle();
+    expect(spoken.last, startsWith('第0段'));
+    await tester.tap(find.byIcon(CupertinoIcons.backward_end_fill));
+    await tester.pumpAndSettle();
+    expect(spoken.last, '今天晴天。');
+    await tester.tap(find.byIcon(CupertinoIcons.pause_fill));
+    await tester.pumpAndSettle();
+    expect(container.read(narrationProvider)?.paused, isTrue);
+    await tester.tap(find.text('1×'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1.25×'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(CupertinoIcons.play_fill));
+    await tester.pumpAndSettle();
+    expect(rates.last, .625);
+    for (var i = 0; i < 14; i++) {
+      done.complete(1);
+      await tester.pumpAndSettle();
+    }
+    expect(highlighted(), spoken.last);
+    expect(scroll.offset, greaterThan(500));
+    await tester.drag(find.byType(ReadingProgress), const Offset(0, 260));
+    await tester.pumpAndSettle();
+    expect(find.text(t.returnToNarration), findsOneWidget);
+    final stopped = scroll.offset;
+    for (var i = 0; i < 9; i++) {
+      done.complete(1);
+      await tester.pumpAndSettle();
+    }
+    expect(scroll.offset, stopped);
+    await tester.tap(find.text(t.returnToNarration));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(stopped + 400));
+    expect(highlighted(), spoken.last);
+    await player.stop();
+    await tester.pumpAndSettle();
+    expect(find.byType(NarrationFocus), findsNothing);
   });
 
   testWidgets('the middle button stops narration in one tap', (tester) async {
@@ -701,6 +840,111 @@ void main() {
         'reading');
     await db.clearAll();
     expect(await db.customSelect('SELECT * FROM excerpts').get(), isEmpty);
+  });
+
+  testWidgets('private notes manage article and podcast notes and export only visible records',
+      (tester) async {
+    final item = await db.select(db.feedItems).getSingle();
+    await saveHighlight(item, 'Section 1', '', '第一行\n第二行', false);
+    await saveHighlight(item, 'Highlight only', '', '', false);
+    await db.customStatement(
+        "INSERT INTO feed_items(id,feed_id,title,url,audio_url,published_at,fetched_at,created_at) VALUES(2,1,'Talk','https://example.com/show','clip',1,1,1)");
+    final mark = await saveTimestamp(2, null, 'clip', 1338, 'Interview');
+    await updateNote(mark, 'Replay', tags: 'Work');
+    await db.customStatement(
+        "INSERT INTO excerpts(scope,article_id,title,source,url,quote,context,note,reader,saved_ms) VALUES(7,9,'Other account','','','Hidden','','Secret',0,1)");
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const paths = MethodChannel('plugins.flutter.io/path_provider');
+    const share = MethodChannel('dev.fluttercommunity.plus/share');
+    final temp = Directory.systemTemp.createTempSync('reeder-notes-');
+    addTearDown(() => temp.deleteSync(recursive: true));
+    messenger.setMockMethodCallHandler(paths, (_) async => temp.path);
+    messenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/connectivity_status'),
+        (_) async => null);
+    await start(tester);
+    final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.text(t.reading.toUpperCase()));
+    await tester.pumpAndSettle();
+    expect(find.text(t.unread), findsNothing);
+    await tester.tap(find.text(t.privateNotes));
+    await tester.pumpAndSettle();
+    expect(find.text('第一行\n第二行'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Highlight only'), findsNothing);
+    expect(find.text('Secret'), findsNothing);
+
+    Future<String> export(int count) async {
+      String? result;
+      messenger.setMockMethodCallHandler(share, (call) async {
+        final file = File(call.arguments['paths'].single as String);
+        result = file.readAsStringSync();
+        return 'saved';
+      });
+      await tester.tap(find.text(t.exportNotes(count)));
+      // File I/O uses real time, while platform messages use the test clock.
+      for (var i = 0; i < 100 && result == null; i++) {
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      }
+      await tester.pumpAndSettle();
+      expect(result, isNotNull);
+      return result!;
+    }
+
+    final all = await export(2);
+    for (final value in ['第一行\n第二行', '## Story', 'Section 1', 'Replay',
+        '22:18 · Interview', '#Work', '<https://example.com/show>']) {
+      expect(all, contains(value));
+    }
+    expect(all, isNot(contains('Secret')));
+    expect(all, isNot(contains('Highlight only')));
+    await tester.enterText(find.byType(EditableText), '第二行');
+    await tester.pumpAndSettle();
+    expect(find.text('Replay'), findsNothing);
+    expect(find.text(t.exportNotes(1)), findsOneWidget);
+    await tester.enterText(find.byType(EditableText), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('#Work').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Section 1'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(t.editPrivateNote));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).at(1), 'Listen again');
+    await tester.tap(find.text(t.save));
+    await tester.pumpAndSettle();
+    final filtered = await export(1);
+    expect(filtered, contains('Listen again'));
+    expect(filtered, isNot(contains('第一行')));
+    await tester.tap(find.bySemanticsLabel(t.delete));
+    await tester.pumpAndSettle();
+    expect(find.text(t.removePrivateNote), findsOneWidget);
+    await tester.tap(find.text(t.delete));
+    await tester.pumpAndSettle();
+    expect(find.text(t.exportNotes(0)), findsOneWidget);
+    expect(find.text(t.noResultsFound), findsOneWidget);
+    await tester.tap(find.text('✓ Work'));
+    await tester.pumpAndSettle();
+    expect(find.text(t.exportNotes(1)), findsOneWidget);
+    final kept = await container.read(excerptsProvider((null, 2)).future);
+    expect(kept.single.note, isEmpty);
+    expect(kept.single.tags, ['Work']);
+    expect(kept.single.second, 1338);
+    await tester.tap(find.bySemanticsLabel(t.editPrivateNote));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).at(1), '  ');
+    await tester.tap(find.text(t.save));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.cancel));
+    await tester.pumpAndSettle();
+    expect(find.text('第一行\n第二行'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(t.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.delete));
+    await tester.pumpAndSettle();
+    expect(find.text(t.noPrivateNotes), findsOneWidget);
+    final highlights = await container.read(excerptsProvider((null, item.id)).future);
+    expect(highlights.map((e) => e.quote), contains('Section 1'));
   });
 
   testWidgets(

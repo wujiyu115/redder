@@ -125,22 +125,29 @@ Future<String?> editNote(BuildContext context, String quote,
 }
 
 Future<bool> confirmRemoveExcerpt(
-    BuildContext context, WidgetRef ref, Excerpt entry) async {
+    BuildContext context, WidgetRef ref, Excerpt entry,
+    {bool noteOnly = false}) async {
   final t = AppLocalizations.of(context)!;
   final yes = await ReederDialog.show<bool>(
       context: context,
-      builder: (_) =>
-          ReederDialog(title: t.myExcerpts, message: t.removeExcerpt, actions: [
-            ReederDialogAction(label: t.cancel),
-            ReederDialogAction(
-                label: t.delete, value: true, isDestructive: true)
-          ]));
+      builder: (_) => ReederDialog(
+              title: noteOnly ? t.privateNotes : t.myExcerpts,
+              message: noteOnly ? t.removePrivateNote : t.removeExcerpt,
+              actions: [
+                ReederDialogAction(label: t.cancel),
+                ReederDialogAction(
+                    label: t.delete, value: true, isDestructive: true)
+              ]));
   if (yes != true ||
       !context.mounted ||
       (ref.read(accountSwitchProvider) ?? 0) != entry.scope) {
     return false;
   }
-  await deleteExcerpt(entry);
+  if (noteOnly) {
+    await updateNote(entry, '');
+  } else {
+    await deleteExcerpt(entry);
+  }
   if (context.mounted) ref.invalidate(excerptsProvider);
   return true;
 }

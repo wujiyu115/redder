@@ -9,6 +9,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/bionic_reading.dart';
 import '../../../shared/widgets/reeder_image_provider.dart';
 import '../../../shared/providers/settings_provider.dart';
+import '../narration_document.dart';
+import 'narration_focus.dart';
 
 /// Widget that renders HTML article content.
 ///
@@ -21,6 +23,8 @@ class ArticleContentView extends StatefulWidget {
   final String content;
   final String? findAnchor;
   final VoidCallback? onAnchorMiss;
+  final int? spokenSentence;
+  final bool followSpeech;
 
   /// Font size in logical pixels.
   final double fontSize;
@@ -49,6 +53,8 @@ class ArticleContentView extends StatefulWidget {
     required this.content,
     this.findAnchor,
     this.onAnchorMiss,
+    this.spokenSentence,
+    this.followSpeech = true,
     this.fontSize = 16.0,
     this.lineHeight = 1.5,
     this.maxWidth = AppDimensions.maxContentWidth,
@@ -92,7 +98,27 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     if (oldWidget.content != widget.content ||
         oldWidget.bionicReading != widget.bionicReading) {
       _prepareDisplayContent();
+    } else if (oldWidget.spokenSentence != widget.spokenSentence ||
+        oldWidget.followSpeech != widget.followSpeech) {
+      _followSentence();
     }
+  }
+
+  Color get _speechColor => ReederTheme.of(context).accentColor.withValues(alpha: .23);
+
+  void _followSentence() {
+    final index = widget.spokenSentence;
+    final key = _htmlKey;
+    if (index == null || key == null || !widget.followSpeech) return;
+    bool current() => mounted && _htmlKey == key && widget.followSpeech && widget.spokenSentence == index;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!current() || NarrationFocus.reveal(context, _speechColor)) return;
+      // A distant paragraph may not have been built by the sliver yet.
+      final found = await key.currentState?.scrollToAnchor(NarrationDocument.anchor(index));
+      if (mounted && found == true && current()) {
+        NarrationFocus.reveal(context, _speechColor);
+      }
+    });
   }
 
   /// Computes [_displayContent] for the current content / toggle combination.
@@ -102,7 +128,7 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   void _prepareDisplayContent() {
     final raw = widget.content;
     // A new marked document needs its own registry of mounted sliver anchors.
-    _htmlKey = widget.findAnchor == null ? null : GlobalKey<HtmlWidgetState>();
+    _htmlKey = widget.findAnchor == null && widget.spokenSentence == null ? null : GlobalKey<HtmlWidgetState>();
     _hasInlineMedia = _inlineMedia.hasMatch(raw);
     final token = ++_transformToken;
 
@@ -172,7 +198,7 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     final lazyLayout = _asSliver && !_hasInlineMedia;
     final anchor = widget.findAnchor;
     final htmlKey = _htmlKey;
-    final html = HtmlWidget(
+    Widget html = HtmlWidget(
       displayContent,
       key: htmlKey,
       renderMode:
@@ -193,6 +219,10 @@ class _ArticleContentViewState extends State<ArticleContentView> {
       onLoadingBuilder: (context, element, loadingProgress) =>
           element.localName == 'root' ? const SizedBox.shrink() : null,
       customStylesBuilder: (element) {
+        final spoken = widget.spokenSentence;
+        if (spoken != null && element.id == NarrationDocument.anchor(spoken)) {
+          _followSentence();
+        }
         if (anchor != null && element.id == anchor && htmlKey != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) async {
             if (!mounted || _htmlKey != htmlKey) return;
@@ -205,7 +235,10 @@ class _ArticleContentViewState extends State<ArticleContentView> {
         return _buildCustomStyles(element, theme);
       },
       onTapUrl: (url) {
-        if (anchor != null && url == '#$anchor') return false;
+        if ((anchor != null && url == '#$anchor') ||
+            (widget.spokenSentence != null && url == '#${NarrationDocument.anchor(widget.spokenSentence!)}')) {
+          return false;
+        }
         _handleUrlTap(url);
         return true;
       },
@@ -217,6 +250,9 @@ class _ArticleContentViewState extends State<ArticleContentView> {
       },
     );
 
+    if (widget.spokenSentence case final index?) {
+      html = NarrationFocus(index: index, color: _speechColor, child: html);
+    }
     if (lazyLayout) {
       return SliverCrossAxisGroup(slivers: [
         SliverConstrainedCrossAxis(maxExtent: widget.maxWidth, sliver: html),
@@ -364,6 +400,23 @@ String _applyBionicReading(String html) => BionicReading.applyToHtml(html);
 /// indeterminate [CircularProgressIndicator] per pending image, which keeps
 /// repainting the whole article. Both are replaced by [_ArticleImage].
 class _ArticleWidgetFactory extends WidgetFactory {
+  @override
+  Iterable<dynamic> getDependencies(BuildContext context) => [
+    ...super.getDependencies(context),
+    if (context.dependOnInheritedWidgetOfExactType<NarrationFocus>() case final focus?) focus,
+  ];
+
+  @override
+  void parse(BuildTree tree) {
+    super.parse(tree);
+    final marker = tree.element.attributes['data-reeder-speech'];
+    if (marker == null) return;
+    tree.inherit<String>((resolved, id) {
+      final focus = resolved.get<NarrationFocus>();
+      if (focus == null || id != '${focus.index}') return resolved;
+      return resolved.copyWith(style: TextStyle(backgroundColor: focus.color));
+    }, marker);
+  }
   @override
   Widget? buildImageWidget(BuildTree tree, ImageSource src) {
     final url = src.url;

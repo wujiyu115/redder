@@ -205,6 +205,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(
+            path: 'notes',
+            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage(notesOnly: true)),
+          ),
+          GoRoute(
             path: 'excerpts',
             pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage()),
           ),

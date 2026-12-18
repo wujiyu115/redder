@@ -62,36 +62,12 @@ class ReederPopupMenu extends StatelessWidget {
     required List<ReederPopupMenuItem> items,
     double width = 220,
   }) {
-    final theme = ReederTheme.of(context);
-    final media = MediaQuery.of(context);
-    final screenSize = media.size;
-
-    // Calculate menu position to keep it on screen
-    double left = position.dx;
-    double top = position.dy;
-
-    // Estimate menu height
-    final menuHeight = items.length * 44.0 +
-        items.where((i) => i.showSeparatorAfter).length * 0.5;
-
-    // Adjust horizontal position
-    if (left + width > screenSize.width - 8) {
-      left = screenSize.width - width - 8;
-    }
-    if (left < 8) left = 8;
-
-    // Adjust vertical position
-    if (top + menuHeight > screenSize.height - 8) {
-      top = position.dy - menuHeight;
-    }
-    if (top < media.padding.top + 8) top = media.padding.top + 8;
-
     return Navigator.of(context).push<String>(
       _PopupMenuRoute(
-        position: Offset(left, top),
+        position: position,
         items: items,
         width: width,
-        theme: theme,
+        theme: ReederTheme.of(context),
       ),
     );
   }
@@ -217,6 +193,29 @@ class _MenuItemState extends State<_MenuItem> {
 }
 
 /// Custom route for showing popup menus with fade animation.
+class _MenuLayout extends SingleChildLayoutDelegate {
+  const _MenuLayout(this.anchor);
+
+  final Offset anchor;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final below = size.height - anchor.dy >= childSize.height;
+    final top = below ? anchor.dy : anchor.dy - childSize.height;
+    return Offset(
+      anchor.dx.clamp(0.0, size.width - childSize.width),
+      top.clamp(0.0, size.height - childSize.height),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout oldDelegate) => anchor != oldDelegate.anchor;
+}
+
 class _PopupMenuRoute extends PopupRoute<String> {
   final Offset position;
   final List<ReederPopupMenuItem> items;
@@ -248,24 +247,20 @@ class _PopupMenuRoute extends PopupRoute<String> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return Stack(
-      children: [
-        Positioned(
-          left: position.dx,
-          top: position.dy,
-          bottom: MediaQuery.paddingOf(context).bottom + 8,
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SingleChildScrollView(
-              child: ReederPopupMenu(
-                items: items,
-                width: width,
-                onSelected: (id) => Navigator.of(context).pop(id),
-              ),
-            ),
+    final media = MediaQuery.of(context);
+    final padding = media.padding + media.viewInsets + const EdgeInsets.all(8);
+    return Padding(
+      padding: padding,
+      child: CustomSingleChildLayout(
+        delegate: _MenuLayout(position - padding.topLeft),
+        child: SingleChildScrollView(
+          child: ReederPopupMenu(
+            items: items,
+            width: width,
+            onSelected: (id) => Navigator.of(context).pop(id),
           ),
         ),
-      ],
+      ),
     );
   }
 

@@ -19,6 +19,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 import 'package:reeder/shared/providers/account_provider.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:reeder/shared/widgets/reeder_more_button.dart';
+import 'package:reeder/shared/widgets/reeder_popup_menu.dart';
 import 'package:reeder/shared/widgets/reeder_section_header.dart';
 
 void main() {
@@ -463,6 +464,28 @@ void main() {
             .unreadCount,
         0);
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('new filter menu fits above the bottom safe area',
+      (tester) async {
+    await open(tester);
+    final button = find.descendant(
+      of: find.widgetWithText(ReederSectionHeader, text.filters.toUpperCase()),
+      matching: find.byType(ReederMoreButton),
+    );
+    // A menu fits below this anchor only if the home indicator is ignored.
+    final height = tester.getBottomRight(button).dy + 56;
+    tester.view.physicalSize = Size(360, height);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final menu = find.byType(ReederPopupMenu);
+    expect(tester.getBottomLeft(menu).dy, lessThanOrEqualTo(height - 34));
+    expect(find.text(text.newFilter).hitTestable(), findsOneWidget);
+    await tap(tester, text.newFilter);
+    expect(find.text(text.newFilterTitle), findsOneWidget);
   });
 
   testWidgets('large landscape menus keep the last feed action reachable',

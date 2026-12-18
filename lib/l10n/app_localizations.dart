@@ -230,6 +230,60 @@ abstract class AppLocalizations {
   /// **'Stop reading'**
   String get stopReading;
 
+  /// No description provided for @pauseNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause narration'**
+  String get pauseNarration;
+
+  /// No description provided for @resumeNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume narration'**
+  String get resumeNarration;
+
+  /// No description provided for @previousParagraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous paragraph'**
+  String get previousParagraph;
+
+  /// No description provided for @nextParagraph.
+  ///
+  /// In en, this message translates to:
+  /// **'Next paragraph'**
+  String get nextParagraph;
+
+  /// No description provided for @narrationSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading speed'**
+  String get narrationSpeed;
+
+  /// No description provided for @returnToNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to narration'**
+  String get returnToNarration;
+
+  /// No description provided for @mandarinVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandarin'**
+  String get mandarinVoice;
+
+  /// No description provided for @englishVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get englishVoice;
+
+  /// No description provided for @mandarinUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Mandarin voice unavailable. Download a Simplified Chinese voice in system settings.'**
+  String get mandarinUnavailable;
+
   /// No description provided for @voiceUnavailable.
   ///
   /// In en, this message translates to:
@@ -1195,6 +1249,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Private note'**
   String get privateNote;
+
+  /// No description provided for @privateNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Private notes'**
+  String get privateNotes;
+
+  /// No description provided for @editPrivateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit note'**
+  String get editPrivateNote;
+
+  /// No description provided for @removePrivateNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this note? Your highlight or podcast timestamp and tags will be kept.'**
+  String get removePrivateNote;
+
+  /// No description provided for @noPrivateNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No private notes yet. Select text in an article or tap the bookmark in the podcast player to add a note.'**
+  String get noPrivateNotes;
+
+  /// No description provided for @exportNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Export ({count})'**
+  String exportNotes(int count);
 
   /// No description provided for @editExcerpt.
   ///

@@ -78,6 +78,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stopReading => '停止朗读';
 
   @override
+  String get pauseNarration => '暂停朗读';
+
+  @override
+  String get resumeNarration => '继续朗读';
+
+  @override
+  String get previousParagraph => '上一段';
+
+  @override
+  String get nextParagraph => '下一段';
+
+  @override
+  String get narrationSpeed => '朗读语速';
+
+  @override
+  String get returnToNarration => '回到朗读位置';
+
+  @override
+  String get mandarinVoice => '普通话';
+
+  @override
+  String get englishVoice => '英语';
+
+  @override
+  String get mandarinUnavailable => '未找到可用的普通话语音，请在系统设置中下载简体中文语音';
+
+  @override
   String get voiceUnavailable => '无法朗读，请检查系统语音设置';
 
   @override
@@ -609,6 +636,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get privateNote => '私人笔记';
+
+  @override
+  String get privateNotes => '私人笔记';
+
+  @override
+  String get editPrivateNote => '编辑笔记';
+
+  @override
+  String get removePrivateNote => '删除这条笔记？原划线或播客时间戳及标签会保留。';
+
+  @override
+  String get noPrivateNotes => '还没有私人笔记。长按文章正文选中文字，或在播客播放页点书签，就能添加笔记。';
+
+  @override
+  String exportNotes(int count) {
+    return '导出 $count 条';
+  }
 
   @override
   String get editExcerpt => '编辑摘录';

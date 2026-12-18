@@ -212,6 +212,18 @@ class SourceListPage extends ConsumerWidget {
         _SourceRow.resume(ResumeTile(accountId: accountId, shortcut: ResumeShortcut.reading, items: reading)),
       header(HomeSection.reading, l10n.reading,
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          CupertinoButton(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            onPressed: () => context.push('/notes'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 80),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(l10n.privateNotes,
+                    style: theme.typography.button.copyWith(color: theme.accentColor)),
+              ),
+            ),
+          ),
           ReederButton.icon(
             label: l10n.myExcerpts,
             icon: const Icon(CupertinoIcons.quote_bubble),
