@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,8 @@ void main() {
 
   setUp(() async {
     await AppDatabase.initializeForTesting();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/path_provider'), (_) async => null);
     repository = _CountingSettings();
     auth = _TestAuth();
     images = _Images();
@@ -90,6 +93,8 @@ void main() {
       reederImageCacheManagerProvider.overrideWithValue(images),
       storageBytesProvider((StorageKind.temporary, null))
           .overrideWith((ref) async => 0),
+      storageBytesProvider((StorageKind.speech, null))
+          .overrideWith((ref) async => 512),
       storageBytesProvider((StorageKind.images, null))
           .overrideWith((ref) async => 1024),
       authServiceProvider.overrideWithValue(auth),
@@ -194,6 +199,8 @@ void main() {
     await tap(tester, t.dataAndStorage);
     await tester.scrollUntilVisible(find.text(t.clearCache), 250);
     await tap(tester, t.clearCache);
+    expect(find.text(t.cacheEstimate('1.5 KB')), findsOneWidget);
+    await tap(tester, '${t.speechStorage} · 512 B');
     expect(find.text(t.cacheEstimate('1.0 KB')), findsOneWidget);
     await tap(tester, '${t.imageStorage} · 1.0 KB');
     expect(find.text(t.cacheEstimate('0 B')), findsOneWidget);
@@ -203,7 +210,7 @@ void main() {
     await tap(tester, t.clearCache);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text(t.loading), findsNothing);
-    expect(find.text(t.cacheEstimate('1.0 KB')), findsOneWidget);
+    expect(find.text(t.cacheEstimate('1.5 KB')), findsOneWidget);
     await tap(tester, t.clear);
     expect(images.clears, 1);
     expect(auth.clears, 0);

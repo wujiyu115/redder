@@ -10,6 +10,8 @@ import '../../shared/providers/settings_provider.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_slider.dart';
+import '../../shared/widgets/reeder_list_tile.dart';
+import '../article_detail/widgets/voice_picker.dart';
 import 'settings_list.dart';
 
 class ReadingSettingsPage extends ConsumerStatefulWidget {
@@ -93,6 +95,12 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
                   ),
                 ]),
                 SettingsSection(title: l10n.reading, children: [
+                  ReederListTile(
+                    title: l10n.chooseVoice,
+                    subtitle: l10n.voiceSelectionHint,
+                    showDisclosure: true,
+                    onTap: () => showVoices(context, ref),
+                  ),
                   SettingsToggle(
                     title: l10n.bionicReading,
                     subtitle: l10n.bionicReadingDesc,

@@ -13,6 +13,7 @@ import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/services/episode_downloads.dart';
 import '../../data/services/image_cache_manager.dart';
+import '../../data/services/speech_cache.dart';
 import '../../data/services/storage_cleanup.dart';
 import '../../data/services/article_retention.dart';
 import '../../data/services/article_prefetch.dart';
@@ -26,6 +27,7 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../article_detail/article_detail_controller.dart';
+import '../article_detail/narration.dart';
 import '../article_list/article_list_controller.dart';
 import '../podcast_player/podcast_controller.dart';
 import '../filter/filter_controller.dart';
@@ -357,6 +359,10 @@ class DataSettingsPage extends ConsumerWidget {
         if (container.exists(podcastControllerProvider)) {
           await container.read(podcastControllerProvider.notifier).stop();
         }
+        if (container.exists(narrationProvider)) {
+          await container.read(narrationProvider.notifier).stop();
+        }
+        await SpeechCache.clearAll();
         await container.read(episodeDownloadsProvider).clear();
         await clearImages(container.read(reederImageCacheManagerProvider));
         await container.read(clearExportsProvider)(true);

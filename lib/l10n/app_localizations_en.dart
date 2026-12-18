@@ -101,6 +101,77 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mandarinVoice => 'Mandarin';
 
   @override
+  String get chooseVoice => 'Choose a voice';
+
+  @override
+  String get voiceEngine => 'Speech engine';
+
+  @override
+  String get voiceLanguage => 'Language';
+
+  @override
+  String get chineseVoice => 'Chinese';
+
+  @override
+  String get cantoneseVoice => 'Cantonese';
+
+  @override
+  String get filterVoices => 'Search voices';
+
+  @override
+  String get femaleVoice => 'Female';
+
+  @override
+  String get maleVoice => 'Male';
+
+  @override
+  String get voiceFavorites => 'Favorites';
+
+  @override
+  String get previewVoice => 'Preview';
+
+  @override
+  String get stopPreview => 'Stop preview';
+
+  @override
+  String get onlineVoices => 'Online voices (experimental)';
+
+  @override
+  String get voiceConsent =>
+      'Edge TTS sends the current sentence and up to 5 more to Microsoft. Previews use a fixed sample. Private notes and account details are excluded. Played audio is cached on this device and can be cleared in storage settings. If Edge is unavailable, Reeder uses system voices. No paid services are used.';
+
+  @override
+  String get enableOnline => 'Enable online voices';
+
+  @override
+  String get offlineOnly => 'Use system voices only';
+
+  @override
+  String get speechFallback =>
+      'This voice is unavailable. Switched to a backup voice.';
+
+  @override
+  String get voiceLoadFailed => 'Could not load online voices';
+
+  @override
+  String get previewFailed => 'Preview failed. Try another voice.';
+
+  @override
+  String get voiceSaveFailed =>
+      'Could not save voice settings. Please try again.';
+
+  @override
+  String get voiceSelectionHint =>
+      'Choose separate voices for Chinese and English.';
+
+  @override
+  String get voiceSampleZh => '你好，欢迎使用朗读功能。选一个喜欢的声音，享受阅读时光。';
+
+  @override
+  String get voiceSampleEn =>
+      'Welcome to Reeder. Choose a voice you like and enjoy your reading.';
+
+  @override
   String get englishVoice => 'English';
 
   @override
@@ -288,7 +359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageScope =>
-      'Images, temporary files and the database are shared. Podcasts and preloaded text are for this account only.';
+      'Images, temporary exports and the database are shared. Podcasts, preloaded text and speech audio are for this account only.';
 
   @override
   String get clearCache => 'Clear cache';
@@ -313,6 +384,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Some items could not be measured and were excluded.';
 
   @override
+  String get speechStorage => 'Speech audio cache';
+
+  @override
   String get temporaryExports => 'Temporary exports';
 
   @override
@@ -327,7 +401,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cacheSelectionHint =>
-      'Images and temporary exports older than a day are shared. Text and podcasts are for this account. Starred, playing and downloading episodes are kept.';
+      'Images and temporary exports older than a day are shared. Text, speech audio and podcasts are for this account. Starred, playing and downloading episodes are kept.';
 
   @override
   String get imageStorage => 'Shared image cache';

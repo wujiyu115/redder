@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../datasources/local/sync_local_ds.dart';
 import '../services/auth/auth_service.dart';
+import '../services/speech_cache.dart';
 import '../services/sync/sync_models.dart';
 import '../../core/database/app_database.dart';
 
@@ -63,6 +64,7 @@ class SyncRepository {
   /// and clears all associated feeds, articles, folders, tags, etc.
   Future<void> removeAccount(int accountId) async {
     // Clear all associated data first
+    await SpeechCache.clear(accountId);
     await _localDs.clearAccountData(accountId);
     // Delete credentials
     await _authService.deleteCredentials(accountId);

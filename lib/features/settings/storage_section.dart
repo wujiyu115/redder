@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/services/episode_downloads.dart';
 import '../../data/services/image_cache_manager.dart';
+import '../../data/services/speech_cache.dart';
 import '../../data/services/storage_cleanup.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/providers/account_provider.dart';
@@ -23,6 +24,7 @@ enum StorageKind {
   podcasts,
   images,
   text,
+  speech,
   temporary,
   database,
   automatic,
@@ -46,6 +48,8 @@ final storageBytesProvider = FutureProvider.autoDispose
               ref.watch(podcastControllerProvider.select((s) => s.audioUrl)));
     case StorageKind.images:
       return ReederImageCacheManager.sizeBytes();
+    case StorageKind.speech:
+      return SpeechCache.size(account ?? 0);
     case StorageKind.temporary:
       return exportFiles();
     case StorageKind.text:
@@ -109,6 +113,7 @@ class _StorageState extends ConsumerState<StorageSection> {
     final labels = {
       StorageKind.images: t.imageStorage,
       StorageKind.text: t.articleStorage,
+      StorageKind.speech: t.speechStorage,
       StorageKind.temporary: t.temporaryExports,
       StorageKind.automatic: t.autoEpisodes,
       StorageKind.manual: t.manualEpisodes
@@ -116,6 +121,7 @@ class _StorageState extends ConsumerState<StorageSection> {
     final selected = {
       StorageKind.images,
       StorageKind.text,
+      StorageKind.speech,
       StorageKind.temporary
     };
     final result = await ReederDialog.show<Set<StorageKind>>(
@@ -201,6 +207,8 @@ class _StorageState extends ConsumerState<StorageSection> {
                     !active ||
                     ref.read(podcastControllerProvider).audioUrl == url,
                 manual: kind == StorageKind.manual);
+          case StorageKind.speech:
+            await SpeechCache.clear(widget.account ?? 0);
           case StorageKind.images:
             await clearImages(ref.read(reederImageCacheManagerProvider));
           case StorageKind.text:
@@ -240,6 +248,7 @@ class _StorageState extends ConsumerState<StorageSection> {
       StorageKind.podcasts: CupertinoColors.systemPurple,
       StorageKind.images: theme.accentColor,
       StorageKind.text: CupertinoColors.systemTeal,
+      StorageKind.speech: CupertinoColors.systemIndigo,
       StorageKind.temporary: CupertinoColors.systemOrange,
       StorageKind.database: theme.secondaryTextColor
     };
@@ -310,6 +319,7 @@ class _StorageState extends ConsumerState<StorageSection> {
       row(StorageKind.podcasts, t.podcasts, t.clearPodcastFiles),
       row(StorageKind.images, t.imageStorage, t.clearImageFiles),
       row(StorageKind.text, t.articleStorage, t.clearArticleFiles),
+      row(StorageKind.speech, t.speechStorage, null),
       row(StorageKind.temporary, t.temporaryExports, null),
       row(StorageKind.database, t.databaseStorage, t.compactDatabaseHint),
       ReederListTile(

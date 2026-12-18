@@ -63,6 +63,7 @@ class NarrationDocument {
       if (element != null &&
           (_skip.contains(element.localName) ||
               element.attributes.containsKey('hidden') ||
+              _hidden.hasMatch(element.attributes['style'] ?? '') ||
               element.attributes['aria-hidden'] == 'true')) {
         return;
       }
@@ -82,6 +83,9 @@ class NarrationDocument {
   final sentences = <({String text, int paragraph, bool chinese})>[];
   late final String markup;
   static String anchor(int index) => 'reeder-speech-$index';
+  static final _hidden = RegExp(
+      r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)',
+      caseSensitive: false);
   static final _latin = RegExp('[a-zA-Z]');
   static final _han =
       RegExp(r'[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]', unicode: true);

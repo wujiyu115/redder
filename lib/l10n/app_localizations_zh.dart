@@ -99,6 +99,74 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mandarinVoice => '普通话';
 
   @override
+  String get chooseVoice => '选择语音';
+
+  @override
+  String get voiceEngine => '发音引擎';
+
+  @override
+  String get voiceLanguage => '语言';
+
+  @override
+  String get chineseVoice => '中文';
+
+  @override
+  String get cantoneseVoice => '粤语';
+
+  @override
+  String get filterVoices => '搜索发音人';
+
+  @override
+  String get femaleVoice => '女声';
+
+  @override
+  String get maleVoice => '男声';
+
+  @override
+  String get voiceFavorites => '收藏';
+
+  @override
+  String get previewVoice => '试听';
+
+  @override
+  String get stopPreview => '停止试听';
+
+  @override
+  String get onlineVoices => '在线语音（实验性）';
+
+  @override
+  String get voiceConsent =>
+      '启用 Edge TTS 后，微软会收到当前句和最多 5 句后续正文。试听仅发送固定示例，不附带私人笔记或账户资料。已播放的音频会缓存在本机，可在存储设置中清除。在线服务不可用时改用系统语音，不会调用付费服务。';
+
+  @override
+  String get enableOnline => '启用在线语音';
+
+  @override
+  String get offlineOnly => '仅使用系统语音';
+
+  @override
+  String get speechFallback => '当前发音人不可用，已切换到备用语音';
+
+  @override
+  String get voiceLoadFailed => '在线语音列表加载失败';
+
+  @override
+  String get previewFailed => '试听失败，请尝试其他声音';
+
+  @override
+  String get voiceSaveFailed => '语音设置保存失败，请重试';
+
+  @override
+  String get voiceSelectionHint => '中文和英文可分别选择发音人。';
+
+  @override
+  String get voiceSampleZh => '你好，欢迎使用朗读功能。选一个喜欢的声音，享受阅读时光。';
+
+  @override
+  String get voiceSampleEn =>
+      'Welcome to Reeder. Choose a voice you like and enjoy your reading.';
+
+  @override
   String get englishVoice => '英语';
 
   @override
@@ -278,7 +346,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get storageScope => '图片、临时文件和数据库由所有账户共用。播客和预取正文仅统计当前账户。';
+  String get storageScope => '图片、临时导出文件和数据库由所有账户共用。播客、预取正文和朗读音频仅统计当前账户。';
 
   @override
   String get clearCache => '清除缓存';
@@ -301,6 +369,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cacheUnavailable => '部分项目无法统计，未纳入清理。';
 
   @override
+  String get speechStorage => '朗读音频缓存';
+
+  @override
   String get temporaryExports => '临时导出文件';
 
   @override
@@ -315,7 +386,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cacheSelectionHint =>
-      '图片和超过一天的临时导出文件由所有账户共用。正文与播客仅清理当前账户。收藏、正在播放和正在下载的单集会保留。';
+      '图片和超过一天的临时导出文件由所有账户共用。正文、朗读音频与播客仅清理当前账户。收藏、正在播放和正在下载的单集会保留。';
 
   @override
   String get imageStorage => '共享图片缓存';

@@ -16,6 +16,7 @@ import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/error_state.dart';
 import '../../shared/widgets/shimmer_loading.dart';
 import '../../shared/widgets/reeder_toast.dart';
+import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../article_list/article_list_controller.dart';
 import '../excerpts/excerpts.dart';
@@ -26,7 +27,6 @@ import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../podcast_player/podcast_controller.dart';
 import 'narration.dart';
-import 'bilingual_page.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_find.dart';
 import 'widgets/article_header.dart';
@@ -35,6 +35,7 @@ import 'widgets/reading_progress.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
 import 'widgets/narration_controls.dart';
+import 'widgets/voice_picker.dart';
 
 /// The article detail page for reading a single article.
 ///
@@ -154,6 +155,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       if (mounted && ref.exists(podcastControllerProvider)) {
         await ref.read(podcastControllerProvider.notifier).pauseForNarration();
       }
+    }, scope: ref.read(accountSwitchProvider) ?? 0, onFallback: () {
+      if (mounted) ReederToast.show(context, AppLocalizations.of(context)!.speechFallback);
     });
     if (!ok && mounted) {
       final text = AppLocalizations.of(context)!;
@@ -556,10 +559,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           onOpenOriginal: openOriginal,
           readingAloud: readingAloud,
           onReadAloud: canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
-          onBilingual: canRead ? () => Navigator.of(context).push(
-            CupertinoPageRoute<void>(builder: (_) => BilingualPage(
-              content: content, account: state.article.accountId)),
-          ) : null,
+          onChooseVoice: canRead ? () => showVoices(context, ref) : null,
           isStarred: state.article.isStarred,
           isRead: state.article.isRead,
           tagStates: state.tagStates,

@@ -6,7 +6,7 @@ import 'package:reeder/features/article_detail/bilingual_page.dart';
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -300,7 +300,7 @@ void main() {
     for (final (label, icon) in [
       (t.openOriginal, CupertinoIcons.arrow_up_right_square),
       (t.readAloud, CupertinoIcons.speaker_2),
-      (t.bilingual, CupertinoIcons.globe),
+      (t.chooseVoice, CupertinoIcons.waveform),
     ]) {
       final text = find.text(label);
       final glyph = find.byIcon(icon);
@@ -343,7 +343,8 @@ void main() {
     final t = AppLocalizations.of(tester.element(bar))!;
     await tester.tap(find.text('阅读工具'));
     await tester.pumpAndSettle();
-    expect(find.text('双语阅读').hitTestable(), findsOneWidget);
+    expect(find.text(t.bilingual), findsNothing);
+    expect(find.text(t.chooseVoice).hitTestable(), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text(t.readAloud), findsNothing);
@@ -353,7 +354,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel(t.findInArticle));
     await tester.pumpAndSettle();
     expect(find.byType(ArticleFindBar), findsOneWidget);
-    expect(find.text(t.bilingual), findsNothing);
+    expect(find.text(t.chooseVoice), findsNothing);
     expect(bar, findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -369,7 +370,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.openOriginal), findsNothing);
     expect(find.text(t.readAloud), findsOneWidget);
-    expect(find.text(t.bilingual), findsOneWidget);
+    expect(find.text(t.chooseVoice), findsOneWidget);
+    expect(find.text(t.bilingual), findsNothing);
   });
 
   testWidgets('scrolling never hides navigation in normal reading mode',
@@ -571,6 +573,61 @@ void main() {
     expect(find.byType(NarrationFocus), findsNothing);
   });
 
+  testWidgets('switching voice in the reader resumes the same sentence and remembers speed', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final item = await insert('Voice test', '<p>第一句。第二句。第三句。</p>');
+    final spoken = <String>[];
+    final selected = <String>[];
+    Completer<int>? playing;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter_tts'), (call) async {
+      if (call.method == 'getVoices') {
+        return [
+          {'name': 'Tingting', 'locale': 'zh-CN'},
+          {'name': 'Li', 'locale': 'zh-CN'},
+        ];
+      }
+      if (call.method == 'setVoice') selected.add(call.arguments['name'] as String);
+      if (call.method == 'speak') {
+        spoken.add(call.arguments as String);
+        playing = Completer<int>();
+        return playing!.future;
+      }
+      if (call.method == 'stop') playing!.complete(0);
+      return 1;
+    });
+    await start(tester);
+    await open(tester, item);
+    final t = AppLocalizations.of(tester.element(find.byType(ArticleActionBar)))!;
+    Future<void> tap(String label) async {
+      await tester.ensureVisible(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tap(t.readingTools);
+    expect(find.text(t.chooseVoice), findsOneWidget);
+    await tap(t.readAloud);
+    playing!.complete(1);
+    await tester.pumpAndSettle();
+    await tap('Tingting');
+    expect(container.read(narrationProvider)?.paused, isTrue);
+    await tap('Li');
+    expect(selected.last, 'Li');
+    expect(spoken, ['第一句。', '第二句。', '第二句。']);
+    await tap('1×');
+    await tap('1.5×');
+    await tap(t.stopReading);
+    await tap(t.readingTools);
+    await tap(t.readAloud);
+    expect(find.text('1.5×'), findsOneWidget);
+    expect(find.text('Li'), findsOneWidget);
+    await tap(t.stopReading);
+  });
+
   testWidgets('the middle button stops narration in one tap', (tester) async {
     const channel = MethodChannel('flutter_tts');
     final done = Completer<int>();
@@ -595,7 +652,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.readAloud));
     await tester.pumpAndSettle();
-    expect(find.text(t.bilingual), findsNothing);
+    expect(find.text(t.chooseVoice), findsNothing);
     expect(find.byIcon(CupertinoIcons.stop_circle), findsOneWidget);
     await tester.tap(find.text(t.stopReading));
     await tester.pumpAndSettle();
@@ -621,15 +678,15 @@ void main() {
     testWidgets(
         'bilingual opt-in, original fallback and cancel (failure=$fail)',
         (tester) async {
-      final item = await insert('Private title',
-          '<p>First sentence</p><script>secret</script><p hidden>hidden</p>${List.generate(20, (i) => '<p>Part $i</p>').join()}');
+      final content = '<p>First sentence</p><script>secret</script><p hidden>hidden</p>'
+          '${List.generate(20, (i) => '<p>Part $i</p>').join()}';
+      final item = await insert('Private title', content);
       await start(tester);
-      final t =
-          AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
       await open(tester, item);
-      await tester.tap(find.text(t.readingTools));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(t.bilingual));
+      final context = tester.element(find.byType(ArticleActionBar));
+      final t = AppLocalizations.of(context)!;
+      Navigator.of(context).push(CupertinoPageRoute<void>(
+          builder: (_) => BilingualPage(content: content, account: null)));
       await tester.pumpAndSettle();
       expect(find.text(t.translationConsent), findsOneWidget);
       final requests = <RequestOptions>[];

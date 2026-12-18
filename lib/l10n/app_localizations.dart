@@ -272,6 +272,138 @@ abstract class AppLocalizations {
   /// **'Mandarin'**
   String get mandarinVoice;
 
+  /// No description provided for @chooseVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a voice'**
+  String get chooseVoice;
+
+  /// No description provided for @voiceEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech engine'**
+  String get voiceEngine;
+
+  /// No description provided for @voiceLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get voiceLanguage;
+
+  /// No description provided for @chineseVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese'**
+  String get chineseVoice;
+
+  /// No description provided for @cantoneseVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Cantonese'**
+  String get cantoneseVoice;
+
+  /// No description provided for @filterVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Search voices'**
+  String get filterVoices;
+
+  /// No description provided for @femaleVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Female'**
+  String get femaleVoice;
+
+  /// No description provided for @maleVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Male'**
+  String get maleVoice;
+
+  /// No description provided for @voiceFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get voiceFavorites;
+
+  /// No description provided for @previewVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get previewVoice;
+
+  /// No description provided for @stopPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop preview'**
+  String get stopPreview;
+
+  /// No description provided for @onlineVoices.
+  ///
+  /// In en, this message translates to:
+  /// **'Online voices (experimental)'**
+  String get onlineVoices;
+
+  /// No description provided for @voiceConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Edge TTS sends the current sentence and up to 5 more to Microsoft. Previews use a fixed sample. Private notes and account details are excluded. Played audio is cached on this device and can be cleared in storage settings. If Edge is unavailable, Reeder uses system voices. No paid services are used.'**
+  String get voiceConsent;
+
+  /// No description provided for @enableOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable online voices'**
+  String get enableOnline;
+
+  /// No description provided for @offlineOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Use system voices only'**
+  String get offlineOnly;
+
+  /// No description provided for @speechFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice is unavailable. Switched to a backup voice.'**
+  String get speechFallback;
+
+  /// No description provided for @voiceLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load online voices'**
+  String get voiceLoadFailed;
+
+  /// No description provided for @previewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview failed. Try another voice.'**
+  String get previewFailed;
+
+  /// No description provided for @voiceSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save voice settings. Please try again.'**
+  String get voiceSaveFailed;
+
+  /// No description provided for @voiceSelectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose separate voices for Chinese and English.'**
+  String get voiceSelectionHint;
+
+  /// No description provided for @voiceSampleZh.
+  ///
+  /// In en, this message translates to:
+  /// **'你好，欢迎使用朗读功能。选一个喜欢的声音，享受阅读时光。'**
+  String get voiceSampleZh;
+
+  /// No description provided for @voiceSampleEn.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Reeder. Choose a voice you like and enjoy your reading.'**
+  String get voiceSampleEn;
+
   /// No description provided for @englishVoice.
   ///
   /// In en, this message translates to:
@@ -623,7 +755,7 @@ abstract class AppLocalizations {
   /// No description provided for @storageScope.
   ///
   /// In en, this message translates to:
-  /// **'Images, temporary files and the database are shared. Podcasts and preloaded text are for this account only.'**
+  /// **'Images, temporary exports and the database are shared. Podcasts, preloaded text and speech audio are for this account only.'**
   String get storageScope;
 
   /// No description provided for @clearCache.
@@ -662,6 +794,12 @@ abstract class AppLocalizations {
   /// **'Some items could not be measured and were excluded.'**
   String get cacheUnavailable;
 
+  /// No description provided for @speechStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech audio cache'**
+  String get speechStorage;
+
   /// No description provided for @temporaryExports.
   ///
   /// In en, this message translates to:
@@ -689,7 +827,7 @@ abstract class AppLocalizations {
   /// No description provided for @cacheSelectionHint.
   ///
   /// In en, this message translates to:
-  /// **'Images and temporary exports older than a day are shared. Text and podcasts are for this account. Starred, playing and downloading episodes are kept.'**
+  /// **'Images and temporary exports older than a day are shared. Text, speech audio and podcasts are for this account. Starred, playing and downloading episodes are kept.'**
   String get cacheSelectionHint;
 
   /// No description provided for @imageStorage.

@@ -10,7 +10,7 @@ class ArticleActionBar extends StatelessWidget {
     super.key,
     this.onOpenOriginal,
     this.onReadAloud,
-    this.onBilingual,
+    this.onChooseVoice,
     required this.readingAloud,
     required this.isStarred,
     required this.isRead,
@@ -26,7 +26,7 @@ class ArticleActionBar extends StatelessWidget {
 
   final VoidCallback? onOpenOriginal;
   final VoidCallback? onReadAloud;
-  final VoidCallback? onBilingual;
+  final VoidCallback? onChooseVoice;
   final bool readingAloud;
   final bool isStarred;
   final bool isRead;
@@ -54,8 +54,8 @@ class ArticleActionBar extends StatelessWidget {
         ),
       if (onReadAloud != null)
         (CupertinoIcons.speaker_2, l10n.readAloud, onReadAloud!),
-      if (onBilingual != null)
-        (CupertinoIcons.globe, l10n.bilingual, onBilingual!),
+      if (onChooseVoice != null)
+        (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(

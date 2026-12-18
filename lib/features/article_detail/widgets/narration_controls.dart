@@ -6,6 +6,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/reeder_button.dart';
 import '../../../shared/widgets/reeder_popup_menu.dart';
 import '../narration.dart';
+import 'voice_picker.dart';
 
 class NarrationControls extends ConsumerWidget {
   const NarrationControls(this.playback, {super.key});
@@ -22,9 +23,35 @@ class NarrationControls extends ConsumerWidget {
     return Row(children: [
       const SizedBox(width: 12),
       Expanded(
-          child: Text(current.chinese ? text.mandarinVoice : text.englishVoice,
-              style: theme.typography.caption
-                  .copyWith(color: theme.secondaryTextColor))),
+          child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        onPressed: () => showVoices(context, ref),
+        child: Row(children: [
+          Flexible(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(playback.voice?.displayName ?? text.chooseVoice,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.button),
+                Text(
+                    !current.chinese
+                        ? text.englishVoice
+                        : playback.voice?.cantonese == true
+                            ? text.cantoneseVoice
+                            : playback.voice?.mandarin == false
+                                ? text.chineseVoice
+                                : text.mandarinVoice,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption
+                        .copyWith(color: theme.secondaryTextColor)),
+              ])),
+          Icon(CupertinoIcons.chevron_down, size: 13, color: theme.accentColor),
+        ]),
+      )),
       ReederButton.icon(
         label: text.previousParagraph,
         icon: const Icon(CupertinoIcons.backward_end_fill),
