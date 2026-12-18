@@ -2828,11 +2828,35 @@ abstract class AppLocalizations {
   /// **'Continue Reading'**
   String get resumeReading;
 
+  /// No description provided for @dismissListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss this episode'**
+  String get dismissListening;
+
   /// No description provided for @dismissReading.
   ///
   /// In en, this message translates to:
-  /// **'Remove reading progress'**
+  /// **'Dismiss this article'**
   String get dismissReading;
+
+  /// No description provided for @listeningList.
+  ///
+  /// In en, this message translates to:
+  /// **'In-progress episodes'**
+  String get listeningList;
+
+  /// No description provided for @readingList.
+  ///
+  /// In en, this message translates to:
+  /// **'In-progress articles'**
+  String get readingList;
+
+  /// No description provided for @dismissAllResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss all'**
+  String get dismissAllResume;
 
   /// No description provided for @shortReads.
   ///

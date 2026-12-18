@@ -1473,7 +1473,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get resumeReading => '继续阅读';
 
   @override
-  String get dismissReading => '移除阅读进度';
+  String get dismissListening => '关闭本集';
+
+  @override
+  String get dismissReading => '关闭本篇';
+
+  @override
+  String get listeningList => '续听列表';
+
+  @override
+  String get readingList => '续读列表';
+
+  @override
+  String get dismissAllResume => '全部关闭';
 
   @override
   String get shortReads => '5 分钟内';

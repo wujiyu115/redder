@@ -12,33 +12,34 @@ final episodeProgressProvider =
       .getSingleOrNull();
 });
 
-final continueListeningProvider = FutureProvider.autoDispose
-    .family<({int id, String title, String url, int positionMs})?, int?>(
-        (ref, account) async {
+final continueListeningProvider = FutureProvider.autoDispose.family<
+    List<({int id, String title, int updatedMs, int positionMs})>,
+    int?>((ref, account) async {
   ref.watch(sourceListControllerProvider.select((s) => s.valueOrNull?.feeds));
   final db = AppDatabase.instance;
   final p = db.listeningPositions;
   final a = db.feedItems;
   // Keep the small progress table first, even with an account index on articles.
-  final query = db.select(p).join([crossJoin(a, useColumns: false)])
+  final query = db.selectOnly(p).join([crossJoin(a, useColumns: false)])
     ..where(a.id.equalsExp(p.articleId))
-    ..addColumns([a.title, a.audioUrl])
+    ..addColumns([p.articleId, p.positionMs, p.updatedMs, p.completed, a.title])
     ..where(
         account == null ? a.accountId.isNull() : a.accountId.equals(account))
-    ..where(p.completed.equals(false) &
-        p.positionMs.isBiggerThanValue(0) &
-        a.audioUrl.isNotNull())
-    ..orderBy([OrderingTerm.desc(p.updatedMs)])
-    ..limit(1);
-  final row = await query.getSingleOrNull();
-  return row == null
-      ? null
-      : (
+    ..where(a.audioUrl.isNotNull())
+    ..orderBy([OrderingTerm.desc(p.updatedMs), OrderingTerm.desc(p.articleId)]);
+  final rows = await query.get();
+  // A finished episode must not uncover an older unfinished one.
+  if (rows.isEmpty || rows.first.read(p.completed)!) return [];
+  return [
+    for (final row in rows)
+      if (!row.read(p.completed)! && row.read(p.positionMs)! > 0)
+        (
           id: row.read(p.articleId)!,
           title: row.read(a.title)!,
-          url: row.read(a.audioUrl)!,
-          positionMs: row.read(p.positionMs)!
-        );
+          updatedMs: row.read(p.updatedMs)!,
+          positionMs: row.read(p.positionMs)!,
+        ),
+  ];
 });
 
 Future<void> saveListeningProgress(

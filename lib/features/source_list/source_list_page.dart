@@ -25,7 +25,6 @@ import '../../shared/widgets/reeder_more_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_text_field.dart';
 import '../../shared/widgets/reeder_switch.dart';
-import '../../shared/widgets/reeder_list_tile.dart';
 import '../../core/utils/date_formatter.dart';
 import '../media/media_launcher.dart';
 import '../podcast_player/listening_progress.dart';
@@ -37,6 +36,7 @@ import '../filter/filter_controller.dart';
 import 'smart_lists.dart';
 import 'home_layout.dart';
 import 'source_list_controller.dart';
+import 'widgets/resume_tile.dart';
 import 'widgets/source_section.dart';
 import 'widgets/source_item.dart';
 import 'widgets/add_feed_dialog.dart';
@@ -169,45 +169,47 @@ class SourceListPage extends ConsumerWidget {
               : (position) => _showTagContextMenu(context, ref, tag, theme, position),
         );
     // Keep resume rows in place while unread changes refresh their queries.
-    final resume = ref.watch(continueReadingProvider(state.accountId)).valueOrNull;
-    final playing = ref.watch(podcastControllerProvider.select((s) => s.hasEpisode ? s.audioUrl : null));
-    final listening = ref.watch(continueListeningProvider(state.accountId)).valueOrNull;
+    final positions = ref.watch(continueReadingProvider(accountId)).valueOrNull;
+    final reading = <ResumeItem>[
+      if (positions != null)
+        for (final position in positions)
+          if (layout.showResume(ResumeShortcut.reading, position.id, position.updatedMs))
+            (
+              id: position.id,
+              updatedMs: position.updatedMs,
+              title: position.title,
+              progress: '${(position.fraction * 100).round().clamp(1, 99)}%',
+              open: () => context.push('/timeline/feed_${position.feedId}/article/${position.id}',
+                  extra: {'forceReader': position.readerView}),
+            ),
+    ];
+    final playerOpen = ref.watch(podcastControllerProvider.select((s) => s.audioUrl != null));
+    final episodes = playerOpen ? null : ref.watch(continueListeningProvider(accountId)).valueOrNull;
+    final listening = <ResumeItem>[
+      if (episodes != null)
+        for (final episode in episodes)
+          if (layout.showResume(ResumeShortcut.listening, episode.id, episode.updatedMs))
+            (
+              id: episode.id,
+              updatedMs: episode.updatedMs,
+              title: episode.title,
+              progress: DateFormatter.duration(episode.positionMs ~/ 1000),
+              open: () async {
+                final item = await ref.read(articleRepositoryProvider).getArticleById(episode.id);
+                if (!context.mounted || item == null || item.accountId != accountId ||
+                    ref.read(accountSwitchProvider) != accountId) {
+                  return;
+                }
+                await launchMedia(context, ref, item, timelineId: 'podcasts',
+                    feedTitle: state.feeds.where((feed) => feed.id == item.feedId).firstOrNull?.title);
+              },
+            ),
+    ];
     final shortcuts = <_SourceRow>[
-      if (listening != null && listening.url != playing)
-        _SourceRow.resume(ReederListTile(
-          title: listening.title,
-          subtitle: '${l10n.resumeListening} · ${DateFormatter.duration(listening.positionMs ~/ 1000)}',
-          leading: Icon(CupertinoIcons.headphones, color: theme.accentColor),
-          trailing: Icon(CupertinoIcons.play_fill, color: theme.accentColor),
-          onTap: () async {
-            final item = await ref.read(articleRepositoryProvider).getArticleById(listening.id);
-            if (!context.mounted || item == null || item.accountId != state.accountId ||
-                ref.read(accountSwitchProvider) != state.accountId) {
-              return;
-            }
-            await launchMedia(context, ref, item, timelineId: 'podcasts',
-                feedTitle: state.feeds.where((feed) => feed.id == item.feedId).firstOrNull?.title);
-          },
-        )),
-      if (resume case (final position, final title, final feedId))
-        _SourceRow.resume(ReederListTile(
-          title: title,
-          subtitle: '${l10n.resumeReading} · ${(position.fraction * 100).round().clamp(1, 99)}%',
-          leading: Icon(CupertinoIcons.book, color: theme.accentColor),
-          trailing: ReederButton.icon(
-            label: l10n.dismissReading,
-            icon: const Icon(CupertinoIcons.xmark_circle),
-            onPressed: () async {
-              try {
-                await ref.read(readingStoreProvider).remove(position.articleId);
-              } catch (_) {
-                if (context.mounted) ReederToast.show(context, l10n.homeSaveFailed, isError: true);
-              }
-            },
-          ),
-          onTap: () => context.push('/timeline/feed_$feedId/article/${position.articleId}',
-              extra: {'forceReader': position.readerView}),
-        )),
+      if (listening.isNotEmpty)
+        _SourceRow.resume(ResumeTile(accountId: accountId, shortcut: ResumeShortcut.listening, items: listening)),
+      if (reading.isNotEmpty)
+        _SourceRow.resume(ResumeTile(accountId: accountId, shortcut: ResumeShortcut.reading, items: reading)),
       header(HomeSection.reading, l10n.reading,
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           ReederButton.icon(

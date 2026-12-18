@@ -999,8 +999,52 @@ void main() {
   });
 
   testWidgets(
-      'home isolates accounts and removal keeps read state and other accounts',
+      'the reading list can dismiss one row and resume an older article on a small screen',
       (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final store = container.read(readingStoreProvider);
+    for (var i = 0; i < 12; i++) {
+      final article = i == 0 ? id : await insert('Article $i', '<p>Body</p>');
+      await store.save(
+          ReadingPosition(
+              articleId: article,
+              fraction: .4,
+              anchorOffset: 0,
+              readerView: false,
+              updatedMs: i + 1),
+          null);
+    }
+    await start(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.bySemanticsLabel('${text.readingList} (12)'));
+    await tester.pumpAndSettle();
+    await tester
+        .tap(find.bySemanticsLabel(text.dismissReading).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.text('${text.readingList} (11)'), findsOneWidget);
+    expect(find.text('Article 11'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Story'), 140,
+        scrollable: find
+            .descendant(
+                of: find.byType(ListView), matching: find.byType(Scrollable))
+            .last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Story'));
+    await tester.pumpAndSettle();
+    final reading =
+        tester.widget<ReadingProgress>(find.byType(ReadingProgress));
+    expect(reading.article.id, id);
+    expect(reading.controller.offset, greaterThan(0));
+  });
+
+  testWidgets(
+      'home dismisses only the selected article and keeps progress and other accounts',
+      (tester) async {
+    final older = await insert('Earlier', 'Earlier story');
     final other = await insert('Other', 'Private', 2);
     final store = container.read(readingStoreProvider);
     final progress = ReadingPosition(
@@ -1009,6 +1053,7 @@ void main() {
         anchorOffset: 0,
         readerView: false,
         updatedMs: 1);
+    await store.save(progress.copyWith(articleId: older, updatedMs: 0), null);
     await store.save(progress, null);
     await store.save(progress.copyWith(articleId: other, updatedMs: 2), 2);
     await store.save(progress.copyWith(articleId: other, fraction: .1), null);
@@ -1017,10 +1062,26 @@ void main() {
     expect(find.text('Other'), findsNothing);
     final text =
         AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    expect(find.bySemanticsLabel('${text.readingList} (2)'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel(text.dismissReading));
     await tester.pumpAndSettle();
     expect(find.text('Story'), findsNothing);
+    expect(find.text('Earlier'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('${text.readingList} (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.dismissAllResume));
+    await tester.pumpAndSettle();
+    expect(find.text('Earlier'), findsNothing);
+    expect(await store.get(id), progress);
+    expect((await store.get(older))!.fraction, .6);
     expect((await store.get(other))!.fraction, .6);
+    await store.save(
+        progress.copyWith(
+            articleId: older,
+            updatedMs: DateTime.now().millisecondsSinceEpoch + 1),
+        null);
+    await tester.pumpAndSettle();
+    expect(find.text('Earlier'), findsOneWidget);
     expect(
         (await db.select(db.feedItems).get()).every((a) => !a.isRead), isTrue);
     await db.clearAll();

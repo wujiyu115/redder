@@ -13,25 +13,40 @@ final readingStoreProvider = Provider((ref) {
   });
 });
 
+typedef ReadingResume = ({
+  int id,
+  int feedId,
+  String title,
+  double fraction,
+  bool readerView,
+  int updatedMs,
+});
+
 final continueReadingProvider = FutureProvider.autoDispose
-    .family<(ReadingPosition, String, int)?, int?>((ref, accountId) async {
+    .family<List<ReadingResume>, int?>((ref, accountId) async {
   ref.watch(sourceListControllerProvider.select((s) => s.valueOrNull?.feeds));
   final db = AppDatabase.instance;
   final p = db.readingPositions;
   final a = db.feedItems;
   // Keep the small progress table first, even with an account index on articles.
-  final query = db.select(p).join([crossJoin(a, useColumns: false)])
+  final query = db.selectOnly(p).join([crossJoin(a, useColumns: false)])
     ..where(a.id.equalsExp(p.articleId))
-    ..addColumns([a.title, a.feedId])
+    ..addColumns(
+        [p.articleId, p.fraction, p.readerView, p.updatedMs, a.title, a.feedId])
     ..where(accountId == null
         ? a.accountId.isNull()
         : a.accountId.equals(accountId))
-    ..orderBy([OrderingTerm.desc(p.updatedMs)])
-    ..limit(1);
-  final row = await query.getSingleOrNull();
-  return row == null
-      ? null
-      : (row.readTable(p), row.read(a.title)!, row.read(a.feedId)!);
+    ..orderBy([OrderingTerm.desc(p.updatedMs), OrderingTerm.desc(p.articleId)]);
+  return query
+      .map((row) => (
+            id: row.read(p.articleId)!,
+            feedId: row.read(a.feedId)!,
+            title: row.read(a.title)!,
+            fraction: row.read(p.fraction)!,
+            readerView: row.read(p.readerView)!,
+            updatedMs: row.read(p.updatedMs)!,
+          ))
+      .get();
 });
 
 class ReadingStore {

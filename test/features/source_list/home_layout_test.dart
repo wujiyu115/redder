@@ -183,6 +183,25 @@ void main() {
         updatedMs: 1));
   }
 
+  testWidgets(
+      'resume shortcuts dismiss independently and only for the current account',
+      (tester) async {
+    await addResumeRows();
+    await open(tester);
+    await tester.tap(find.bySemanticsLabel(text.dismissListening));
+    await tester.pumpAndSettle();
+    expect(find.text('Episode'), findsNothing);
+    expect(find.text('News'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.dismissReading));
+    await tester.pumpAndSettle();
+    await open(tester);
+    expect(find.text('Episode'), findsNothing);
+    expect(find.text('News'), findsNothing);
+    final other = await container.read(homeLayoutProvider(2).future);
+    expect(other.showResume(ResumeShortcut.reading, 1, 1), isTrue);
+    expect(other.showResume(ResumeShortcut.listening, 2, 1), isTrue);
+  });
+
   for (final folder in [false, true]) {
     testWidgets(
         'marking a ${folder ? 'folder' : 'feed'} read keeps resume rows in place during refresh',

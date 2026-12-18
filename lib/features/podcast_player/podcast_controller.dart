@@ -9,6 +9,7 @@ import '../../core/database/app_database.dart';
 import '../../core/utils/podcast_chapters.dart';
 import '../article_detail/narration.dart';
 import '../history/usage_meter.dart';
+import '../source_list/home_layout.dart';
 import '../excerpts/excerpts.dart';
 import 'auto_downloads.dart';
 import 'episode_queue.dart';
@@ -162,7 +163,9 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _service = _ref.read(podcastServiceProvider);
     WidgetsBinding.instance.addObserver(this);
     _ref.listen(accountSwitchProvider, (_, account) {
-      if (_episode != null && account != _episode!.account) unawaited(stop());
+      if (_episode != null && account != _episode!.account) {
+        unawaited(_stop(dismiss: false));
+      }
     });
     _listenToState();
   }
@@ -462,8 +465,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     await _service.seekToChapter(chapterIndex);
   }
 
-  /// Stops playback.
-  Future<void> stop() async {
+  /// Explicit stop dismisses the home shortcut, unlike a session interruption.
+  Future<void> stop() => _stop(dismiss: true);
+
+  Future<void> _stop({required bool dismiss}) async {
     unawaited(_meter.stop(this));
     setSleepTimer(null);
     final generation = ++_generation;
@@ -471,6 +476,22 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _ticker = null;
     await _save();
     if (!mounted || generation != _generation) return;
+    final episode = _episode;
+    if (dismiss && episode != null) {
+      try {
+        await ResumeShortcut.listening.dismiss(episode.account);
+        final layout = homeLayoutProvider(episode.account);
+        if (mounted && _ref.exists(layout)) {
+          // Refresh before removing the mini player so the shortcut cannot flash.
+          _ref.invalidate(layout);
+          await _ref.read(layout.future);
+        }
+      } catch (error) {
+        const AppLogger('Podcast')
+            .error('Cannot dismiss listening shortcut', error: error);
+      }
+      if (!mounted || generation != _generation) return;
+    }
     _episode = null;
     state = const PodcastPlayerState();
     await _service.stop();

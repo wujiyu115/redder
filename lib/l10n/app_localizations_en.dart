@@ -1508,7 +1508,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resumeReading => 'Continue Reading';
 
   @override
-  String get dismissReading => 'Remove reading progress';
+  String get dismissListening => 'Dismiss this episode';
+
+  @override
+  String get dismissReading => 'Dismiss this article';
+
+  @override
+  String get listeningList => 'In-progress episodes';
+
+  @override
+  String get readingList => 'In-progress articles';
+
+  @override
+  String get dismissAllResume => 'Dismiss all';
 
   @override
   String get shortReads => '5 min or less';

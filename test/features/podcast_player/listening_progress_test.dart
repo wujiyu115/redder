@@ -845,16 +845,113 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  Future<void> openHome(WidgetTester tester, {bool restart = false}) async {
+    if (restart) {
+      await tester.pumpWidget(const SizedBox());
+      container.dispose();
+      container = scope();
+    }
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+      'dismiss one episode or the whole list without clearing progress or the play queue',
+      (tester) async {
+    for (final id in [1, 2]) {
+      await saveListeningProgress(
+          EpisodeProgress(
+            articleId: id,
+            positionMs: point.inMilliseconds,
+            durationMs: 3600000,
+            completed: false,
+            updatedMs: id,
+          ),
+          null);
+    }
+    final queue = EpisodeQueue(null);
+    await queue.add(1, first: true);
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final shortcut = find.textContaining(text.resumeListening);
+    expect(shortcut, findsOneWidget);
+    expect(find.bySemanticsLabel('${text.listeningList} (2)'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(text.dismissListening));
+    await tester.pumpAndSettle();
+    expect(find.text('B'), findsNothing);
+    expect(find.text('A'), findsOneWidget);
+    await openHome(tester, restart: true);
+    await tester.tap(find.bySemanticsLabel('${text.listeningList} (1)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(text.dismissAllResume));
+    await tester.pumpAndSettle();
+    expect(shortcut, findsNothing);
+    expect(player.starts, isEmpty);
+    await openHome(tester, restart: true);
+    expect(shortcut, findsNothing);
+    expect(await db.select(db.listeningPositions).get(), hasLength(2));
+    expect((await queue.entries()).single.id, 1);
+
+    final controller = container.read(podcastControllerProvider.notifier);
+    await controller.playEpisode(episode: episodes[1]);
+    expect(player.starts.single, point);
+    player.advance(point + const Duration(minutes: 1));
+    controller.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await tester.pumpAndSettle();
+    await openHome(tester, restart: true);
+    expect(shortcut, findsOneWidget);
+  });
+
+  testWidgets('select an older episode from the resume list at its saved time',
+      (tester) async {
+    for (final id in [1, 2]) {
+      await saveListeningProgress(
+          EpisodeProgress(
+              articleId: id,
+              positionMs: id * 60000,
+              durationMs: 3600000,
+              completed: false,
+              updatedMs: id),
+          null);
+    }
+    await openHome(tester);
+    final text =
+        AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    await tester.tap(find.bySemanticsLabel('${text.listeningList} (2)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect(player.starts.single, const Duration(minutes: 1));
+    expect(player.currentState.episodeTitle, 'A');
+    await container.read(podcastControllerProvider.notifier).stop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('finishing the latest episode does not surface an older one',
+      (tester) async {
+    for (final id in [1, 2]) {
+      await saveListeningProgress(
+          EpisodeProgress(
+            articleId: id,
+            positionMs: point.inMilliseconds,
+            durationMs: 3600000,
+            completed: id == 2,
+            updatedMs: id,
+          ),
+          null);
+    }
+    await openHome(tester);
+    expect(
+        await container.read(continueListeningProvider(null).future), isEmpty);
+  });
+
   testWidgets(
       'periodic and background saves survive restart without autoplay or duplicate entry',
       (tester) async {
-    Future<void> start() async {
-      await tester.pumpWidget(UncontrolledProviderScope(
-          container: container, child: const ReederApp()));
-      await tester.pumpAndSettle();
-    }
-
-    await start();
+    await openHome(tester);
     final text =
         AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
     final controller = container.read(podcastControllerProvider.notifier);
@@ -870,16 +967,21 @@ void main() {
     await tester.pumpAndSettle();
     expect((await db.select(db.listeningPositions).getSingle()).positionMs,
         point.inMilliseconds);
-    await tester.pumpWidget(const SizedBox());
-    container.dispose();
-    container = scope();
-    await start();
+    await openHome(tester, restart: true);
     expect(player.starts, hasLength(1));
     expect(container.read(podcastControllerProvider).isPlaying, isFalse);
     await tester.tap(find.textContaining(text.resumeListening));
     await tester.pumpAndSettle();
     expect(player.starts.last, point);
-    await container.read(podcastControllerProvider.notifier).stop();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(text.stopEpisode));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(text.resumeListening), findsNothing);
+    expect(find.bySemanticsLabel(text.stopEpisode), findsNothing);
+    await openHome(tester, restart: true);
+    expect(find.textContaining(text.resumeListening), findsNothing);
+    expect((await db.select(db.listeningPositions).getSingle()).positionMs,
+        point.inMilliseconds);
   });
 }
