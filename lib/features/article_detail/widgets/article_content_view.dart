@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show compute;
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:html/dom.dart' as dom;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +11,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/bionic_reading.dart';
 import '../../../shared/widgets/reeder_image_provider.dart';
 import '../../../shared/providers/settings_provider.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/reeder_toast.dart';
+import '../article_photos.dart';
+import '../reading_layout.dart';
 import '../narration_document.dart';
 import 'narration_focus.dart';
 
@@ -21,6 +27,9 @@ import 'narration_focus.dart';
 class ArticleContentView extends StatefulWidget {
   /// The HTML content to render.
   final String content;
+  final ReadingLayout? layout;
+  final String? cover;
+  final String? articleUrl;
   final String? findAnchor;
   final VoidCallback? onAnchorMiss;
   final int? spokenSentence;
@@ -51,6 +60,9 @@ class ArticleContentView extends StatefulWidget {
   const ArticleContentView({
     super.key,
     required this.content,
+    this.layout,
+    this.cover,
+    this.articleUrl,
     this.findAnchor,
     this.onAnchorMiss,
     this.spokenSentence,
@@ -82,6 +94,30 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   /// (measured ~5 ms per 50 KB), so it is recomputed only when the source
   /// content or the toggle changes — never on rebuild.
   String? _displayContent;
+  (String, String)? _parts;
+
+  // Paint only a complete, simple lead synchronously. Keep internal links,
+  // media, marked documents and complex opening blocks in one HTML tree.
+  static final _leadBlock = RegExp(
+    r'\s*(?:<hr\s*/?>|<p(?:\s[^<>]*)?>(?:[^<]|</?(?:strong|em|b|i|a|span|br)\b[^<>]*>)*</p>)',
+  );
+  static (String, String)? _splitLead(String source) {
+    if (source.length < 20000) return null;
+    final head = source.substring(0, 2400);
+    var end = 0;
+    for (var i = 0; i < 8 && end < 700; i++) {
+      final match = _leadBlock.matchAsPrefix(head, end);
+      if (match == null) break;
+      end = match.end;
+    }
+    if (end < 220 ||
+        head
+            .substring(0, end)
+            .contains(RegExp(r'\b(?:name|id)\s*=|#', caseSensitive: false))) {
+      return null;
+    }
+    return (source.substring(0, end), source.substring(end));
+  }
 
   /// Guards against a stale isolate result landing after a newer request.
   int _transformToken = 0;
@@ -96,25 +132,34 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   void didUpdateWidget(ArticleContentView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.content != widget.content ||
+        oldWidget.cover != widget.cover ||
+        oldWidget.renderMode != widget.renderMode ||
         oldWidget.bionicReading != widget.bionicReading) {
       _prepareDisplayContent();
     } else if (oldWidget.spokenSentence != widget.spokenSentence ||
-        oldWidget.followSpeech != widget.followSpeech) {
+        oldWidget.followSpeech != widget.followSpeech ||
+        oldWidget.layout != widget.layout) {
       _followSentence();
     }
   }
 
-  Color get _speechColor => ReederTheme.of(context).accentColor.withValues(alpha: .23);
+  Color get _speechColor =>
+      ReederTheme.of(context).accentColor.withValues(alpha: .23);
 
   void _followSentence() {
     final index = widget.spokenSentence;
     final key = _htmlKey;
     if (index == null || key == null || !widget.followSpeech) return;
-    bool current() => mounted && _htmlKey == key && widget.followSpeech && widget.spokenSentence == index;
+    bool current() =>
+        mounted &&
+        _htmlKey == key &&
+        widget.followSpeech &&
+        widget.spokenSentence == index;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!current() || NarrationFocus.reveal(context, _speechColor)) return;
       // A distant paragraph may not have been built by the sliver yet.
-      final found = await key.currentState?.scrollToAnchor(NarrationDocument.anchor(index));
+      final found = await key.currentState
+          ?.scrollToAnchor(NarrationDocument.anchor(index));
       if (mounted && found == true && current()) {
         NarrationFocus.reveal(context, _speechColor);
       }
@@ -126,10 +171,19 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   /// Called from [initState] and [didUpdateWidget] only, so a plain assignment
   /// is enough for the synchronous branches (a build always follows).
   void _prepareDisplayContent() {
-    final raw = widget.content;
+    final raw = splitPhotoRuns(widget.content);
     // A new marked document needs its own registry of mounted sliver anchors.
-    _htmlKey = widget.findAnchor == null && widget.spokenSentence == null ? null : GlobalKey<HtmlWidgetState>();
+    _htmlKey = widget.findAnchor == null && widget.spokenSentence == null
+        ? null
+        : GlobalKey<HtmlWidgetState>();
     _hasInlineMedia = _inlineMedia.hasMatch(raw);
+    _parts = _asSliver &&
+            !_hasInlineMedia &&
+            _htmlKey == null &&
+            !widget.bionicReading &&
+            widget.cover == null
+        ? _splitLead(raw)
+        : null;
     final token = ++_transformToken;
 
     if (!widget.bionicReading || raw.isEmpty) {
@@ -198,58 +252,83 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     final lazyLayout = _asSliver && !_hasInlineMedia;
     final anchor = widget.findAnchor;
     final htmlKey = _htmlKey;
-    Widget html = HtmlWidget(
-      displayContent,
-      key: htmlKey,
-      renderMode:
-          _asSliver && !lazyLayout ? RenderMode.column : widget.renderMode,
-      rebuildTriggers: [theme],
-      factoryBuilder: _ArticleWidgetFactory.new,
-      textStyle: TextStyle(
-        fontSize: widget.fontSize,
-        height: widget.lineHeight,
-        color: theme.primaryTextColor,
-      ),
-      // Document parsing for long HTML runs on a background isolate
-      // (`compute`); the page chrome paints first and the text follows. The
-      // root build tree is reported as a synthetic `<root>` element, so that
-      // case gets a blank placeholder instead of the default animated spinner
-      // (a spinner mid-article repaints while parsing). Embedded media keep the
-      // default loading widget.
-      onLoadingBuilder: (context, element, loadingProgress) =>
-          element.localName == 'root' ? const SizedBox.shrink() : null,
-      customStylesBuilder: (element) {
-        final spoken = widget.spokenSentence;
-        if (spoken != null && element.id == NarrationDocument.anchor(spoken)) {
-          _followSentence();
-        }
-        if (anchor != null && element.id == anchor && htmlKey != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            if (!mounted || _htmlKey != htmlKey) return;
-            final found = await htmlKey.currentState?.scrollToAnchor(anchor);
-            if (mounted && _htmlKey == htmlKey && found != true) {
-              widget.onAnchorMiss?.call();
+    Widget part(String source) => HtmlWidget(
+          source,
+          key: htmlKey,
+          renderMode:
+              _asSliver && !lazyLayout ? RenderMode.column : widget.renderMode,
+          rebuildTriggers: [
+            theme.accentColor,
+            theme.secondaryTextColor,
+            theme.secondaryBackgroundColor,
+            theme.separatorColor
+          ],
+          factoryBuilder: _ArticleWidgetFactory.new,
+          // Document parsing for long HTML runs on a background isolate
+          // (`compute`); the page chrome paints first and the text follows. The
+          // root build tree is reported as a synthetic `<root>` element, so that
+          // case gets a blank placeholder instead of the default animated spinner
+          // (a spinner mid-article repaints while parsing). Embedded media keep the
+          // default loading widget.
+          onLoadingBuilder: (context, element, loadingProgress) =>
+              element.localName == 'root' ? const SizedBox.shrink() : null,
+          customStylesBuilder: (element) {
+            final spoken = widget.spokenSentence;
+            if (spoken != null &&
+                element.id == NarrationDocument.anchor(spoken)) {
+              _followSentence();
             }
-          });
-        }
-        return _buildCustomStyles(element, theme);
-      },
-      onTapUrl: (url) {
-        if ((anchor != null && url == '#$anchor') ||
-            (widget.spokenSentence != null && url == '#${NarrationDocument.anchor(widget.spokenSentence!)}')) {
-          return false;
-        }
-        _handleUrlTap(url);
-        return true;
-      },
-      onTapImage: (imageMetadata) {
-        final src = imageMetadata.sources.firstOrNull?.url;
-        if (src != null && widget.onImageTap != null) {
-          widget.onImageTap!(src);
-        }
-      },
-    );
+            if (anchor != null && element.id == anchor && htmlKey != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) async {
+                if (!mounted || _htmlKey != htmlKey) return;
+                final found =
+                    await htmlKey.currentState?.scrollToAnchor(anchor);
+                if (mounted && _htmlKey == htmlKey && found != true) {
+                  widget.onAnchorMiss?.call();
+                }
+              });
+            }
+            return _buildCustomStyles(element, theme);
+          },
+          onTapUrl: (url) {
+            if ((anchor != null && url == '#$anchor') ||
+                (widget.spokenSentence != null &&
+                    url ==
+                        '#${NarrationDocument.anchor(widget.spokenSentence!)}')) {
+              return false;
+            }
+            _handleUrlTap(url);
+            return true;
+          },
+          onTapImage: (imageMetadata) {
+            final src = imageMetadata.sources.firstOrNull?.url;
+            if (src != null && widget.onImageTap != null) {
+              widget.onImageTap!(src);
+            }
+          },
+        );
 
+    final parts = _parts;
+    Widget html = parts == null
+        ? part(displayContent)
+        : SliverMainAxisGroup(
+            slivers: [part(parts.$1), part(parts.$2)],
+          );
+    // HtmlWidget reparses on textStyle changes. Inherited styles instead
+    // update the mounted paragraphs, including the current speech marker.
+    html = DefaultTextStyle.merge(
+      style: (widget.layout?.textStyle ?? const TextStyle()).copyWith(
+          fontSize: widget.fontSize,
+          height: widget.lineHeight,
+          color: theme.primaryTextColor),
+      child: _ArticleStyle(
+          layout: widget.layout,
+          cover: widget.layout?.enabled(LayoutOption.cover) == true
+              ? widget.cover
+              : null,
+          articleUrl: widget.articleUrl,
+          child: html),
+    );
     if (widget.spokenSentence case final index?) {
       html = NarrationFocus(index: index, color: _speechColor, child: html);
     }
@@ -271,7 +350,7 @@ class _ArticleContentViewState extends State<ArticleContentView> {
 
   /// Builds custom CSS-like styles for HTML elements.
   Map<String, String>? _buildCustomStyles(
-    dynamic element,
+    dom.Element element,
     ReederThemeData theme,
   ) {
     final tag = element.localName;
@@ -295,15 +374,17 @@ class _ArticleContentViewState extends State<ArticleContentView> {
           'background-color': _colorToHex(theme.secondaryBackgroundColor),
           'padding': '2px 6px',
           'border-radius': '4px',
-          'font-size': '${widget.fontSize * 0.9}px',
+          'font-size': '0.9em',
+          'font-family': 'monospace',
         };
       case 'pre':
         return {
           'background-color': _colorToHex(theme.secondaryBackgroundColor),
           'padding': '${AppDimensions.spacingM}px',
           'border-radius': '${AppDimensions.radiusM}px',
-          'overflow-x': 'auto',
-          'font-size': '${widget.fontSize * 0.85}px',
+          'font-size': '0.85em',
+          'font-family': 'monospace',
+          'white-space': 'pre',
         };
       case 'img':
         return {
@@ -313,21 +394,24 @@ class _ArticleContentViewState extends State<ArticleContentView> {
         };
       case 'h1':
         return {
-          'font-size': '${widget.fontSize * 1.5}px',
+          'font-size': '1.5em',
           'font-weight': '700',
           'margin-top': '${AppDimensions.spacingXL}px',
           'margin-bottom': '${AppDimensions.spacingS}px',
         };
       case 'h2':
         return {
-          'font-size': '${widget.fontSize * 1.3}px',
+          'font-size': '1.3em',
           'font-weight': '600',
           'margin-top': '${AppDimensions.spacingXL}px',
           'margin-bottom': '${AppDimensions.spacingS}px',
         };
       case 'h3':
+      case 'h4':
+      case 'h5':
+      case 'h6':
         return {
-          'font-size': '${widget.fontSize * 1.15}px',
+          'font-size': tag == 'h3' ? '1.15em' : '1.05em',
           'font-weight': '600',
           'margin-top': '${AppDimensions.spacing}px',
           'margin-bottom': '${AppDimensions.spacingXS}px',
@@ -339,8 +423,8 @@ class _ArticleContentViewState extends State<ArticleContentView> {
         };
       case 'figcaption':
         return {
-          'font-size': '${widget.fontSize * 0.85}px',
-          'color': _colorToHex(theme.tertiaryTextColor),
+          'font-size': '0.85em',
+          'color': _colorToHex(theme.secondaryTextColor),
           'text-align': 'center',
           'margin-top': '${AppDimensions.spacingXS}px',
         };
@@ -399,15 +483,135 @@ String _applyBionicReading(String html) => BionicReading.applyToHtml(html);
 /// (e.g. 3000x4000) are decoded into memory as-is. It also shows an
 /// indeterminate [CircularProgressIndicator] per pending image, which keeps
 /// repainting the whole article. Both are replaced by [_ArticleImage].
+class _ArticleStyle extends InheritedWidget {
+  const _ArticleStyle(
+      {required this.layout,
+      required this.cover,
+      required this.articleUrl,
+      required super.child});
+  final ReadingLayout? layout;
+  final String? cover;
+  final String? articleUrl;
+  @override
+  bool updateShouldNotify(_ArticleStyle oldWidget) =>
+      oldWidget.layout != layout ||
+      oldWidget.cover != cover ||
+      oldWidget.articleUrl != articleUrl;
+}
+
 class _ArticleWidgetFactory extends WidgetFactory {
+  static final _chinese = RegExp(r'[\u3400-\u9fff]');
+  static final _paragraph = BuildOp(onRenderBlock: (tree, placeholder) {
+    final element = tree.element;
+    return placeholder.wrapWith((context, child) {
+      final style =
+          context.dependOnInheritedWidgetOfExactType<_ArticleStyle>()!;
+      final layout = style.layout;
+      if (element.attributes.containsKey('data-reeder-photo')) return child;
+      final gap = layout?[LayoutOption.gap].toDouble() ?? 16;
+      if (showCoverAfter(element, style.cover, style.articleUrl)) {
+        final source = Uri.tryParse(style.articleUrl ?? '')
+                ?.resolve(style.cover!)
+                .toString() ??
+            style.cover!;
+        child =
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          child,
+          SizedBox(height: gap),
+          ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: _ArticleImage(url: source)),
+        ]);
+      }
+      return Padding(padding: EdgeInsets.only(bottom: gap), child: child);
+    });
+  });
+
+  bool _plainParagraph(dom.Element element) {
+    for (var parent = element.parent; parent != null; parent = parent.parent) {
+      if (const {'li', 'blockquote', 'pre', 'figcaption', 'td', 'th'}
+          .contains(parent.localName)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  Widget? buildText(
+      BuildTree tree, InheritedProperties resolved, InlineSpan text) {
+    final layout = resolved.get<_ArticleStyle>()?.layout;
+    if (layout != null &&
+        tree.element.localName == 'p' &&
+        (layout.enabled(LayoutOption.indent) ||
+            layout.enabled(LayoutOption.justify)) &&
+        _chinese.hasMatch(text.toPlainText()) &&
+        _plainParagraph(tree.element)) {
+      if (layout.enabled(LayoutOption.justify)) {
+        resolved = resolved.copyWith(value: TextAlign.justify);
+      }
+      if (layout.enabled(LayoutOption.indent)) {
+        text = TextSpan(children: [
+          WidgetSpan(
+              child: SizedBox(
+                  width: (resolved.prepareTextStyle().fontSize ??
+                          layout.fontSize) *
+                      2)),
+          text
+        ]);
+      }
+    }
+    return super.buildText(tree, resolved, text);
+  }
+
   @override
   Iterable<dynamic> getDependencies(BuildContext context) => [
-    ...super.getDependencies(context),
-    if (context.dependOnInheritedWidgetOfExactType<NarrationFocus>() case final focus?) focus,
-  ];
+        ...super.getDependencies(context),
+        context.dependOnInheritedWidgetOfExactType<_ArticleStyle>()!,
+        if (context.dependOnInheritedWidgetOfExactType<NarrationFocus>()
+            case final focus?)
+          focus,
+      ];
+
+  static final _noMargin = BuildOp(defaultStyles: (_) => const {'margin': '0'});
+  static final _sourceStyle = RegExp(
+    r'(^|;)\s*(?:color|background-color|font-size|font-family|line-height|letter-spacing|text-indent|margin(?:-top|-bottom)?)\s*:[^;]*',
+    caseSensitive: false,
+  );
 
   @override
   void parse(BuildTree tree) {
+    final element = tree.element;
+    final attrs = element.attributes;
+    if (element.localName == 'p') {
+      tree.register(_paragraph);
+      // Plain paragraphs already have block layout and our own spacing.
+      // Avoid parsing two sets of CSS margins per paragraph in long feeds.
+      if (attrs.isEmpty ||
+          (attrs.length == 1 && attrs.containsKey('data-reeder-photo'))) {
+        return;
+      }
+      tree.register(_noMargin);
+    }
+    if (attrs['style'] case final String style) {
+      if (const {
+        'p',
+        'div',
+        'section',
+        'article',
+        'a',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'blockquote',
+        'li'
+      }.contains(element.localName)) {
+        attrs['style'] = style.replaceAll(_sourceStyle, '');
+      }
+    }
     super.parse(tree);
     final marker = tree.element.attributes['data-reeder-speech'];
     if (marker == null) return;
@@ -417,6 +621,28 @@ class _ArticleWidgetFactory extends WidgetFactory {
       return resolved.copyWith(style: TextStyle(backgroundColor: focus.color));
     }, marker);
   }
+
+  @override
+  Widget? buildHorizontalScrollView(BuildTree tree, Widget child) {
+    final scroll = super.buildHorizontalScrollView(tree, child);
+    if (tree.element.localName != 'pre' || scroll == null) return scroll;
+    // Keep the copy control outside the horizontally scrolling code.
+    return Builder(builder: (context) {
+      final l = AppLocalizations.of(context);
+      if (l == null) return scroll;
+      return Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        CupertinoButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: tree.element.text));
+            if (context.mounted) ReederToast.show(context, l.codeCopied);
+          },
+          child: Text(l.copyCode),
+        ),
+        Align(alignment: AlignmentDirectional.centerStart, child: scroll),
+      ]);
+    });
+  }
+
   @override
   Widget? buildImageWidget(BuildTree tree, ImageSource src) {
     final url = src.url;
@@ -488,7 +714,9 @@ class _ArticleImage extends ConsumerWidget {
       image: ResizeImage(imageProvider, width: decodeWidth),
       width: double.infinity,
       fit: BoxFit.fitWidth,
-      filterQuality: imageProvider is NetworkImage ? FilterQuality.medium : FilterQuality.low,
+      filterQuality: imageProvider is NetworkImage
+          ? FilterQuality.medium
+          : FilterQuality.low,
       excludeFromSemantics: true,
       frameBuilder: (context, child, frame, _) =>
           frame == null ? placeholder : child,

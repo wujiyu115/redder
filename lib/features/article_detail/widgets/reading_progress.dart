@@ -8,6 +8,8 @@ import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../history/usage_meter.dart';
+import '../../../l10n/app_localizations.dart';
+import '../reading_layout.dart';
 import '../reading_store.dart';
 
 /// Tracks user scrolling independently of the article's read flag.
@@ -17,12 +19,18 @@ class ReadingProgress extends ConsumerStatefulWidget {
       required this.article,
       required this.controller,
       this.finding = false,
+      this.layout,
+      this.followSpeech = false,
+      this.mode = ReadingProgressMode.bar,
       required this.readerView,
       required this.bodyKey,
       required this.child});
   final FeedItem article;
   final ScrollController controller;
   final bool finding;
+  final ReadingLayout? layout;
+  final bool followSpeech;
+  final ReadingProgressMode mode;
   final bool readerView;
   final GlobalKey bodyKey;
   final Widget child;
@@ -31,10 +39,12 @@ class ReadingProgress extends ConsumerStatefulWidget {
   ConsumerState<ReadingProgress> createState() => _ReadingProgressState();
 }
 
-class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsBindingObserver {
+class _ReadingProgressState extends ConsumerState<ReadingProgress>
+    with WidgetsBindingObserver {
   late final _meter = ref.read(usageMeterProvider);
   bool _current = false;
-  bool _resumed = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool _resumed =
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void didChangeDependencies() {
@@ -56,6 +66,7 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
       unawaited(_meter.stop(this));
     }
   }
+
   static const _log = AppLogger('ReadingProgress');
   late final _store = ref.read(readingStoreProvider);
   final _fraction = ValueNotifier(0.0);
@@ -65,6 +76,9 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
   bool _scheduled = false;
   bool _savingFrame = false;
   int _attempts = 0;
+  (String?, double, double)? _reflow;
+  (int, double, int)? _block;
+  bool _short = true;
 
   @override
   void initState() {
@@ -87,7 +101,29 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
   @override
   void didUpdateWidget(ReadingProgress oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.finding != widget.finding || widget.followSpeech) {
+      _reflow = null;
+    }
     if (oldWidget.readerView != widget.readerView) {
+      _attempts = 0;
+      _reflow = null;
+      _scheduleRestore();
+    } else if (oldWidget.layout != widget.layout &&
+        !widget.followSpeech &&
+        !_userScroll &&
+        widget.controller.hasClients) {
+      final pos = widget.controller.position;
+      if (!pos.hasContentDimensions ||
+          pos.pixels <= 0 ||
+          pos.maxScrollExtent <= 0) {
+        return;
+      }
+      if (_reflow == null) {
+        final anchor = _paragraph();
+        _block = _visibleBlock();
+        _reflow =
+            (anchor?.$1, anchor?.$2 ?? 0, pos.pixels / pos.maxScrollExtent);
+      }
       _attempts = 0;
       _scheduleRestore();
     }
@@ -118,7 +154,7 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
                 (y + node.size.height <= 0 || y >= viewport.size.height))) {
           return;
         }
-        final plain = node.text.toPlainText().trim();
+        final plain = node.text.toPlainText(includePlaceholders: false).trim();
         final text = plain.length > 100 ? plain.substring(0, 100) : plain;
         if (text.isEmpty || (anchor != null && text != anchor)) return;
         if (best == null || (y - target).abs() < (best!.$2 - target).abs()) {
@@ -133,17 +169,65 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
     return best;
   }
 
+  // Image-only pages have no text anchor. The lazy sliver's estimated total
+  // height can change severalfold as photos load, but its block indices stay put.
+  (int, double, int)? _visibleBlock([int? index, int? group]) {
+    final body = widget.bodyKey.currentContext?.findRenderObject();
+    final viewport = context.findRenderObject();
+    if (body == null || viewport is! RenderBox || !viewport.hasSize) {
+      return null;
+    }
+    (int, double, int)? result;
+    var list = -1;
+    void visit(RenderObject node) {
+      if (result != null) return;
+      if (node is RenderSliverList) {
+        list++;
+        if (group != null && group != list) return;
+        for (var child = node.firstChild;
+            child != null;
+            child = node.childAfter(child)) {
+          if (!child.hasSize) continue;
+          final i = node.indexOf(child);
+          if (index != null && index != i) continue;
+          final y = child.localToGlobal(Offset.zero, ancestor: viewport).dy;
+          if (y.isFinite &&
+              (index != null ||
+                  (y + child.size.height > 0 && y < viewport.size.height))) {
+            result = (i, y, list);
+            break;
+          }
+        }
+      } else if (node is RenderSliver) {
+        node.visitChildren(visit);
+      }
+    }
+
+    visit(body);
+    return result;
+  }
+
   void _scheduleRestore() {
-    if (widget.finding || _scheduled || _saved == null || _userScroll || _savingFrame) return;
+    if (_scheduled ||
+        _userScroll ||
+        _savingFrame ||
+        widget.followSpeech ||
+        (_reflow == null && (widget.finding || _saved == null))) {
+      return;
+    }
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       final saved = _saved;
+      final targetAnchor = _reflow ??
+          (saved == null || widget.finding
+              ? null
+              : (saved.anchor, saved.anchorOffset, saved.fraction));
       if (!mounted ||
-          widget.finding ||
+          widget.followSpeech ||
           _userScroll ||
           _savingFrame ||
-          saved == null ||
+          targetAnchor == null ||
           !widget.controller.hasClients) {
         return;
       }
@@ -153,16 +237,24 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
           !pos.maxScrollExtent.isFinite) {
         return;
       }
-      final match = saved.anchor == null
-          ? null
-          : _paragraph(saved.anchor, saved.anchorOffset);
-      final target = match == null
-          ? saved.fraction * pos.maxScrollExtent
-          : pos.pixels + match.$2 - saved.anchorOffset;
+      final (anchor, y, fraction) = targetAnchor;
+      final match = anchor == null ? null : _paragraph(anchor, y);
+      final block = _reflow != null && match == null ? _block : null;
+      final found = block == null ? null : _visibleBlock(block.$1, block.$3);
+      final target = match != null
+          ? pos.pixels + match.$2 - y
+          : found != null
+              ? pos.pixels + found.$2 - block!.$2
+              : _reflow != null
+                  ? pos.pixels
+                  : fraction * pos.maxScrollExtent;
       final offset = target.clamp(0.0, pos.maxScrollExtent);
       if ((offset - pos.pixels).abs() > 1 && _attempts++ < 5) {
         pos.jumpTo(offset);
         _scheduleRestore();
+      } else if (_reflow != null && match != null) {
+        // Keep correcting this paragraph while late images settle.
+        _attempts = 0;
       }
       _fraction.value = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
     });
@@ -204,6 +296,7 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
     if (event is ScrollStartNotification && event.dragDetails != null ||
         event is UserScrollNotification &&
             event.direction != ScrollDirection.idle) {
+      _reflow = null;
       _touched = _userScroll = true;
     }
     final m = event.metrics;
@@ -231,25 +324,48 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress> with WidgetsB
     return Stack(children: [
       NotificationListener<ScrollMetricsNotification>(
         onNotification: (event) {
-          if (event.depth == 0) _scheduleRestore();
+          if (event.depth == 0) {
+            final short = event.metrics.maxScrollExtent <= 0;
+            if (_short != short) setState(() => _short = short);
+            _scheduleRestore();
+          }
           return false;
         },
         child: NotificationListener<ScrollNotification>(
             onNotification: _onScroll, child: widget.child),
       ),
-      Positioned(
-        top: 0,
-        left: 0,
-        right: 0,
-        child: IgnorePointer(
-            child: ValueListenableBuilder<double>(
-                valueListenable: _fraction,
-                builder: (_, value, child) => FractionallySizedBox(
+      if (!_short && widget.mode != ReadingProgressMode.hidden)
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: IgnorePointer(
+              child: ValueListenableBuilder<double>(
+            valueListenable: _fraction,
+            builder: (context, value, child) {
+              if (widget.mode == ReadingProgressMode.bar) {
+                return FractionallySizedBox(
                     alignment: Alignment.centerLeft,
                     widthFactor: value,
                     child: ColoredBox(
-                        color: color, child: const SizedBox(height: 2))))),
-      ),
+                        color: color, child: const SizedBox(height: 2)));
+              }
+              final remaining =
+                  ((widget.article.readingTimeMinutes ?? 0) * (1 - value))
+                      .ceil();
+              final time = remaining > 0
+                  ? ' · ${AppLocalizations.of(context)!.layoutTime(remaining)}'
+                  : '';
+              final theme = ReederTheme.of(context);
+              return ColoredBox(
+                  color: theme.backgroundColor,
+                  child: Text('${(value * 100).round()}%$time',
+                      textAlign: TextAlign.center,
+                      style: theme.typography.caption
+                          .copyWith(color: theme.secondaryTextColor)));
+            },
+          )),
+        ),
     ]);
   }
 }

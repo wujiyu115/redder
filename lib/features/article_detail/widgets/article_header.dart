@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../reading_layout.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/extensions/datetime_ext.dart';
@@ -19,6 +20,7 @@ class ArticleHeader extends ConsumerWidget {
   /// The article data.
   final FeedItem article;
   final TextSpan? markedTitle;
+  final ReadingLayout? layout;
 
   /// The feed title.
   final String? feedTitle;
@@ -30,6 +32,7 @@ class ArticleHeader extends ConsumerWidget {
     super.key,
     required this.article,
     this.markedTitle,
+    this.layout,
     this.feedTitle,
     this.feedIconUrl,
   });
@@ -42,21 +45,17 @@ class ArticleHeader extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Hero image
-        if (article.imageUrl != null && article.imageUrl!.isNotEmpty)
+        if (layout == null && article.imageUrl != null && article.imageUrl!.isNotEmpty)
           _buildHeroImage(theme, reederImageProvider(ref, article.imageUrl!)),
 
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.pagePaddingH,
+          padding: EdgeInsets.symmetric(
+            horizontal: layout?.margin ?? AppDimensions.pagePaddingH,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: article.imageUrl != null
-                    ? AppDimensions.spacing
-                    : AppDimensions.spacingXL,
-              ),
+              const SizedBox(height: AppDimensions.spacing),
 
               // Title
               Text.rich(
@@ -64,19 +63,14 @@ class ArticleHeader extends ConsumerWidget {
                 style: theme.typography.articleTitle.copyWith(
                   color: theme.primaryTextColor,
                   height: 1.3,
+                  fontSize: layout?.titleSize,
+                  fontFamily: layout?.textStyle.fontFamily,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingM),
 
               // Feed info row
               _buildFeedInfoRow(context, theme),
-              const SizedBox(height: AppDimensions.spacing),
-
-              // Separator
-              Container(
-                height: AppDimensions.separatorThickness,
-                color: theme.separatorColor,
-              ),
               const SizedBox(height: AppDimensions.spacing),
             ],
           ),

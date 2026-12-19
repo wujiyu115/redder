@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
+import '../article_detail/widgets/reading_layout_panel.dart';
 import '../../core/constants/app_dimensions.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings_helpers.dart';
@@ -95,6 +96,11 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
                   ),
                 ]),
                 SettingsSection(title: l10n.reading, children: [
+                  ReederListTile(
+                    title: l10n.readingLayout,
+                    showDisclosure: true,
+                    onTap: () => showReadingLayout(context, ref),
+                  ),
                   ReederListTile(
                     title: l10n.chooseVoice,
                     subtitle: l10n.voiceSelectionHint,

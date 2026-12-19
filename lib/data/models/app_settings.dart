@@ -13,6 +13,7 @@ class AppSettingsTable extends Table {
   // ─── Reading ────────────────────────────────────────────
   IntColumn get fontSizeLevel => integer().withDefault(const Constant(3))();
   IntColumn get lineHeightLevel => integer().withDefault(const Constant(2))();
+  TextColumn get readingLayout => text().nullable()();
   RealColumn get maxContentWidth => real().withDefault(const Constant(680.0))();
   BoolColumn get bionicReading => boolean().withDefault(const Constant(false))();
   BoolColumn get defaultFullscreenReading =>

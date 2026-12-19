@@ -73,7 +73,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 35;
+  int get schemaVersion => 36;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -337,6 +337,12 @@ class AppDatabase extends _$AppDatabase {
           if (from >= 29 && from < 31) await _addExcerptTags();
           if (from < 32) await _createUsage();
           if (from < 35) await _createPrunedArticles();
+          if (from < 36) {
+            final columns = await customSelect('PRAGMA table_info(app_settings_table)').get();
+            if (columns.isNotEmpty && !columns.any((c) => c.data['name'] == 'reading_layout')) {
+              await m.addColumn(appSettingsTable, appSettingsTable.readingLayout);
+            }
+          }
           if (from < 33) {
             final columns = await customSelect('PRAGMA table_info(feed_items)').get();
             if (!columns.any((r) => r.read<String>('name') == 'transcript_url')) {

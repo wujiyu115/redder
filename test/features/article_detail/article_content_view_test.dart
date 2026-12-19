@@ -3,10 +3,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart'
-    show RenderMode;
+    show HtmlWidget, RenderMode;
 
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
+import 'package:reeder/features/article_detail/reading_layout.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 
@@ -36,6 +37,78 @@ void main() {
     buffer.write('<img src="https://example.com/a.png">');
     return buffer.toString();
   }
+
+  testWidgets(
+      'book style indents Chinese paragraphs only, and live resizing preserves links',
+      (tester) async {
+    final current =
+        ValueNotifier(const ReadingLayout(preset: ReadingPreset.book));
+    addTearDown(current.dispose);
+    await tester.pumpWidget(host(ValueListenableBuilder<ReadingLayout>(
+      valueListenable: current,
+      builder: (context, layout, _) => CustomScrollView(slivers: [
+        ArticleContentView(
+          content:
+              '<p>中文<a href="https://example.com">链接</a></p><p>English</p><blockquote><p>引用</p></blockquote>',
+          layout: layout,
+          fontSize: layout.fontSize,
+          lineHeight: layout.lineHeight,
+        )
+      ]),
+    )));
+    await tester.pumpAndSettle();
+    RichText rich(String needle) => tester
+        .widgetList<RichText>(find.byType(RichText))
+        .firstWhere((w) => w.text.toPlainText().contains(needle));
+    expect(rich('中文').textAlign, TextAlign.justify);
+    expect(rich('中文').text.toPlainText(includePlaceholders: false), '中文链接');
+    expect(rich('中文').text.toPlainText(), startsWith('\uFFFC'));
+    expect(rich('English').text.toPlainText(), 'English');
+    expect(rich('引用').text.toPlainText(), '引用');
+    current.value = current.value.change(option: LayoutOption.size, value: 6);
+    await tester.pumpAndSettle();
+    expect(rich('English').text.style!.fontSize, 22);
+  });
+
+  testWidgets(
+      'a long simple lead renders immediately without dropping text or splitting anchors',
+      (tester) async {
+    final head = '<p>${'第一段 ' * 80}</p><p>Next</p>';
+    final tail = '<p>${'text ' * 30}</p>' * 170;
+    Future<List<String>> render(String source) async {
+      await tester.pumpWidget(host(
+          CustomScrollView(slivers: [ArticleContentView(content: source)])));
+      return tester
+          .widgetList<HtmlWidget>(find.byType(HtmlWidget, skipOffstage: false))
+          .map((w) => w.html)
+          .toList();
+    }
+
+    final parts = await render(head + tail);
+    expect(parts, hasLength(2));
+    expect(parts.join(), head + tail);
+    expect(find.textContaining('第一段', findRichText: true), findsOneWidget);
+    final anchored = '<p id="start">Intro</p>$head$tail';
+    expect(await render(anchored), [anchored]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a long run of photos builds only the viewport', (tester) async {
+    final images = List.generate(
+        48,
+        (i) =>
+            '<img width="640" height="1280" src="https://example.com/$i.jpg">');
+    await tester.pumpWidget(host(
+        CustomScrollView(slivers: [
+          ArticleContentView(
+            content: '<p>Intro<br>${images.join('<br>')}</p>',
+            layout: const ReadingLayout(),
+          )
+        ]),
+        cacheImages: false));
+    await tester.pump();
+    expect(find.byType(Image).evaluate().length, inInclusiveRange(1, 5));
+  });
 
   testWidgets('renders text inside a CustomScrollView (sliver mode)',
       (tester) async {
@@ -125,8 +198,11 @@ void main() {
       final image = tester.widget<Image>(finder);
       final provider = image.image as ResizeImage;
       expect(provider.width, isPositive);
-      expect(provider.imageProvider,
-          cacheImages ? isA<CachedNetworkImageProvider>() : isA<NetworkImage>());
+      expect(
+          provider.imageProvider,
+          cacheImages
+              ? isA<CachedNetworkImageProvider>()
+              : isA<NetworkImage>());
       expect(image.loadingBuilder, isNull);
       expect(find.bySemanticsLabel('Diagram'), findsOneWidget);
       const decoded = SizedBox();
@@ -146,7 +222,8 @@ void main() {
       host(
         const CustomScrollView(
           slivers: [
-            ArticleContentView(content: '<p>hello world</p>', bionicReading: true),
+            ArticleContentView(
+                content: '<p>hello world</p>', bionicReading: true),
           ],
         ),
       ),
@@ -175,7 +252,8 @@ void main() {
     await tester.pump();
 
     // Nothing is rendered while the transform runs off-thread.
-    expect(find.textContaining('lorem ipsum', findRichText: true), findsNothing);
+    expect(
+        find.textContaining('lorem ipsum', findRichText: true), findsNothing);
 
     // Let the isolate finish, then pump the resulting frame.
     for (var i = 0; i < 40; i++) {
@@ -183,7 +261,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump();
-      if (find.textContaining('lorem ipsum', findRichText: true).evaluate().isNotEmpty) {
+      if (find
+          .textContaining('lorem ipsum', findRichText: true)
+          .evaluate()
+          .isNotEmpty) {
         break;
       }
     }

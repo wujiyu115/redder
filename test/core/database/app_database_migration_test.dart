@@ -670,6 +670,21 @@ void main() {
     expect((await db.select(db.feedItems).getSingle()).title, 'old');
   });
 
+  test('v35 preserves the existing reading settings, including old defaults', () async {
+    final file = File('${tempDir.path}/reading.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TABLE app_settings_table');
+    await legacy.customStatement('CREATE TABLE app_settings_table (id INTEGER PRIMARY KEY, font_size_level INTEGER, line_height_level INTEGER, max_content_width REAL)');
+    await legacy.customStatement('INSERT INTO app_settings_table(id,font_size_level,line_height_level,max_content_width) VALUES (0,3,2,720)');
+    await legacy.customStatement('PRAGMA user_version = 35');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final row = await db.customSelect('SELECT * FROM app_settings_table').getSingle();
+    expect(row.data, {'id': 0, 'reading_layout': null, 'font_size_level': 3,
+      'line_height_level': 2, 'max_content_width': 720});
+  });
+
   test('a fresh database ships with the same indexes', () async {
     final db = AppDatabase.forTesting();
     addTearDown(db.close);

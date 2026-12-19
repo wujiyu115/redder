@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,8 @@ import '../image_viewer/image_viewer_page.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../podcast_player/podcast_controller.dart';
+import 'reading_layout.dart';
+import 'widgets/reading_layout_panel.dart';
 import 'narration.dart';
 import 'article_detail_controller.dart';
 import 'widgets/article_find.dart';
@@ -74,6 +77,13 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
 
 class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   final _bodyKey = GlobalKey();
+  ReadingLayout? _preview;
+
+  void _showLayout() => showReadingLayout(context, ref,
+      onPreview: (value) => setState(() => _preview = value));
+
+  bool get _compactTools => MediaQuery.sizeOf(context).width <= 340 ||
+      MediaQuery.textScalerOf(context).scale(16) > 22;
   late final _findController = TextEditingController(text: widget.findText);
   late String? _query = widget.findText;
   Timer? _debounce;
@@ -206,6 +216,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final detailState =
         ref.watch(articleDetailControllerProvider((widget.articleId, widget.timelineId)));
     final readerActive = detailState.valueOrNull?.isReaderView ?? false;
+    final narrating = ref.watch(narrationProvider.select((s) => s?.id == widget.articleId));
     final readerLoading = readerActive &&
         (detailState.valueOrNull?.isReaderLoading ?? false);
 
@@ -263,6 +274,13 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               showBackButton: true,
               onBack: () => context.pop(),
               actions: [
+                if ((!_compactTools || narrating) && detailState.valueOrNull != null &&
+                    resolveMediaKind(detailState.requireValue.article) == MediaKind.article)
+                  ReederButton.icon(
+                    label: AppLocalizations.of(context)!.readingLayout,
+                    icon: Text('Aa', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: theme.iconColor)),
+                    onPressed: _showLayout,
+                  ),
                 ReederButton.icon(
                   label: AppLocalizations.of(context)!.findInArticle,
                   icon: Icon(CupertinoIcons.search, color: _query == null ? theme.iconColor : theme.accentColor),
@@ -361,9 +379,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     ArticleDetailState state,
     ReederThemeData theme,
   ) {
-    // Dark Light hybrid: use light theme for the content area
-    final isDarkLight = theme.mode == ReederThemeMode.darkLight;
-    final contentTheme = isDarkLight ? lightTheme : theme;
+    final article = resolveMediaKind(state.article) == MediaKind.article;
+    final layout = article ? _preview ?? ref.watch(readingLayoutProvider) : null;
+    final contentTheme = layout?.theme(theme) ??
+        (theme.mode == ReederThemeMode.darkLight ? lightTheme : theme);
     final l10n = AppLocalizations.of(context)!;
     final original = Uri.tryParse(state.article.url);
     final hasOriginal = original != null && original.hasAuthority &&
@@ -417,18 +436,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         // Scrollable content
         Expanded(
           child: ColoredBox(
-            color: isDarkLight
-                ? contentTheme.backgroundColor
-                : theme.backgroundColor,
+            color: contentTheme.backgroundColor,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final maxContentWidth = ref.watch(maxContentWidthProvider);
-
-                // Centre the reading column on wide viewports instead of
-                // letting the HTML stretch edge to edge.
-                final hPadding = constraints.maxWidth > maxContentWidth
-                    ? (constraints.maxWidth - maxContentWidth) / 2
-                    : AppDimensions.pagePaddingH;
+                final maxContentWidth = layout?.width ?? ref.watch<double>(maxContentWidthProvider);
+                final margin = layout?.margin ?? AppDimensions.pagePaddingH;
+                final hPadding = math.max(margin, (constraints.maxWidth - maxContentWidth) / 2);
 
                 final view = CustomScrollView(
                   controller: _scrollController,
@@ -439,10 +452,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: maxContentWidth + AppDimensions.pagePaddingH * 2),
+                          constraints: BoxConstraints(maxWidth: maxContentWidth + margin * 2),
                           child: ReederTheme(data: contentTheme, child: SelectionContainer.disabled(child: ArticleHeader(
                             article: state.article,
                             markedTitle: matches?.markedTitle,
+                            layout: layout,
                             feedTitle: state.feedTitle,
                             feedIconUrl: state.feedIconUrl,
                           ))),
@@ -481,8 +495,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           followSpeech: speech?.follow ?? false,
                           findAnchor: readingAloud ? null : matches == null ? _marked!.$2 : matches.count > 0 && !matches.inTitle ? matches.anchor : null,
                           onAnchorMiss: () => ReederToast.show(context, l10n.noArticleHit),
-                          fontSize: state.fontSize,
-                          lineHeight: state.lineHeight,
+                          layout: layout,
+                          articleUrl: state.article.url,
+                          cover: article ? state.article.imageUrl : null,
+                          fontSize: layout?.fontSize ?? state.fontSize,
+                          lineHeight: layout?.lineHeight ?? state.lineHeight,
                           maxWidth: maxContentWidth,
                           bionicReading: state.bionicReading,
                           onImageTap: (imageUrl) {
@@ -528,8 +545,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   ),
                 );
                 if (resolveMediaKind(state.article) != MediaKind.article) return interactive;
-                return Stack(fit: StackFit.expand, children: [
+                return ReederTheme(data: contentTheme, child: Stack(fit: StackFit.expand, children: [
                   ReadingProgress(
+                    layout: layout,
+                    followSpeech: speech?.follow ?? false,
+                    mode: _isFullscreen ? ReadingProgressMode.hidden : layout!.progress,
                     article: state.article,
                     controller: _scrollController,
                     finding: readingAloud || matches != null || _marked!.$2 != null,
@@ -546,7 +566,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         onPressed: () => _narration?.follow(true),
                       ),
                     ),
-                ]);
+                ]));
               },
             ),
           ),
@@ -559,6 +579,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           onOpenOriginal: openOriginal,
           readingAloud: readingAloud,
           onReadAloud: canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
+          onLayout: article && _compactTools ? _showLayout : null,
           onChooseVoice: canRead ? () => showVoices(context, ref) : null,
           isStarred: state.article.isStarred,
           isRead: state.article.isRead,

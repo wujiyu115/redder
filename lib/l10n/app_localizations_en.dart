@@ -74,6 +74,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingTools => 'Tools';
 
   @override
+  String get readingLayout => 'Reading layout';
+
+  @override
+  String get layoutPresets => 'News|Comfort|Book';
+
+  @override
+  String get layoutPapers => 'Follow app|White|Warm|Green|Gray|Night|OLED';
+
+  @override
+  String get layoutGap => 'Paragraph gap';
+
+  @override
+  String get layoutMargin => 'Side margins';
+
+  @override
+  String get layoutWidth => 'Maximum width';
+
+  @override
+  String get layoutSpacing => 'Letter spacing';
+
+  @override
+  String get layoutMore => 'More layout options';
+
+  @override
+  String get layoutBold => 'Bold body text';
+
+  @override
+  String get layoutIndent => 'Indent Chinese paragraphs';
+
+  @override
+  String get layoutJustify => 'Justify Chinese paragraphs';
+
+  @override
+  String get layoutSerif => 'Serif font';
+
+  @override
+  String get layoutCover => 'Show feed cover after introduction';
+
+  @override
+  String get layoutProgress => 'Hide|Bar|Time & %';
+
+  @override
+  String get layoutReset => 'Reset this preset';
+
+  @override
+  String get layoutDone => 'Done';
+
+  @override
+  String get layoutFailed => 'Could not save reading layout';
+
+  @override
+  String get copyCode => 'Copy code';
+
+  @override
+  String get codeCopied => 'Code copied';
+
+  @override
+  String layoutTime(int minutes) {
+    return 'About $minutes min left';
+  }
+
+  @override
   String get readAloud => 'Read aloud';
 
   @override

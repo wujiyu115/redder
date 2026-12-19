@@ -7,7 +7,7 @@ import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart' show MethodChannel, SystemChannels;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +18,8 @@ import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/article_list/widgets/article_list_item.dart';
 import 'package:reeder/features/article_list/widgets/article_list_item_compact.dart';
 import 'package:reeder/features/history/reading_history.dart';
+import 'package:reeder/features/article_detail/reading_layout.dart';
+import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/features/article_detail/reading_store.dart';
 import 'package:reeder/features/excerpts/excerpts.dart';
 import 'package:reeder/features/excerpts/article_selection.dart';
@@ -75,6 +77,90 @@ void main() {
     container.read(appRouterProvider).push('/timeline/feed_1/article/$itemId');
     await tester.pumpAndSettle();
   }
+
+  testWidgets('Aa previews a preset and persists only on closing the panel', (tester) async {
+    await start(tester);
+    await open(tester, id);
+    final l = AppLocalizations.of(tester.element(find.byType(ArticleHeader)))!;
+    ArticleContentView body() => tester.widget(find.byType(ArticleContentView));
+    expect(body().fontSize, 18);
+    final scroll = tester.widget<ReadingProgress>(find.byType(ReadingProgress)).controller;
+    scroll.jumpTo(1300);
+    await tester.pumpAndSettle();
+    final visible = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Section ')).evaluate().firstWhere((e) {
+      final y = (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
+      return y > 65 && y < 180;
+    });
+    final paragraph = (visible.widget as RichText).text.toPlainText();
+    await tester.tap(find.text('Aa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.layoutPresets.split('|').first));
+    await tester.pumpAndSettle();
+    expect(body().fontSize, 16);
+    expect(container.read(readingLayoutProvider).preset, ReadingPreset.comfort);
+    await tester.tap(find.text(l.layoutDone));
+    await tester.pumpAndSettle();
+    expect(container.read(readingLayoutProvider).preset, ReadingPreset.news);
+    expect((await db.select(db.appSettingsTable).getSingle()).fontSizeLevel, 3);
+    expect(scroll.offset, greaterThan(0));
+    expect(tester.getTopLeft(find.text(paragraph,findRichText:true)).dy, inInclusiveRange(30,230));
+  });
+
+  testWidgets('narrow reading tools open a scrollable layout panel', (tester) async {
+    tester.view.physicalSize = const Size(320, 620);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    addTearDown(tester.view.reset);
+    await start(tester);
+    await open(tester,id);
+    final l = AppLocalizations.of(tester.element(find.byType(ArticleHeader)))!;
+    expect(find.text('Aa'), findsNothing);
+    await tester.tap(find.bySemanticsLabel(l.readingTools).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l.readingLayout));
+    await tester.pumpAndSettle();
+    expect(find.text(l.layoutDone), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining(l.layoutMore), 140,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining(l.layoutMore));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(l.layoutReset), 220,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    expect(find.text(l.layoutReset).hitTestable(), findsOneWidget);
+    await tester.tap(find.text(l.layoutDone));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a leading paragraph precedes the cover and code remains copyable', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final item = await insert('Cover story', '<p>Leading text</p><pre>hello\n  world</pre>');
+    await (db.update(db.feedItems)..where((t) => t.id.equals(item))).write(
+      const FeedItemsCompanion(imageUrl: Value('https://example.com/cover.jpg')));
+    await start(tester);
+    await open(tester, item);
+    final body = find.byType(ArticleContentView);
+    final first = find.text('Leading text',findRichText:true);
+    final image = find.descendant(of:body, matching:find.byType(Image));
+    expect(tester.getTopLeft(first).dy,lessThan(300));
+    expect(tester.getTopLeft(image).dy,greaterThan(tester.getBottomLeft(first).dy));
+    final l = AppLocalizations.of(tester.element(body))!;
+    String? copied;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = call.arguments['text'] as String;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.text(l.copyCode));
+    await tester.pumpAndSettle();
+    expect(copied, 'hello\n  world');
+    await tester.pump(const Duration(seconds: 3));
+  });
 
   final feed = articleListControllerProvider('feed_1');
 

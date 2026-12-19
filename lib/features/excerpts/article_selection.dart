@@ -222,7 +222,7 @@ class _ArticleSelectionState extends ConsumerState<ArticleSelection> {
     var paragraph = '';
     void visit(RenderObject node) {
       if (node is RenderParagraph && node.hasSize) {
-        final value = node.text.toPlainText();
+        final value = node.text.toPlainText(includePlaceholders: false);
         final distance = (node.localToGlobal(Offset.zero).dy - anchor.dy).abs();
         if (value.contains(quote) && distance < nearest) {
           nearest = distance;
@@ -238,7 +238,7 @@ class _ArticleSelectionState extends ConsumerState<ArticleSelection> {
   }
 
   Future<void> save(SelectableRegionState region, bool withNote) async {
-    final quote = selection.trim();
+    final quote = selection.replaceAll('\uFFFC', '').trim();
     final item = widget.item;
     final reader = widget.reader;
     if (quote.isEmpty) return;

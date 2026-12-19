@@ -67,6 +67,11 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
     await _loadSettings();
   }
 
+  Future<void> saveReadingLayout(AppSettingsTableCompanion changes) async {
+    await _repository.saveSettings(changes);
+    await _loadSettings();
+  }
+
   /// Updates the font size level.
   Future<void> setFontSizeLevel(int level) async {
     await _repository.setFontSizeLevel(level);

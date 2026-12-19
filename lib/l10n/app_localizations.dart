@@ -218,6 +218,126 @@ abstract class AppLocalizations {
   /// **'Tools'**
   String get readingTools;
 
+  /// No description provided for @readingLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading layout'**
+  String get readingLayout;
+
+  /// No description provided for @layoutPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'News|Comfort|Book'**
+  String get layoutPresets;
+
+  /// No description provided for @layoutPapers.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow app|White|Warm|Green|Gray|Night|OLED'**
+  String get layoutPapers;
+
+  /// No description provided for @layoutGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Paragraph gap'**
+  String get layoutGap;
+
+  /// No description provided for @layoutMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Side margins'**
+  String get layoutMargin;
+
+  /// No description provided for @layoutWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum width'**
+  String get layoutWidth;
+
+  /// No description provided for @layoutSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Letter spacing'**
+  String get layoutSpacing;
+
+  /// No description provided for @layoutMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More layout options'**
+  String get layoutMore;
+
+  /// No description provided for @layoutBold.
+  ///
+  /// In en, this message translates to:
+  /// **'Bold body text'**
+  String get layoutBold;
+
+  /// No description provided for @layoutIndent.
+  ///
+  /// In en, this message translates to:
+  /// **'Indent Chinese paragraphs'**
+  String get layoutIndent;
+
+  /// No description provided for @layoutJustify.
+  ///
+  /// In en, this message translates to:
+  /// **'Justify Chinese paragraphs'**
+  String get layoutJustify;
+
+  /// No description provided for @layoutSerif.
+  ///
+  /// In en, this message translates to:
+  /// **'Serif font'**
+  String get layoutSerif;
+
+  /// No description provided for @layoutCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Show feed cover after introduction'**
+  String get layoutCover;
+
+  /// No description provided for @layoutProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide|Bar|Time & %'**
+  String get layoutProgress;
+
+  /// No description provided for @layoutReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset this preset'**
+  String get layoutReset;
+
+  /// No description provided for @layoutDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get layoutDone;
+
+  /// No description provided for @layoutFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save reading layout'**
+  String get layoutFailed;
+
+  /// No description provided for @copyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get copyCode;
+
+  /// No description provided for @codeCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Code copied'**
+  String get codeCopied;
+
+  /// No description provided for @layoutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'About {minutes} min left'**
+  String layoutTime(int minutes);
+
   /// No description provided for @readAloud.
   ///
   /// In en, this message translates to:

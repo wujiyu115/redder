@@ -72,6 +72,68 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readingTools => '阅读工具';
 
   @override
+  String get readingLayout => '阅读排版';
+
+  @override
+  String get layoutPresets => '资讯|舒适|书页';
+
+  @override
+  String get layoutPapers => '跟随应用|纸白|暖纸|浅绿|浅灰|夜间|OLED';
+
+  @override
+  String get layoutGap => '段间距';
+
+  @override
+  String get layoutMargin => '左右留白';
+
+  @override
+  String get layoutWidth => '正文最大宽度';
+
+  @override
+  String get layoutSpacing => '字间距';
+
+  @override
+  String get layoutMore => '更多排版';
+
+  @override
+  String get layoutBold => '加粗正文';
+
+  @override
+  String get layoutIndent => '中文首行缩进';
+
+  @override
+  String get layoutJustify => '中文两端对齐';
+
+  @override
+  String get layoutSerif => '衬线字体';
+
+  @override
+  String get layoutCover => '首段后显示订阅封面';
+
+  @override
+  String get layoutProgress => '隐藏|进度条|百分比与时间';
+
+  @override
+  String get layoutReset => '还原当前预设';
+
+  @override
+  String get layoutDone => '完成';
+
+  @override
+  String get layoutFailed => '排版设置保存失败';
+
+  @override
+  String get copyCode => '复制代码';
+
+  @override
+  String get codeCopied => '代码已复制';
+
+  @override
+  String layoutTime(int minutes) {
+    return '约剩 $minutes 分钟';
+  }
+
+  @override
   String get readAloud => '朗读';
 
   @override

@@ -20,12 +20,15 @@ class SettingsLocalDataSource {
     final settings = await query.getSingleOrNull();
     if (settings != null) return settings;
 
-    // Create default settings. Use insertOnConflictUpdate so two concurrent
-    // first-time callers don't trigger a primary-key violation on id = 0.
-    await _db.into(_db.appSettingsTable).insertOnConflictUpdate(
+    // A racing first launch must never overwrite a saved layout.
+    await _db.into(_db.appSettingsTable).insert(
           AppSettingsTableCompanion.insert(
             id: const Value(0),
+            fontSizeLevel: const Value(4),
+            lineHeightLevel: const Value(3),
+            readingLayout: const Value('{}'),
           ),
+          mode: InsertMode.insertOrIgnore,
         );
     return (await query.getSingle());
   }

@@ -6083,6 +6083,12 @@ class $AppSettingsTableTable extends AppSettingsTable
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(2));
+  static const VerificationMeta _readingLayoutMeta =
+      const VerificationMeta('readingLayout');
+  @override
+  late final GeneratedColumn<String> readingLayout = GeneratedColumn<String>(
+      'reading_layout', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _maxContentWidthMeta =
       const VerificationMeta('maxContentWidth');
   @override
@@ -6282,6 +6288,7 @@ class $AppSettingsTableTable extends AppSettingsTable
         themeModeIndex,
         fontSizeLevel,
         lineHeightLevel,
+        readingLayout,
         maxContentWidth,
         bionicReading,
         defaultFullscreenReading,
@@ -6335,6 +6342,12 @@ class $AppSettingsTableTable extends AppSettingsTable
           _lineHeightLevelMeta,
           lineHeightLevel.isAcceptableOrUnknown(
               data['line_height_level']!, _lineHeightLevelMeta));
+    }
+    if (data.containsKey('reading_layout')) {
+      context.handle(
+          _readingLayoutMeta,
+          readingLayout.isAcceptableOrUnknown(
+              data['reading_layout']!, _readingLayoutMeta));
     }
     if (data.containsKey('max_content_width')) {
       context.handle(
@@ -6479,6 +6492,8 @@ class $AppSettingsTableTable extends AppSettingsTable
           .read(DriftSqlType.int, data['${effectivePrefix}font_size_level'])!,
       lineHeightLevel: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}line_height_level'])!,
+      readingLayout: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}reading_layout']),
       maxContentWidth: attachedDatabase.typeMapping.read(
           DriftSqlType.double, data['${effectivePrefix}max_content_width'])!,
       bionicReading: attachedDatabase.typeMapping
@@ -6538,6 +6553,7 @@ class AppSettingsTableData extends DataClass
   final int themeModeIndex;
   final int fontSizeLevel;
   final int lineHeightLevel;
+  final String? readingLayout;
   final double maxContentWidth;
   final bool bionicReading;
   final bool defaultFullscreenReading;
@@ -6564,6 +6580,7 @@ class AppSettingsTableData extends DataClass
       required this.themeModeIndex,
       required this.fontSizeLevel,
       required this.lineHeightLevel,
+      this.readingLayout,
       required this.maxContentWidth,
       required this.bionicReading,
       required this.defaultFullscreenReading,
@@ -6592,6 +6609,9 @@ class AppSettingsTableData extends DataClass
     map['theme_mode_index'] = Variable<int>(themeModeIndex);
     map['font_size_level'] = Variable<int>(fontSizeLevel);
     map['line_height_level'] = Variable<int>(lineHeightLevel);
+    if (!nullToAbsent || readingLayout != null) {
+      map['reading_layout'] = Variable<String>(readingLayout);
+    }
     map['max_content_width'] = Variable<double>(maxContentWidth);
     map['bionic_reading'] = Variable<bool>(bionicReading);
     map['default_fullscreen_reading'] =
@@ -6624,6 +6644,9 @@ class AppSettingsTableData extends DataClass
       themeModeIndex: Value(themeModeIndex),
       fontSizeLevel: Value(fontSizeLevel),
       lineHeightLevel: Value(lineHeightLevel),
+      readingLayout: readingLayout == null && nullToAbsent
+          ? const Value.absent()
+          : Value(readingLayout),
       maxContentWidth: Value(maxContentWidth),
       bionicReading: Value(bionicReading),
       defaultFullscreenReading: Value(defaultFullscreenReading),
@@ -6656,6 +6679,7 @@ class AppSettingsTableData extends DataClass
       themeModeIndex: serializer.fromJson<int>(json['themeModeIndex']),
       fontSizeLevel: serializer.fromJson<int>(json['fontSizeLevel']),
       lineHeightLevel: serializer.fromJson<int>(json['lineHeightLevel']),
+      readingLayout: serializer.fromJson<String?>(json['readingLayout']),
       maxContentWidth: serializer.fromJson<double>(json['maxContentWidth']),
       bionicReading: serializer.fromJson<bool>(json['bionicReading']),
       defaultFullscreenReading:
@@ -6691,6 +6715,7 @@ class AppSettingsTableData extends DataClass
       'themeModeIndex': serializer.toJson<int>(themeModeIndex),
       'fontSizeLevel': serializer.toJson<int>(fontSizeLevel),
       'lineHeightLevel': serializer.toJson<int>(lineHeightLevel),
+      'readingLayout': serializer.toJson<String?>(readingLayout),
       'maxContentWidth': serializer.toJson<double>(maxContentWidth),
       'bionicReading': serializer.toJson<bool>(bionicReading),
       'defaultFullscreenReading':
@@ -6722,6 +6747,7 @@ class AppSettingsTableData extends DataClass
           int? themeModeIndex,
           int? fontSizeLevel,
           int? lineHeightLevel,
+          Value<String?> readingLayout = const Value.absent(),
           double? maxContentWidth,
           bool? bionicReading,
           bool? defaultFullscreenReading,
@@ -6748,6 +6774,8 @@ class AppSettingsTableData extends DataClass
         themeModeIndex: themeModeIndex ?? this.themeModeIndex,
         fontSizeLevel: fontSizeLevel ?? this.fontSizeLevel,
         lineHeightLevel: lineHeightLevel ?? this.lineHeightLevel,
+        readingLayout:
+            readingLayout.present ? readingLayout.value : this.readingLayout,
         maxContentWidth: maxContentWidth ?? this.maxContentWidth,
         bionicReading: bionicReading ?? this.bionicReading,
         defaultFullscreenReading:
@@ -6784,6 +6812,9 @@ class AppSettingsTableData extends DataClass
       lineHeightLevel: data.lineHeightLevel.present
           ? data.lineHeightLevel.value
           : this.lineHeightLevel,
+      readingLayout: data.readingLayout.present
+          ? data.readingLayout.value
+          : this.readingLayout,
       maxContentWidth: data.maxContentWidth.present
           ? data.maxContentWidth.value
           : this.maxContentWidth,
@@ -6850,6 +6881,7 @@ class AppSettingsTableData extends DataClass
           ..write('themeModeIndex: $themeModeIndex, ')
           ..write('fontSizeLevel: $fontSizeLevel, ')
           ..write('lineHeightLevel: $lineHeightLevel, ')
+          ..write('readingLayout: $readingLayout, ')
           ..write('maxContentWidth: $maxContentWidth, ')
           ..write('bionicReading: $bionicReading, ')
           ..write('defaultFullscreenReading: $defaultFullscreenReading, ')
@@ -6881,6 +6913,7 @@ class AppSettingsTableData extends DataClass
         themeModeIndex,
         fontSizeLevel,
         lineHeightLevel,
+        readingLayout,
         maxContentWidth,
         bionicReading,
         defaultFullscreenReading,
@@ -6911,6 +6944,7 @@ class AppSettingsTableData extends DataClass
           other.themeModeIndex == this.themeModeIndex &&
           other.fontSizeLevel == this.fontSizeLevel &&
           other.lineHeightLevel == this.lineHeightLevel &&
+          other.readingLayout == this.readingLayout &&
           other.maxContentWidth == this.maxContentWidth &&
           other.bionicReading == this.bionicReading &&
           other.defaultFullscreenReading == this.defaultFullscreenReading &&
@@ -6939,6 +6973,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<int> themeModeIndex;
   final Value<int> fontSizeLevel;
   final Value<int> lineHeightLevel;
+  final Value<String?> readingLayout;
   final Value<double> maxContentWidth;
   final Value<bool> bionicReading;
   final Value<bool> defaultFullscreenReading;
@@ -6965,6 +7000,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.themeModeIndex = const Value.absent(),
     this.fontSizeLevel = const Value.absent(),
     this.lineHeightLevel = const Value.absent(),
+    this.readingLayout = const Value.absent(),
     this.maxContentWidth = const Value.absent(),
     this.bionicReading = const Value.absent(),
     this.defaultFullscreenReading = const Value.absent(),
@@ -6992,6 +7028,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.themeModeIndex = const Value.absent(),
     this.fontSizeLevel = const Value.absent(),
     this.lineHeightLevel = const Value.absent(),
+    this.readingLayout = const Value.absent(),
     this.maxContentWidth = const Value.absent(),
     this.bionicReading = const Value.absent(),
     this.defaultFullscreenReading = const Value.absent(),
@@ -7019,6 +7056,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<int>? themeModeIndex,
     Expression<int>? fontSizeLevel,
     Expression<int>? lineHeightLevel,
+    Expression<String>? readingLayout,
     Expression<double>? maxContentWidth,
     Expression<bool>? bionicReading,
     Expression<bool>? defaultFullscreenReading,
@@ -7046,6 +7084,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (themeModeIndex != null) 'theme_mode_index': themeModeIndex,
       if (fontSizeLevel != null) 'font_size_level': fontSizeLevel,
       if (lineHeightLevel != null) 'line_height_level': lineHeightLevel,
+      if (readingLayout != null) 'reading_layout': readingLayout,
       if (maxContentWidth != null) 'max_content_width': maxContentWidth,
       if (bionicReading != null) 'bionic_reading': bionicReading,
       if (defaultFullscreenReading != null)
@@ -7080,6 +7119,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       Value<int>? themeModeIndex,
       Value<int>? fontSizeLevel,
       Value<int>? lineHeightLevel,
+      Value<String?>? readingLayout,
       Value<double>? maxContentWidth,
       Value<bool>? bionicReading,
       Value<bool>? defaultFullscreenReading,
@@ -7106,6 +7146,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       themeModeIndex: themeModeIndex ?? this.themeModeIndex,
       fontSizeLevel: fontSizeLevel ?? this.fontSizeLevel,
       lineHeightLevel: lineHeightLevel ?? this.lineHeightLevel,
+      readingLayout: readingLayout ?? this.readingLayout,
       maxContentWidth: maxContentWidth ?? this.maxContentWidth,
       bionicReading: bionicReading ?? this.bionicReading,
       defaultFullscreenReading:
@@ -7146,6 +7187,9 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     }
     if (lineHeightLevel.present) {
       map['line_height_level'] = Variable<int>(lineHeightLevel.value);
+    }
+    if (readingLayout.present) {
+      map['reading_layout'] = Variable<String>(readingLayout.value);
     }
     if (maxContentWidth.present) {
       map['max_content_width'] = Variable<double>(maxContentWidth.value);
@@ -7222,6 +7266,7 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('themeModeIndex: $themeModeIndex, ')
           ..write('fontSizeLevel: $fontSizeLevel, ')
           ..write('lineHeightLevel: $lineHeightLevel, ')
+          ..write('readingLayout: $readingLayout, ')
           ..write('maxContentWidth: $maxContentWidth, ')
           ..write('bionicReading: $bionicReading, ')
           ..write('defaultFullscreenReading: $defaultFullscreenReading, ')
@@ -11314,6 +11359,7 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder
   Value<int> themeModeIndex,
   Value<int> fontSizeLevel,
   Value<int> lineHeightLevel,
+  Value<String?> readingLayout,
   Value<double> maxContentWidth,
   Value<bool> bionicReading,
   Value<bool> defaultFullscreenReading,
@@ -11342,6 +11388,7 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder
   Value<int> themeModeIndex,
   Value<int> fontSizeLevel,
   Value<int> lineHeightLevel,
+  Value<String?> readingLayout,
   Value<double> maxContentWidth,
   Value<bool> bionicReading,
   Value<bool> defaultFullscreenReading,
@@ -11387,6 +11434,9 @@ class $$AppSettingsTableTableFilterComposer
   ColumnFilters<int> get lineHeightLevel => $composableBuilder(
       column: $table.lineHeightLevel,
       builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get readingLayout => $composableBuilder(
+      column: $table.readingLayout, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<double> get maxContentWidth => $composableBuilder(
       column: $table.maxContentWidth,
@@ -11486,6 +11536,10 @@ class $$AppSettingsTableTableOrderingComposer
 
   ColumnOrderings<int> get lineHeightLevel => $composableBuilder(
       column: $table.lineHeightLevel,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get readingLayout => $composableBuilder(
+      column: $table.readingLayout,
       builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<double> get maxContentWidth => $composableBuilder(
@@ -11588,6 +11642,9 @@ class $$AppSettingsTableTableAnnotationComposer
   GeneratedColumn<int> get lineHeightLevel => $composableBuilder(
       column: $table.lineHeightLevel, builder: (column) => column);
 
+  GeneratedColumn<String> get readingLayout => $composableBuilder(
+      column: $table.readingLayout, builder: (column) => column);
+
   GeneratedColumn<double> get maxContentWidth => $composableBuilder(
       column: $table.maxContentWidth, builder: (column) => column);
 
@@ -11684,6 +11741,7 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<int> themeModeIndex = const Value.absent(),
             Value<int> fontSizeLevel = const Value.absent(),
             Value<int> lineHeightLevel = const Value.absent(),
+            Value<String?> readingLayout = const Value.absent(),
             Value<double> maxContentWidth = const Value.absent(),
             Value<bool> bionicReading = const Value.absent(),
             Value<bool> defaultFullscreenReading = const Value.absent(),
@@ -11711,6 +11769,7 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             themeModeIndex: themeModeIndex,
             fontSizeLevel: fontSizeLevel,
             lineHeightLevel: lineHeightLevel,
+            readingLayout: readingLayout,
             maxContentWidth: maxContentWidth,
             bionicReading: bionicReading,
             defaultFullscreenReading: defaultFullscreenReading,
@@ -11738,6 +11797,7 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<int> themeModeIndex = const Value.absent(),
             Value<int> fontSizeLevel = const Value.absent(),
             Value<int> lineHeightLevel = const Value.absent(),
+            Value<String?> readingLayout = const Value.absent(),
             Value<double> maxContentWidth = const Value.absent(),
             Value<bool> bionicReading = const Value.absent(),
             Value<bool> defaultFullscreenReading = const Value.absent(),
@@ -11765,6 +11825,7 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             themeModeIndex: themeModeIndex,
             fontSizeLevel: fontSizeLevel,
             lineHeightLevel: lineHeightLevel,
+            readingLayout: readingLayout,
             maxContentWidth: maxContentWidth,
             bionicReading: bionicReading,
             defaultFullscreenReading: defaultFullscreenReading,
