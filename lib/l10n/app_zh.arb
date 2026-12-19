@@ -77,6 +77,7 @@
   "englishVoice": "英语",
   "mandarinUnavailable": "未找到可用的普通话语音，请在系统设置中下载简体中文语音",
   "voiceUnavailable": "无法朗读，请检查系统语音设置",
+  "readFromHere": "从这里朗读",
   "articleOutline": "文章目录",
   "close": "关闭",
   "readingStats": "阅读统计",

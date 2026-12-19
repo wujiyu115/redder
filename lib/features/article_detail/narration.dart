@@ -270,7 +270,7 @@ class Narration extends StateNotifier<NarrationState?> {
 
   Future<bool> read(
       int id, String content, Future<void> Function() pausePodcast,
-      {int scope = 0, void Function()? onFallback}) async {
+      {int scope = 0, int startIndex = 0, void Function()? onFallback}) async {
     missingMandarin = false;
     final document = NarrationDocument(content);
     final lines = document.sentences;
@@ -281,7 +281,7 @@ class Narration extends StateNotifier<NarrationState?> {
     _fallback = false;
     _selected = null;
     _rate = null;
-    state = NarrationState(id, document);
+    state = NarrationState(id, document).copyWith(index: startIndex.clamp(0, lines.length - 1));
     try {
       await previous;
       if (generation != _generation) return true;

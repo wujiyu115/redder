@@ -219,6 +219,8 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     super.dispose();
   }
 
+  String? get visibleParagraphText => _paragraph()?.$1;
+
   // Only inspect paragraphs mounted by the lazy HTML sliver. A duplicate
   // paragraph is resolved by proximity to the saved viewport offset.
   (String, double)? _paragraph([String? anchor, double target = 0]) {

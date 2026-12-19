@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'Cannot read aloud. Check system voices.'**
   String get voiceUnavailable;
 
+  /// No description provided for @readFromHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from here'**
+  String get readFromHere;
+
   /// No description provided for @articleOutline.
   ///
   /// In en, this message translates to:

@@ -30,6 +30,29 @@ void main() {
     expect(document.markup, contains('id="reeder-speech-1"'));
   });
 
+  testWidgets('starts narration at the requested sentence', (tester) async {
+    final spoken = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      switch (call.method) {
+        case 'getVoices':
+          return voices;
+        case 'setLanguage':
+        case 'setVoice':
+          return 1;
+        case 'speak':
+          spoken.add('${call.arguments}');
+      }
+      return 1;
+    });
+    final player = Narration();
+    addTearDown(player.dispose);
+    expect(
+        await player.read(1, '<p>one</p><p>two</p><p>three</p>', () async {},
+            startIndex: 2),
+        isTrue);
+    expect(spoken.single, contains('three'));
+  });
   testWidgets(
       'uses Mandarin after four English sections, switching back for English',
       (tester) async {

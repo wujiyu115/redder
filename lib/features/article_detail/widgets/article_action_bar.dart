@@ -10,6 +10,7 @@ class ArticleActionBar extends StatelessWidget {
     super.key,
     this.onOpenOriginal,
     this.onReadAloud,
+    this.onReadFromCurrent,
     this.onChooseVoice,
     this.onLayout,
     this.onAutoScroll,
@@ -29,6 +30,7 @@ class ArticleActionBar extends StatelessWidget {
 
   final VoidCallback? onOpenOriginal;
   final VoidCallback? onReadAloud;
+  final VoidCallback? onReadFromCurrent;
   final VoidCallback? onChooseVoice;
   final VoidCallback? onLayout;
   final VoidCallback? onAutoScroll;
@@ -60,6 +62,8 @@ class ArticleActionBar extends StatelessWidget {
         ),
       if (onAutoScroll != null)
         (CupertinoIcons.arrow_down_circle, l10n.autoScroll, onAutoScroll!),
+      if (onReadFromCurrent != null && !readingAloud)
+        (CupertinoIcons.play_arrow, l10n.readFromHere, onReadFromCurrent!),
       if (onReadAloud != null)
         (CupertinoIcons.speaker_2, l10n.readAloud, onReadAloud!),
       if (onLayout != null)

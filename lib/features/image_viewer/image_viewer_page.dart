@@ -43,6 +43,7 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   late int _currentIndex;
   bool _showUI = true;
   bool _isZoomed = false;
+  bool _gridMode = false;
   late AnimationController _uiAnimController;
   late Animation<double> _uiOpacity;
 
@@ -98,6 +99,8 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
     }
   }
 
+  void _toggleGrid() => setState(() => _gridMode = !_gridMode);
+
   void _showPage(int index) {
     if (index < 0 || index >= widget.imageUrls.length) return;
     _pageController.animateToPage(
@@ -141,25 +144,57 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
               offset: Offset(0, _dragOffset),
               child: Transform.scale(
                 scale: _dragScale,
-                child: PageView.builder(
-                  controller: _pageController,
-                  physics:
-                      _isZoomed ? const NeverScrollableScrollPhysics() : null,
-                  onPageChanged: _onPageChanged,
-                  itemCount: widget.imageUrls.length,
-                  itemBuilder: (context, index) {
-                    return _ZoomableImage(
-                      imageUrl: widget.imageUrls[index],
-                      heroTag:
-                          index == widget.initialIndex ? widget.heroTag : null,
-                      cacheImages: ref.watch(cacheImagesProvider),
-                      cacheManager: ref.read(reederImageCacheManagerProvider),
-                      onSwipe: (direction) => _showPage(index + direction),
-                      onZoomChanged: (isZoomed) =>
-                          _onZoomChanged(index, isZoomed),
-                    );
-                  },
-                ),
+                child: _gridMode
+                    ? GridView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                            8,
+                            mediaQuery.padding.top + 64,
+                            8,
+                            mediaQuery.padding.bottom + 24),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: 6,
+                                mainAxisSpacing: 6),
+                        itemCount: widget.imageUrls.length,
+                        itemBuilder: (context, index) => GestureDetector(
+                          onTap: () {
+                            setState(() => _gridMode = false);
+                            _showPage(index);
+                          },
+                          child: CachedNetworkImage(
+                            imageUrl: widget.imageUrls[index],
+                            fit: BoxFit.cover,
+                            cacheManager:
+                                ref.read(reederImageCacheManagerProvider),
+                            errorWidget: (_, __, ___) =>
+                                const ColoredBox(color: Color(0xFF333333)),
+                          ),
+                        ),
+                      )
+                    : PageView.builder(
+                        controller: _pageController,
+                        physics: _isZoomed
+                            ? const NeverScrollableScrollPhysics()
+                            : null,
+                        onPageChanged: _onPageChanged,
+                        itemCount: widget.imageUrls.length,
+                        itemBuilder: (context, index) {
+                          return _ZoomableImage(
+                            imageUrl: widget.imageUrls[index],
+                            heroTag: index == widget.initialIndex
+                                ? widget.heroTag
+                                : null,
+                            cacheImages: ref.watch(cacheImagesProvider),
+                            cacheManager:
+                                ref.read(reederImageCacheManagerProvider),
+                            onSwipe: (direction) =>
+                                _showPage(index + direction),
+                            onZoomChanged: (isZoomed) =>
+                                _onZoomChanged(index, isZoomed),
+                          );
+                        },
+                      ),
               ),
             ),
           ),
@@ -221,8 +256,18 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
                         ),
                       ),
 
-                    // Spacer for symmetry
-                    const SizedBox(width: 36),
+                    // Grid mode
+                    GestureDetector(
+                      onTap: _toggleGrid,
+                      behavior: HitTestBehavior.opaque,
+                      child: const Padding(
+                        padding: EdgeInsets.all(AppDimensions.spacingS),
+                        child: Text('▦',
+                            style: TextStyle(
+                                fontSize: 23, color: Color(0xFFFFFFFF))),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                   ],
                 ),
               ),

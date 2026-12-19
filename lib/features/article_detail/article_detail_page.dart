@@ -30,6 +30,7 @@ import '../podcast_player/podcast_controller.dart';
 import 'reading_layout.dart';
 import 'widgets/reading_layout_panel.dart';
 import 'narration.dart';
+import 'narration_document.dart';
 import 'article_detail_controller.dart';
 import 'article_outline.dart';
 import 'widgets/article_find.dart';
@@ -171,7 +172,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   Narration? _narration;
 
-  Future<void> _readAloud(String content) async {
+  Future<void> _readAloud(String content, {int startIndex = 0}) async {
     _progress.currentState?.stopAutoScroll();
     final speech = ref.read(narrationProvider.notifier);
     _narration = speech;
@@ -190,6 +191,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           }
         },
         scope: ref.read(accountSwitchProvider) ?? 0,
+        startIndex: startIndex,
         onFallback: () {
           if (mounted)
             ReederToast.show(
@@ -203,6 +205,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
               ? text.mandarinUnavailable
               : text.voiceUnavailable);
     }
+  }
+
+  Future<void> _readFromCurrent(String content) async {
+    final visible = _progress.currentState?.visibleParagraphText;
+    var start = 0;
+    if (visible != null && visible.isNotEmpty) {
+      final probe = visible.replaceAll(RegExp(r'\s+'), ' ').trim();
+      final sentences = NarrationDocument(content).sentences;
+      final prefix = probe.substring(0, math.min(24, probe.length));
+      start = sentences.indexWhere((line) =>
+          line.text.replaceAll(RegExp(r'\s+'), ' ').contains(prefix));
+      if (start < 0) start = 0;
+    }
+    await _readAloud(content, startIndex: start);
   }
 
   @override
@@ -753,7 +769,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             onReadingStats:
                 article ? () => context.push('/usage?reading=1') : null,
             onLayout: article && _compactTools ? _showLayout : null,
-            onChooseVoice: canRead ? () => showVoices(context, ref) : null,
+            onReadFromCurrent: canRead ? () => _readFromCurrent(content) : null,
+          onChooseVoice: canRead ? () => showVoices(context, ref) : null,
             isStarred: state.article.isStarred,
             isRead: state.article.isRead,
             tagStates: state.tagStates,

@@ -399,6 +399,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('2 / 2'), findsOneWidget);
+
+    await tester.tap(find.text('▦'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GridView), findsOneWidget);
   });
 
   testWidgets('The empty article placeholder can be rendered as a sliver',
