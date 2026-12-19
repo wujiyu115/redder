@@ -542,6 +542,18 @@ abstract class AppLocalizations {
   /// **'Cannot read aloud. Check system voices.'**
   String get voiceUnavailable;
 
+  /// No description provided for @articleOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'Article outline'**
+  String get articleOutline;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
   /// No description provided for @readingStats.
   ///
   /// In en, this message translates to:

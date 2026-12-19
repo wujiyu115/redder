@@ -244,6 +244,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnavailable => 'Cannot read aloud. Check system voices.';
 
   @override
+  String get articleOutline => 'Article outline';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get readingStats => 'Reading stats';
 
   @override

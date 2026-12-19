@@ -238,6 +238,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceUnavailable => '无法朗读，请检查系统语音设置';
 
   @override
+  String get articleOutline => '文章目录';
+
+  @override
+  String get close => '关闭';
+
+  @override
   String get readingStats => '阅读统计';
 
   @override

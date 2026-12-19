@@ -83,6 +83,8 @@
   "englishVoice": "English",
   "mandarinUnavailable": "Mandarin voice unavailable. Download a Simplified Chinese voice in system settings.",
   "voiceUnavailable": "Cannot read aloud. Check system voices.",
+  "articleOutline": "Article outline",
+  "close": "Close",
   "readingStats": "Reading stats",
   "autoScroll": "Auto-scroll",
   "slowerScroll": "Scroll slower",
