@@ -12,6 +12,8 @@ class ArticleActionBar extends StatelessWidget {
     this.onReadAloud,
     this.onChooseVoice,
     this.onLayout,
+    this.onAutoScroll,
+    this.onReadingStats,
     required this.readingAloud,
     required this.isStarred,
     required this.isRead,
@@ -29,6 +31,8 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onReadAloud;
   final VoidCallback? onChooseVoice;
   final VoidCallback? onLayout;
+  final VoidCallback? onAutoScroll;
+  final VoidCallback? onReadingStats;
   final bool readingAloud;
   final bool isStarred;
   final bool isRead;
@@ -54,10 +58,14 @@ class ArticleActionBar extends StatelessWidget {
           l10n.openOriginal,
           onOpenOriginal!
         ),
+      if (onAutoScroll != null)
+        (CupertinoIcons.arrow_down_circle, l10n.autoScroll, onAutoScroll!),
       if (onReadAloud != null)
         (CupertinoIcons.speaker_2, l10n.readAloud, onReadAloud!),
       if (onLayout != null)
         (CupertinoIcons.textformat, l10n.readingLayout, onLayout!),
+      if (onReadingStats != null)
+        (CupertinoIcons.chart_bar, l10n.readingStats, onReadingStats!),
       if (onChooseVoice != null)
         (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
     ];
@@ -209,18 +217,28 @@ class _ReadingToolsState extends State<_ReadingTools> {
                         ],
                       ),
                       child: SingleChildScrollView(
-                          child: Row(children: [
-                        for (final (icon, label, action) in widget.actions)
-                          Expanded(
-                              child: _ActionButton(
-                                  icon: icon,
-                                  label: label,
-                                  accent: true,
-                                  onPressed: () {
-                                    _close();
-                                    action();
-                                  })),
-                      ])),
+                        child: LayoutBuilder(builder: (context, constraints) {
+                          final columns = widget.actions.length > 3
+                              ? 3
+                              : widget.actions.length;
+                          return Wrap(
+                              alignment: WrapAlignment.center,
+                              children: [
+                                for (final (icon, label, action)
+                                    in widget.actions)
+                                  SizedBox(
+                                      width: constraints.maxWidth / columns,
+                                      child: _ActionButton(
+                                          icon: icon,
+                                          label: label,
+                                          accent: true,
+                                          onPressed: () {
+                                            _close();
+                                            action();
+                                          })),
+                              ]);
+                        }),
+                      ),
                     ),
                   ),
                 ),
@@ -281,9 +299,15 @@ class _ActionButton extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: color),
               const SizedBox(height: AppDimensions.spacingXS),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: theme.typography.caption.copyWith(color: color)),
+              if (accent)
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(label,
+                        style: theme.typography.caption.copyWith(color: color)))
+              else
+                Text(label,
+                    textAlign: TextAlign.center,
+                    style: theme.typography.caption.copyWith(color: color)),
             ],
           ),
         ),

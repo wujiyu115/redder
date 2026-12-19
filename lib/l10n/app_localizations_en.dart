@@ -244,6 +244,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceUnavailable => 'Cannot read aloud. Check system voices.';
 
   @override
+  String get readingStats => 'Reading stats';
+
+  @override
+  String get autoScroll => 'Auto-scroll';
+
+  @override
+  String get slowerScroll => 'Scroll slower';
+
+  @override
+  String get fasterScroll => 'Scroll faster';
+
+  @override
+  String get pauseScroll => 'Pause scrolling';
+
+  @override
+  String get resumeScroll => 'Resume scrolling';
+
+  @override
+  String get stopScroll => 'Stop auto-scroll';
+
+  @override
+  String get scrollEnd => 'End of article';
+
+  @override
+  String get statsWeek => 'Week';
+
+  @override
+  String get statsMonth => 'Month';
+
+  @override
+  String get statsYear => 'Year';
+
+  @override
+  String get statsPrevious => 'Previous period';
+
+  @override
+  String get statsNext => 'Next period';
+
+  @override
+  String statsAverage(Object time) {
+    return 'Daily avg. $time';
+  }
+
+  @override
+  String statsActiveDays(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reading days',
+      one: '1 reading day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsActivity => 'Reading calendar';
+
+  @override
+  String get statsLess => 'Less';
+
+  @override
+  String get statsMore => 'More';
+
+  @override
+  String statsHours(Object hours, Object minutes) {
+    return '$hours hr $minutes min';
+  }
+
+  @override
+  String statsMinutes(Object minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String statsSeconds(Object seconds) {
+    return '$seconds sec';
+  }
+
+  @override
+  String get statsHint =>
+      'Time spent viewing articles in the foreground on this account, including auto-scroll. See Reading & listening for podcasts.';
+
+  @override
   String get usageStats => 'Reading & listening';
 
   @override

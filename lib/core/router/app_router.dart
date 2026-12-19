@@ -214,7 +214,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'usage',
-            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const UsagePage()),
+            pageBuilder: (context, state) => ReederPage(key: state.pageKey,
+                child: UsagePage(reading: state.uri.queryParameters['reading'] == '1')),
           ),
           GoRoute(
             path: 'history',

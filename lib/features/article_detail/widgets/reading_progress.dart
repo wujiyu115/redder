@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../history/usage_meter.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/reeder_toast.dart';
+import 'auto_scroll_bar.dart';
 import '../reading_layout.dart';
 import '../reading_store.dart';
 
@@ -19,6 +22,7 @@ class ReadingProgress extends ConsumerStatefulWidget {
       required this.article,
       required this.controller,
       this.finding = false,
+      this.fullscreen = false,
       this.layout,
       this.followSpeech = false,
       this.mode = ReadingProgressMode.bar,
@@ -28,6 +32,7 @@ class ReadingProgress extends ConsumerStatefulWidget {
   final FeedItem article;
   final ScrollController controller;
   final bool finding;
+  final bool fullscreen;
   final ReadingLayout? layout;
   final bool followSpeech;
   final ReadingProgressMode mode;
@@ -36,10 +41,10 @@ class ReadingProgress extends ConsumerStatefulWidget {
   final Widget child;
 
   @override
-  ConsumerState<ReadingProgress> createState() => _ReadingProgressState();
+  ConsumerState<ReadingProgress> createState() => ReadingProgressState();
 }
 
-class _ReadingProgressState extends ConsumerState<ReadingProgress>
+class ReadingProgressState extends ConsumerState<ReadingProgress>
     with WidgetsBindingObserver {
   late final _meter = ref.read(usageMeterProvider);
   bool _current = false;
@@ -63,8 +68,79 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
     if (_current && _resumed) {
       _meter.start(this, widget.article.accountId, widget.article.feedId);
     } else {
+      _pauseScroll();
       unawaited(_meter.stop(this));
     }
+  }
+
+  bool _showControls = false;
+  bool _running = false;
+  int _run = 0;
+
+  Future<void> _keepAwake(bool active) async {
+    try {
+      await WakelockPlus.toggle(enable: active);
+    } catch (error) {
+      _log.error('Cannot change screen wake lock', error: error);
+    }
+  }
+
+  Future<void> startAutoScroll() async {
+    if (!_current ||
+        !_resumed ||
+        !widget.controller.hasClients ||
+        widget.followSpeech) {
+      return;
+    }
+    final pos = widget.controller.position;
+    if (!pos.hasContentDimensions || !pos.extentAfter.isFinite) return;
+    if (pos.extentAfter <= 1) {
+      stopAutoScroll();
+      ReederToast.show(context, AppLocalizations.of(context)!.scrollEnd);
+      return;
+    }
+    final run = ++_run;
+    if (!_running) unawaited(_keepAwake(true));
+    setState(() => _running = _showControls = true);
+    final layout = widget.layout ?? const ReadingLayout();
+    // At 100% a line takes just over two seconds, independent of type size.
+    final rate = layout.fontSize *
+        layout.lineHeight *
+        .45 *
+        ref.read(autoScrollSpeedProvider) /
+        100;
+    _reflow = null;
+    _touched = _userScroll = true;
+    final target = pos.maxScrollExtent;
+    await pos.animateTo(target,
+        duration:
+            Duration(milliseconds: (1000 * pos.extentAfter / rate).ceil()),
+        curve: Curves.linear);
+    if (!mounted || run != _run || !widget.controller.hasClients) return;
+    // A lazy article can grow as new blocks and images enter the viewport.
+    if (pos.extentAfter <= 1) {
+      stopAutoScroll();
+    } else if ((target - pos.pixels).abs() <= 1) {
+      await startAutoScroll();
+    } else {
+      _pauseScroll();
+    }
+  }
+
+  void _pauseScroll() {
+    if (!_running) return;
+    _run++;
+    setState(() => _running = false);
+    unawaited(_keepAwake(false));
+    if (widget.controller.hasClients &&
+        widget.controller.position.isScrollingNotifier.value) {
+      widget.controller.jumpTo(widget.controller.offset);
+    }
+  }
+
+  void stopAutoScroll() {
+    _pauseScroll();
+    if (_showControls) setState(() => _showControls = false);
   }
 
   static const _log = AppLogger('ReadingProgress');
@@ -101,6 +177,11 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
   @override
   void didUpdateWidget(ReadingProgress oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.followSpeech || oldWidget.readerView != widget.readerView) {
+      stopAutoScroll();
+    } else if (oldWidget.layout != widget.layout) {
+      _pauseScroll();
+    }
     if (oldWidget.finding != widget.finding || widget.followSpeech) {
       _reflow = null;
     }
@@ -131,6 +212,7 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
 
   @override
   void dispose() {
+    if (_running) unawaited(_keepAwake(false));
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_meter.stop(this));
     _fraction.dispose();
@@ -332,8 +414,32 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
           return false;
         },
         child: NotificationListener<ScrollNotification>(
-            onNotification: _onScroll, child: widget.child),
+            onNotification: _onScroll,
+            child: Listener(
+              onPointerDown: _running ? (_) => _pauseScroll() : null,
+              onPointerSignal: _running ? (_) => _pauseScroll() : null,
+              child: widget.child,
+            )),
       ),
+      if (_showControls)
+        Positioned(
+          bottom:
+              (widget.fullscreen ? MediaQuery.paddingOf(context).bottom : 0) +
+                  (widget.mode == ReadingProgressMode.time ? 36 : 14),
+          left: 8,
+          right: 8,
+          child: Center(
+              child: AutoScrollBar(
+            running: _running,
+            speed: ref.watch(autoScrollSpeedProvider),
+            onChange: (speed) {
+              ref.read(autoScrollSpeedProvider.notifier).state = speed;
+              if (_running) startAutoScroll();
+            },
+            onToggle: _running ? _pauseScroll : startAutoScroll,
+            onClose: stopAutoScroll,
+          )),
+        ),
       if (!_short && widget.mode != ReadingProgressMode.hidden)
         Positioned(
           bottom: 0,

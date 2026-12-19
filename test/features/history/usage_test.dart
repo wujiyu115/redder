@@ -7,6 +7,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/podcast_service.dart';
+import 'package:reeder/features/history/reading_stats.dart';
 import 'package:reeder/features/history/usage_meter.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
 import 'package:reeder/features/source_list/source_list_page.dart';
@@ -90,6 +91,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Title'), findsOneWidget);
   });
+  test('reading buckets include leap day, use Monday and exclude future days',
+      () {
+    final today = DateTime.utc(2024, 2, 29);
+    final daily = {
+      DateTime.utc(2023, 12, 31): 1000,
+      DateTime.utc(2024, 1, 1): 2000,
+      DateTime.utc(2024, 2, 25): 3000,
+      today: 4000,
+      DateTime.utc(2024, 3, 1): 5000
+    };
+    final week = ReadingPeriod(StatsPeriod.week, today, today, daily);
+    expect(week.values, [0, 0, 0, 4000, 0, 0, 0]);
+    expect(week.average, 1000);
+    final month = ReadingPeriod(StatsPeriod.month, today, today, daily);
+    expect(month.values.length, 29);
+    expect(month.total, 7000);
+    expect(month.active, 2);
+    expect(month.shift(1), DateTime.utc(2024, 3));
+    final year = ReadingPeriod(StatsPeriod.year, today, today, daily);
+    expect(year.elapsed, 60);
+    expect(year.values.take(3), [2000, 7000, 0]);
+    expect(year.average, 150);
+    expect(year.shift(-1), DateTime.utc(2023));
+  });
+
+  testWidgets(
+      'article opens this account’s calendar with current time flushed and no listening time',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await db.customStatement(
+        "INSERT INTO usage_totals(scope,feed_id,day,read_ms,listen_ms) VALUES (0,1,'2026-12-06',60000,0),(0,1,'2026-12-13',0,900000),(7,1,'2026-12-13',700000,0)");
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    final t = AppLocalizations.of(tester.element(find.byType(SourceListPage)))!;
+    final router = container.read(appRouterProvider);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    router.push('/timeline/articles/article/1');
+    await tester.pumpAndSettle();
+    now = now.add(const Duration(seconds: 3));
+    await tester.tap(find.text(t.readingTools));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(t.readingStats));
+    await tester.pumpAndSettle();
+    expect(find.text(t.statsSeconds(3)), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel(t.statsPrevious).first);
+    await tester.pumpAndSettle();
+    expect(find.text(t.statsMinutes(1)), findsOneWidget);
+    await tester.tap(find.text(t.statsMonth));
+    await tester.pumpAndSettle();
+    expect(find.textContaining(t.statsActiveDays(2)), findsOneWidget);
+    await tester.tap(find.text(t.statsYear));
+    await tester.pumpAndSettle();
+    expect(find.text(t.statsMinutes(1)), findsOneWidget);
+    now = now.add(const Duration(minutes: 10));
+    await tester.tap(find.bySemanticsLabel(t.usageStats));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('0:03'), findsOneWidget);
+    expect(find.textContaining('15:00'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('speed, seeking and paused time do not inflate listening time',
       (tester) async {
     final controller = container.read(podcastControllerProvider.notifier);

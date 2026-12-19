@@ -77,6 +77,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
 
 class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   final _bodyKey = GlobalKey();
+  final _progress = GlobalKey<ReadingProgressState>();
   ReadingLayout? _preview;
 
   void _showLayout() => showReadingLayout(context, ref,
@@ -113,6 +114,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   void _toggleFind() {
+    _progress.currentState?.stopAutoScroll();
     if (_query == null) unawaited(_narration?.stopArticle(widget.articleId));
     _debounce?.cancel();
     _findController.clear();
@@ -155,6 +157,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   Narration? _narration;
 
   Future<void> _readAloud(String content) async {
+    _progress.currentState?.stopAutoScroll();
     final speech = ref.read(narrationProvider.notifier);
     _narration = speech;
     if (ref.read(narrationProvider)?.id == widget.articleId) {
@@ -220,6 +223,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final readerLoading = readerActive &&
         (detailState.valueOrNull?.isReaderLoading ?? false);
 
+    Widget fullscreenButton(String label, IconData icon, VoidCallback onPressed) =>
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.cardBackgroundColor,
+            shape: BoxShape.circle,
+            border: Border.all(color: theme.separatorColor),
+          ),
+          child: ReederButton.icon(
+            label: label,
+            icon: Icon(icon, color: theme.accentColor),
+            onPressed: onPressed,
+          ),
+        );
+
     return PopScope<Object?>(
       canPop: !_isFullscreen,
       onPopInvokedWithResult: (didPop, _) {
@@ -254,18 +271,16 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           minimum: const EdgeInsets.all(AppDimensions.spacingS),
                           child: Align(
                             alignment: Alignment.topRight,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.cardBackgroundColor,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: theme.separatorColor),
-                              ),
-                              child: ReederButton.icon(
-                                label: AppLocalizations.of(context)!.exitFullscreen,
-                                icon: Icon(CupertinoIcons.fullscreen_exit, color: theme.accentColor),
-                                onPressed: _toggleFullscreen,
-                              ),
-                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              if (!narrating && _query == null && !readerLoading &&
+                                  detailState.valueOrNull != null &&
+                                  resolveMediaKind(detailState.requireValue.article) == MediaKind.article)
+                                fullscreenButton(AppLocalizations.of(context)!.autoScroll,
+                                    CupertinoIcons.arrow_down_circle,
+                                    () => _progress.currentState?.startAutoScroll()),
+                              fullscreenButton(AppLocalizations.of(context)!.exitFullscreen,
+                                  CupertinoIcons.fullscreen_exit, _toggleFullscreen),
+                            ]),
                           ),
                         ),
                 )
@@ -547,6 +562,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 if (resolveMediaKind(state.article) != MediaKind.article) return interactive;
                 return ReederTheme(data: contentTheme, child: Stack(fit: StackFit.expand, children: [
                   ReadingProgress(
+                    key: _progress,
+                    fullscreen: _isFullscreen,
                     layout: layout,
                     followSpeech: speech?.follow ?? false,
                     mode: _isFullscreen ? ReadingProgressMode.hidden : layout!.progress,
@@ -579,6 +596,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           onOpenOriginal: openOriginal,
           readingAloud: readingAloud,
           onReadAloud: canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
+          onAutoScroll: canRead && !state.isReaderLoading ? () => _progress.currentState?.startAutoScroll() : null,
+          onReadingStats: article ? () => context.push('/usage?reading=1') : null,
           onLayout: article && _compactTools ? _showLayout : null,
           onChooseVoice: canRead ? () => showVoices(context, ref) : null,
           isStarred: state.article.isStarred,

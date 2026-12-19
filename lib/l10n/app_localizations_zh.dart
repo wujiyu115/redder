@@ -238,6 +238,82 @@ class AppLocalizationsZh extends AppLocalizations {
   String get voiceUnavailable => '无法朗读，请检查系统语音设置';
 
   @override
+  String get readingStats => '阅读统计';
+
+  @override
+  String get autoScroll => '自动滚动';
+
+  @override
+  String get slowerScroll => '降低滚动速度';
+
+  @override
+  String get fasterScroll => '提高滚动速度';
+
+  @override
+  String get pauseScroll => '暂停滚动';
+
+  @override
+  String get resumeScroll => '继续滚动';
+
+  @override
+  String get stopScroll => '关闭自动滚动';
+
+  @override
+  String get scrollEnd => '已到文末';
+
+  @override
+  String get statsWeek => '周';
+
+  @override
+  String get statsMonth => '月';
+
+  @override
+  String get statsYear => '年';
+
+  @override
+  String get statsPrevious => '上一时段';
+
+  @override
+  String get statsNext => '下一时段';
+
+  @override
+  String statsAverage(Object time) {
+    return '日均 $time';
+  }
+
+  @override
+  String statsActiveDays(num count) {
+    return '阅读 $count 天';
+  }
+
+  @override
+  String get statsActivity => '阅读日历';
+
+  @override
+  String get statsLess => '少';
+
+  @override
+  String get statsMore => '多';
+
+  @override
+  String statsHours(Object hours, Object minutes) {
+    return '$hours 小时 $minutes 分钟';
+  }
+
+  @override
+  String statsMinutes(Object minutes) {
+    return '$minutes 分钟';
+  }
+
+  @override
+  String statsSeconds(Object seconds) {
+    return '$seconds 秒';
+  }
+
+  @override
+  String get statsHint => '统计当前账号在前台查看文章的时间，含自动滚动。播客收听时长可在读听统计中查看。';
+
+  @override
   String get usageStats => '读听统计';
 
   @override

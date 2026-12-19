@@ -542,6 +542,138 @@ abstract class AppLocalizations {
   /// **'Cannot read aloud. Check system voices.'**
   String get voiceUnavailable;
 
+  /// No description provided for @readingStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading stats'**
+  String get readingStats;
+
+  /// No description provided for @autoScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-scroll'**
+  String get autoScroll;
+
+  /// No description provided for @slowerScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll slower'**
+  String get slowerScroll;
+
+  /// No description provided for @fasterScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll faster'**
+  String get fasterScroll;
+
+  /// No description provided for @pauseScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause scrolling'**
+  String get pauseScroll;
+
+  /// No description provided for @resumeScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume scrolling'**
+  String get resumeScroll;
+
+  /// No description provided for @stopScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop auto-scroll'**
+  String get stopScroll;
+
+  /// No description provided for @scrollEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End of article'**
+  String get scrollEnd;
+
+  /// No description provided for @statsWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get statsWeek;
+
+  /// No description provided for @statsMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get statsMonth;
+
+  /// No description provided for @statsYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get statsYear;
+
+  /// No description provided for @statsPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get statsPrevious;
+
+  /// No description provided for @statsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next period'**
+  String get statsNext;
+
+  /// No description provided for @statsAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily avg. {time}'**
+  String statsAverage(Object time);
+
+  /// No description provided for @statsActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 reading day} other{{count} reading days}}'**
+  String statsActiveDays(num count);
+
+  /// No description provided for @statsActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading calendar'**
+  String get statsActivity;
+
+  /// No description provided for @statsLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get statsLess;
+
+  /// No description provided for @statsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get statsMore;
+
+  /// No description provided for @statsHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hr {minutes} min'**
+  String statsHours(Object hours, Object minutes);
+
+  /// No description provided for @statsMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String statsMinutes(Object minutes);
+
+  /// No description provided for @statsSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} sec'**
+  String statsSeconds(Object seconds);
+
+  /// No description provided for @statsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Time spent viewing articles in the foreground on this account, including auto-scroll. See Reading & listening for podcasts.'**
+  String get statsHint;
+
   /// No description provided for @usageStats.
   ///
   /// In en, this message translates to:
