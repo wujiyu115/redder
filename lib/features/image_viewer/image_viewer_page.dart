@@ -20,6 +20,9 @@ class ImageViewerPage extends ConsumerStatefulWidget {
   /// List of image URLs to display.
   final List<String> imageUrls;
 
+  /// Optional captions aligned with [imageUrls].
+  final List<String?> imageCaptions;
+
   /// Index of the initially displayed image.
   final int initialIndex;
 
@@ -30,6 +33,7 @@ class ImageViewerPage extends ConsumerStatefulWidget {
     super.key,
     required this.imageUrls,
     this.initialIndex = 0,
+    this.imageCaptions = const [],
     this.heroTag,
   });
 
@@ -98,6 +102,9 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
       setState(() => _isZoomed = isZoomed);
     }
   }
+
+  String _captionAt(int index) =>
+      index < widget.imageCaptions.length ? widget.imageCaptions[index] ?? '' : '';
 
   void _toggleGrid() => setState(() => _gridMode = !_gridMode);
 
@@ -273,6 +280,26 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
               ),
             ),
           ),
+
+          // Current image caption
+          if (_captionAt(_currentIndex).isNotEmpty)
+            Positioned(
+              left: AppDimensions.spacing,
+              right: AppDimensions.spacing,
+              bottom: mediaQuery.padding.bottom + AppDimensions.spacingL + 18,
+              child: FadeTransition(
+                opacity: _uiOpacity,
+                child: Text(
+                  _captionAt(_currentIndex),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFFFFFFFF),
+                    fontSize: 13,
+                    shadows: [Shadow(blurRadius: 3, color: Color(0xFF000000))],
+                  ),
+                ),
+              ),
+            ),
 
           // Bottom page dots
           if (widget.imageUrls.length > 1)

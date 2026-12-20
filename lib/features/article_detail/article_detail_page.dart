@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html;
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
@@ -814,10 +816,15 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         : state.displayContent;
 
     final imageUrls = _extractImageUrls(content);
+    final imageCaptions = _extractImageCaptions(content);
 
     // If tapped image is not in the list, add it
     if (!imageUrls.contains(tappedImageUrl)) {
       imageUrls.insert(0, tappedImageUrl);
+      imageCaptions.insert(0, '');
+    }
+    while (imageCaptions.length < imageUrls.length) {
+      imageCaptions.add('');
     }
 
     final initialIndex = imageUrls.indexOf(tappedImageUrl);
@@ -830,6 +837,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             opacity: animation,
             child: ImageViewerPage(
               imageUrls: imageUrls,
+              imageCaptions: imageCaptions,
               initialIndex: initialIndex >= 0 ? initialIndex : 0,
               heroTag: 'image_$tappedImageUrl',
             ),
@@ -839,6 +847,22 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         reverseTransitionDuration: AppDurations.imageZoom,
       ),
     );
+  }
+
+  List<String> _extractImageCaptions(String htmlContent) {
+    final fragment = html.parseFragment(htmlContent);
+    return fragment.querySelectorAll('img').map<String>((image) {
+      dom.Element? figure;
+      dom.Node? node = image.parentNode;
+      while (node != null) {
+        if (node is dom.Element && node.localName == 'figure') {
+          figure = node;
+          break;
+        }
+        node = node.parentNode;
+      }
+      return figure?.querySelector('figcaption')?.text.trim() ?? '';
+    }).toList();
   }
 
   /// Extracts all image URLs from HTML content.
