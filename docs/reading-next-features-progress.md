@@ -42,7 +42,7 @@
 | REX-11 | 自定义字体导入 | 待验收 | `custom_font.dart`, `reading_layout.dart`, `reading_settings_page.dart` | 排版和设置页回归通过 | 待做 Android/iOS 真机字体回退、重启恢复和损坏字体短测 | 支持选择 TTF/OTF，复制到应用私有目录并通过 `FontLoader` 注册，阅读排版保存字体路径并保留系统回退 |
 | REX-12 | 每日回顾 | 待验收 | `daily_review_page.dart`, `excerpts.dart` | 使用现有摘录和私人笔记数据，阅读统计回归通过 | 待做账号切换和跨日边界短测 | 新增每日回顾页面，按当前账号显示当天划线和私人笔记，点击可返回文章 |
 | REX-13 | 摘录分享卡片 | 待验收 | `excerpt_share_card.dart`, `excerpts_page.dart` | 复用当前账号摘录列表和 Markdown 导出，PNG 生成逻辑已接入 | 待做 Android/iOS 系统分享短测和长文本裁切验证 | 生成包含标题、来源、摘录和私人笔记的 PNG 卡片，分享前写入临时目录并自动清理 |
-| REX-14 | WebDAV 备份 | 候选 | — | — | — | 需要明确服务地址、鉴权和加密边界 |
+| REX-14 | WebDAV 备份 | 待验收 | `webdav_backup.dart`, `webdav_backup_page.dart`, `data_settings_page.dart`, `app_router.dart` | `test/data/services/webdav_backup_test.dart` 通过，覆盖当前账号过滤、恢复和密码排除 | 待做真实 WebDAV 服务、断网、超时和大库短测 | 使用 HTTPS WebDAV 上传 JSON 备份，凭据存系统安全存储。备份包含当前账号及本地阅读数据，不包含密码、同步队列、图片/音频缓存。恢复前确认并只覆盖当前账号范围 |
 | REX-15 | 系统分享接收和桌面入口 | 候选 | — | — | — | 需要分别验证 iOS 与 Android |
 
 ## 性能基准执行记录

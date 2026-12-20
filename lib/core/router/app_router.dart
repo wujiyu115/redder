@@ -15,6 +15,7 @@ import '../../features/settings/about_page.dart';
 import '../../features/settings/licenses_page.dart';
 import '../../features/settings/privacy_policy_page.dart';
 import '../../features/settings/timeline_settings_page.dart';
+import '../../features/settings/webdav_backup_page.dart';
 import '../../features/settings/accounts_page.dart';
 import '../../features/settings/add_account_page.dart';
 import '../../features/settings/service_login_page.dart';
@@ -164,6 +165,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ),
               ),
               GoRoute(
+                path: 'webdav',
+                name: 'webDavBackup',
+                pageBuilder: (context, state) => ReederPage(
+                  key: state.pageKey,
+                  child: const WebDavBackupPage(),
+                ),
+              ),
+              GoRoute(
                 path: 'timeline',
                 name: 'timelineSettings',
                 pageBuilder: (context, state) => ReederPage(
@@ -193,7 +202,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     pageBuilder: (context, state) => ReederPage(
                       key: state.pageKey,
                       child: ServiceLoginPage(
-                        serviceType: state.pathParameters['serviceType'] ?? 'feedbin',
+                        serviceType:
+                            state.pathParameters['serviceType'] ?? 'feedbin',
                       ),
                     ),
                   ),
@@ -217,7 +227,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'notes',
-            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage(notesOnly: true)),
+            pageBuilder: (context, state) => ReederPage(
+                key: state.pageKey, child: const ExcerptsPage(notesOnly: true)),
           ),
           GoRoute(
             path: 'daily-review',
@@ -229,7 +240,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'excerpts',
-            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage()),
+            pageBuilder: (context, state) =>
+                ReederPage(key: state.pageKey, child: const ExcerptsPage()),
           ),
           GoRoute(
             path: 'narration-queue',
@@ -241,8 +253,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'usage',
-            pageBuilder: (context, state) => ReederPage(key: state.pageKey,
-                child: UsagePage(reading: state.uri.queryParameters['reading'] == '1')),
+            pageBuilder: (context, state) => ReederPage(
+                key: state.pageKey,
+                child: UsagePage(
+                    reading: state.uri.queryParameters['reading'] == '1')),
           ),
           GoRoute(
             path: 'history',
@@ -294,7 +308,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: 'episode-queue',
-            pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const QueuePage()),
+            pageBuilder: (context, state) =>
+                ReederPage(key: state.pageKey, child: const QueuePage()),
           ),
           GoRoute(
             path: 'podcast-player',

@@ -684,6 +684,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importOpmlDesc => '从 OPML 文件导入订阅';
 
   @override
+  String get webDavBackup => 'WebDAV 备份';
+
+  @override
+  String get webDavBackupDesc => '备份阅读数据和进度';
+
+  @override
+  String get webDavConnection => 'WebDAV 连接';
+
+  @override
+  String get webDavUrl => 'WebDAV 地址';
+
+  @override
+  String get webDavUsername => '用户名（可选）';
+
+  @override
+  String get webDavPassword => '密码（可选）';
+
+  @override
+  String get webDavActions => '备份与恢复';
+
+  @override
+  String get webDavBackupNow => '立即备份';
+
+  @override
+  String get webDavBackupHint => '上传当前账号和本地数据';
+
+  @override
+  String get webDavRestore => '恢复备份';
+
+  @override
+  String get webDavRestoreHint => '覆盖当前账号和本地数据';
+
+  @override
+  String get webDavRestoreConfirm => '恢复会覆盖当前账号和本地阅读数据，是否继续？';
+
+  @override
+  String get webDavPrivacy =>
+      '备份不包含 WebDAV 密码、同步队列或图片/音频缓存。请使用 HTTPS WebDAV，备份正文和私人笔记会以 JSON 形式存放在服务端。';
+
+  @override
+  String get webDavInvalidUrl => '请输入有效的 WebDAV 地址';
+
+  @override
+  String get webDavDone => 'WebDAV 操作完成';
+
+  @override
   String get exportOpml => '导出 OPML';
 
   @override

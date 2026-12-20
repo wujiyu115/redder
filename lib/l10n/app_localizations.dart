@@ -1382,6 +1382,96 @@ abstract class AppLocalizations {
   /// **'Import subscriptions from an OPML file'**
   String get importOpmlDesc;
 
+  /// No description provided for @webDavBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV backup'**
+  String get webDavBackup;
+
+  /// No description provided for @webDavBackupDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up reading data and progress'**
+  String get webDavBackupDesc;
+
+  /// No description provided for @webDavConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV connection'**
+  String get webDavConnection;
+
+  /// No description provided for @webDavUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV URL'**
+  String get webDavUrl;
+
+  /// No description provided for @webDavUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username (optional)'**
+  String get webDavUsername;
+
+  /// No description provided for @webDavPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (optional)'**
+  String get webDavPassword;
+
+  /// No description provided for @webDavActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup and restore'**
+  String get webDavActions;
+
+  /// No description provided for @webDavBackupNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up now'**
+  String get webDavBackupNow;
+
+  /// No description provided for @webDavBackupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload the current account and local data'**
+  String get webDavBackupHint;
+
+  /// No description provided for @webDavRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore backup'**
+  String get webDavRestore;
+
+  /// No description provided for @webDavRestoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the current account and local data'**
+  String get webDavRestoreHint;
+
+  /// No description provided for @webDavRestoreConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring will replace the current account and local reading data. Continue?'**
+  String get webDavRestoreConfirm;
+
+  /// No description provided for @webDavPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup excludes the WebDAV password, sync queue, and image/audio caches. Use HTTPS WebDAV. Article content and private notes are stored as JSON on the server.'**
+  String get webDavPrivacy;
+
+  /// No description provided for @webDavInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid WebDAV URL'**
+  String get webDavInvalidUrl;
+
+  /// No description provided for @webDavDone.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV operation completed'**
+  String get webDavDone;
+
   /// No description provided for @exportOpml.
   ///
   /// In en, this message translates to:

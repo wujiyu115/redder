@@ -176,6 +176,12 @@ class DataSettingsPage extends ConsumerWidget {
                   onTap: () => _importOpml(context, ref),
                 ),
                 ReederListTile(
+                  title: l10n.webDavBackup,
+                  subtitle: l10n.webDavBackupDesc,
+                  showDisclosure: true,
+                  onTap: () => context.push('/settings/data/webdav'),
+                ),
+                ReederListTile(
                   title: l10n.exportOpml,
                   subtitle: l10n.exportOpmlDesc,
                   showDisclosure: true,

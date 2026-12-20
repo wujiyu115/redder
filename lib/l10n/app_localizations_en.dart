@@ -707,6 +707,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importOpmlDesc => 'Import subscriptions from an OPML file';
 
   @override
+  String get webDavBackup => 'WebDAV backup';
+
+  @override
+  String get webDavBackupDesc => 'Back up reading data and progress';
+
+  @override
+  String get webDavConnection => 'WebDAV connection';
+
+  @override
+  String get webDavUrl => 'WebDAV URL';
+
+  @override
+  String get webDavUsername => 'Username (optional)';
+
+  @override
+  String get webDavPassword => 'Password (optional)';
+
+  @override
+  String get webDavActions => 'Backup and restore';
+
+  @override
+  String get webDavBackupNow => 'Back up now';
+
+  @override
+  String get webDavBackupHint => 'Upload the current account and local data';
+
+  @override
+  String get webDavRestore => 'Restore backup';
+
+  @override
+  String get webDavRestoreHint => 'Replace the current account and local data';
+
+  @override
+  String get webDavRestoreConfirm =>
+      'Restoring will replace the current account and local reading data. Continue?';
+
+  @override
+  String get webDavPrivacy =>
+      'The backup excludes the WebDAV password, sync queue, and image/audio caches. Use HTTPS WebDAV. Article content and private notes are stored as JSON on the server.';
+
+  @override
+  String get webDavInvalidUrl => 'Enter a valid WebDAV URL';
+
+  @override
+  String get webDavDone => 'WebDAV operation completed';
+
+  @override
   String get exportOpml => 'Export OPML';
 
   @override
