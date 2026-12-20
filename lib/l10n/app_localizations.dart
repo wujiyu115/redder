@@ -842,6 +842,12 @@ abstract class AppLocalizations {
   /// **'Save offline'**
   String get saveOffline;
 
+  /// No description provided for @addNarrationQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to narration queue'**
+  String get addNarrationQueue;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

@@ -789,6 +789,18 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             onLayout: article && _compactTools ? _showLayout : null,
             onReadFromCurrent: canRead ? () => _readFromCurrent(content) : null,
           onChooseVoice: canRead ? () => showVoices(context, ref) : null,
+            onAddNarrationQueue: article
+                ? () async {
+                    await ref
+                        .read(articleDetailControllerProvider(
+                            (widget.articleId, widget.timelineId)).notifier)
+                        .addToNarrationQueue();
+                    if (context.mounted) {
+                      ReederToast.show(
+                          context, AppLocalizations.of(context)!.addNarrationQueue);
+                    }
+                  }
+                : null,
             isStarred: state.article.isStarred,
             isRead: state.article.isRead,
             tagStates: state.tagStates,

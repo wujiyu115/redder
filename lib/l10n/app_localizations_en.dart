@@ -415,6 +415,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveOffline => 'Save offline';
 
   @override
+  String get addNarrationQueue => 'Add to narration queue';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override

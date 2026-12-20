@@ -18,6 +18,7 @@ import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
+import 'narration_queue.dart';
 import '../article_list/article_list_controller.dart';
 import '../source_list/source_list_controller.dart';
 
@@ -305,6 +306,11 @@ class ArticleDetailController
     if (mounted) {
       _ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
     }
+  }
+
+  Future<void> addToNarrationQueue() async {
+    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
+    await NarrationQueue.add(account, articleId);
   }
 
   /// Shares the article URL.

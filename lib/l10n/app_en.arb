@@ -133,6 +133,7 @@
   "swipeActionDone": "Swipe action completed",
   "undo": "Undo",
   "saveOffline": "Save offline",
+  "addNarrationQueue": "Add to narration queue",
   "hideReadArticles": "Hide Read Articles",
   "hideReadArticlesDesc": "Remove articles from the timeline once they are read",
   "sortOrder": "Sort Order",

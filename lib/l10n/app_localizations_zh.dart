@@ -398,6 +398,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveOffline => '保存离线';
 
   @override
+  String get addNarrationQueue => '加入朗读队列';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override

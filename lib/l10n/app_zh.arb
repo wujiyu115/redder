@@ -127,6 +127,7 @@
   "swipeActionDone": "滑动操作已完成",
   "undo": "撤销",
   "saveOffline": "保存离线",
+  "addNarrationQueue": "加入朗读队列",
   "hideReadArticles": "隐藏已读文章",
   "hideReadArticlesDesc": "文章读完后从时间线中移除",
   "sortOrder": "排序方式",
