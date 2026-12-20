@@ -19,10 +19,10 @@
 
 | ID | 交付项 | 状态 | 代码 | 功能测试 | 性能验证 | 备注 |
 |---|---|---|---|---|---|---|
-| REX-01 | 智能文章目录 | 开发中 | `article_outline.dart`, `article_outline_sheet.dart`, `article_detail_page.dart` | `test/features/article_detail/article_outline_test.dart` 2 项通过 | 待做 Android Release 目录打开和锚点跳转短测 | 已支持 H1～H6、层级缩进、稳定锚点和无标题时隐藏入口 |
+| REX-01 | 智能文章目录 | 待验收 | `article_outline.dart`, `article_outline_sheet.dart`, `article_detail_page.dart` | `test/features/article_detail/article_outline_test.dart` 2 项通过 | 待做 Android Release 目录打开和锚点跳转短测 | 已支持 H1～H6、层级缩进、稳定锚点和无标题时隐藏入口 |
 | REX-02 | 从当前位置开始朗读 | 待验收 | `narration.dart`, `article_detail_page.dart`, `reading_progress.dart`, `article_action_bar.dart` | 起始句、中文混排、现有朗读专项通过 | 待做 Android Release 当前段落触发和 Edge 缓存短测 | 已支持从当前可见段落匹配句子，从指定句开始朗读 |
-| REX-03 | 多图画廊模式 | 开发中 | `image_viewer_page.dart`, `article_detail_page.dart` | `scrolling_test.dart`、`image_viewer_test.dart` 已覆盖网格入口、滑动和图注显示 | 待做真实 48 图冷、热缓存请求短测 | 在现有图片查看器增加缩略图网格和当前图片图注，保持文章图片顺序 |
-| REX-04 | 自定义滑动操作 | 开发中 | `swipe_action.dart`, `article_list_page.dart`, `timeline_settings_page.dart`, `app_settings.dart`, `reeder_toast.dart` | `swipe_action_test.dart`、设置与迁移专项通过，支持撤销提示 | 待做 Android Release 真实滑动和撤销提示短测 | 左右方向可分别配置为已读、收藏、稍后阅读或关闭，动作复用现有账号范围和同步逻辑，完成后提供撤销 |
+| REX-03 | 多图画廊模式 | 待验收 | `image_viewer_page.dart`, `article_detail_page.dart` | `scrolling_test.dart`、`image_viewer_test.dart` 已覆盖网格入口、滑动和图注显示 | 待做真实 48 图冷、热缓存请求短测 | 在现有图片查看器增加缩略图网格和当前图片图注，保持文章图片顺序 |
+| REX-04 | 自定义滑动操作 | 待验收 | `swipe_action.dart`, `article_list_page.dart`, `timeline_settings_page.dart`, `app_settings.dart`, `reeder_toast.dart` | `swipe_action_test.dart`、设置与迁移专项通过，支持撤销提示 | 待做 Android Release 真实滑动和撤销提示短测 | 左右方向可分别配置为已读、收藏、稍后阅读或关闭，动作复用现有账号范围和同步逻辑，完成后提供撤销 |
 
 ## P1 · 离线和连续消费
 
@@ -31,17 +31,17 @@
 | REX-05 | 文章完整离线包 | 开发中 | `article_detail_controller.dart`, `article_action_bar.dart` | 复用正文缓存和图片缓存，文章控制器专项通过 | 待补断网打开、图片缺失重试和存储容量短测 | 文章页新增保存离线入口，正文写入 `article_cache`，图片写入现有图片缓存，离线列表自动可见 |
 | REX-06 | 朗读队列 | 开发中 | `narration_queue.dart`, `narration_queue_page.dart`, `article_detail_controller.dart`, `article_action_bar.dart` | 文章控制器、朗读专项通过，支持队列页面、排序、移除和清空 | 待补连续朗读和 Android Release 页面短测 | 使用 `home_entries` 按账号持久化文章 ID，文章页可加入队列并打开队列页面，排序不改变播客队列 |
 | REX-07 | 朗读净化规则 | 待验收 | `narration_document.dart` | `narration_test.dart` 已覆盖代码节点、独立网址和版权段跳过，原有隐藏节点和媒体节点测试继续通过 | 待做 Edge TTS 真实净化短测 | 只改变朗读文本，保留原文 HTML、搜索、划线、笔记和朗读高亮偏移 |
-| REX-08 | 阅读报告增强 | 开发中 | `usage_meter.dart`, `usage_page.dart`, `reading_report_card.dart` | `usage_test.dart` 通过，新增完成文章、阅读字数、活跃天数和主要订阅源摘要 | 待补真实 365 天查询和账号切换短测 | 统计摘要基于阅读历史和前台阅读数据，不直接把批量已读计入完成数 |
-| REX-09 | 订阅源健康 | 开发中 | `feed_health.dart`, `feed_health_page.dart`, `settings_page.dart` | `feed_health_test.dart`、设置页专项通过 | 待做多账号和长时间无数据短测 | 使用本地最近抓取时间、文章数量和最新文章时间标记正常、长期未抓取或数据不足，不推断服务端故障 |
+| REX-08 | 阅读报告增强 | 待验收 | `usage_meter.dart`, `usage_page.dart`, `reading_report_card.dart` | `usage_test.dart` 通过，新增完成文章、阅读字数、活跃天数和主要订阅源摘要 | 待补真实 365 天查询和账号切换短测 | 统计摘要基于阅读历史和前台阅读数据，不直接把批量已读计入完成数 |
+| REX-09 | 订阅源健康 | 待验收 | `feed_health.dart`, `feed_health_page.dart`, `settings_page.dart` | `feed_health_test.dart`、设置页专项通过 | 待做多账号和长时间无数据短测 | 使用本地最近抓取时间、文章数量和最新文章时间标记正常、长期未抓取或数据不足，不推断服务端故障 |
 
 ## P2 · 知识沉淀和系统集成
 
 | ID | 交付项 | 状态 | 代码 | 功能测试 | 性能验证 | 备注 |
 |---|---|---|---|---|---|---|
-| REX-10 | 阅读标尺和段落聚焦 | 开发中 | `reading_focus_overlay.dart`, `article_detail_page.dart`, `article_action_bar.dart` | 文章阅读回归通过，标尺作为阅读工具叠加层实现 | 待做不同主题、横屏和真实触摸短测 | 从更多操作打开低对比度阅读标尺，弱化上下文并保留原有滚动、搜索、划线和自动滚动 |
-| REX-11 | 自定义字体导入 | 开发中 | `custom_font.dart`, `reading_layout.dart`, `reading_settings_page.dart` | 排版和设置页回归通过 | 待做 Android/iOS 真机字体回退、重启恢复和损坏字体短测 | 支持选择 TTF/OTF，复制到应用私有目录并通过 `FontLoader` 注册，阅读排版保存字体路径并保留系统回退 |
-| REX-12 | 每日回顾 | 开发中 | `daily_review_page.dart`, `excerpts.dart` | 使用现有摘录和私人笔记数据，阅读统计回归通过 | 待做账号切换和跨日边界短测 | 新增每日回顾页面，按当前账号显示当天划线和私人笔记，点击可返回文章 |
-| REX-13 | 摘录分享卡片 | 开发中 | `excerpt_share_card.dart`, `excerpts_page.dart` | 复用当前账号摘录列表和 Markdown 导出，PNG 生成逻辑已接入 | 待做 Android/iOS 系统分享短测和长文本裁切验证 | 生成包含标题、来源、摘录和私人笔记的 PNG 卡片，分享前写入临时目录并自动清理 |
+| REX-10 | 阅读标尺和段落聚焦 | 待验收 | `reading_focus_overlay.dart`, `article_detail_page.dart`, `article_action_bar.dart` | 文章阅读回归通过，标尺作为阅读工具叠加层实现 | 待做不同主题、横屏和真实触摸短测 | 从更多操作打开低对比度阅读标尺，弱化上下文并保留原有滚动、搜索、划线和自动滚动 |
+| REX-11 | 自定义字体导入 | 待验收 | `custom_font.dart`, `reading_layout.dart`, `reading_settings_page.dart` | 排版和设置页回归通过 | 待做 Android/iOS 真机字体回退、重启恢复和损坏字体短测 | 支持选择 TTF/OTF，复制到应用私有目录并通过 `FontLoader` 注册，阅读排版保存字体路径并保留系统回退 |
+| REX-12 | 每日回顾 | 待验收 | `daily_review_page.dart`, `excerpts.dart` | 使用现有摘录和私人笔记数据，阅读统计回归通过 | 待做账号切换和跨日边界短测 | 新增每日回顾页面，按当前账号显示当天划线和私人笔记，点击可返回文章 |
+| REX-13 | 摘录分享卡片 | 待验收 | `excerpt_share_card.dart`, `excerpts_page.dart` | 复用当前账号摘录列表和 Markdown 导出，PNG 生成逻辑已接入 | 待做 Android/iOS 系统分享短测和长文本裁切验证 | 生成包含标题、来源、摘录和私人笔记的 PNG 卡片，分享前写入临时目录并自动清理 |
 | REX-14 | WebDAV 备份 | 候选 | — | — | — | 需要明确服务地址、鉴权和加密边界 |
 | REX-15 | 系统分享接收和桌面入口 | 候选 | — | — | — | 需要分别验证 iOS 与 Android |
 
