@@ -29,7 +29,7 @@
 | ID | 交付项 | 状态 | 代码 | 功能测试 | 性能验证 | 备注 |
 |---|---|---|---|---|---|---|
 | REX-05 | 文章完整离线包 | 开发中 | `article_detail_controller.dart`, `article_action_bar.dart` | 复用正文缓存和图片缓存，文章控制器专项通过 | 待补断网打开、图片缺失重试和存储容量短测 | 文章页新增保存离线入口，正文写入 `article_cache`，图片写入现有图片缓存，离线列表自动可见 |
-| REX-06 | 朗读队列 | 开发中 | `narration_queue.dart`, `narration_queue_page.dart`, `article_detail_controller.dart`, `article_action_bar.dart` | 文章控制器、朗读专项通过，支持队列页面、移除和清空 | 待补排序和连续朗读，待做 Android Release 页面短测 | 使用 `home_entries` 按账号持久化文章 ID，文章页可加入队列并打开队列页面，暂不改变播客队列 |
+| REX-06 | 朗读队列 | 开发中 | `narration_queue.dart`, `narration_queue_page.dart`, `article_detail_controller.dart`, `article_action_bar.dart` | 文章控制器、朗读专项通过，支持队列页面、排序、移除和清空 | 待补连续朗读和 Android Release 页面短测 | 使用 `home_entries` 按账号持久化文章 ID，文章页可加入队列并打开队列页面，排序不改变播客队列 |
 | REX-07 | 朗读净化规则 | 待验收 | `narration_document.dart` | `narration_test.dart` 已覆盖代码节点、独立网址和版权段跳过，原有隐藏节点和媒体节点测试继续通过 | 待做 Edge TTS 真实净化短测 | 只改变朗读文本，保留原文 HTML、搜索、划线、笔记和朗读高亮偏移 |
 | REX-08 | 阅读报告增强 | 开发中 | `usage_meter.dart`, `usage_page.dart`, `reading_report_card.dart` | `usage_test.dart` 通过，新增完成文章、阅读字数、活跃天数和主要订阅源摘要 | 待补真实 365 天查询和账号切换短测 | 统计摘要基于阅读历史和前台阅读数据，不直接把批量已读计入完成数 |
 | REX-09 | 订阅源健康 | 开发中 | `feed_health.dart`, `feed_health_page.dart`, `settings_page.dart` | `feed_health_test.dart`、设置页专项通过 | 待做多账号和长时间无数据短测 | 使用本地最近抓取时间、文章数量和最新文章时间标记正常、长期未抓取或数据不足，不推断服务端故障 |

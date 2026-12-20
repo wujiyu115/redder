@@ -17,9 +17,13 @@ final narrationQueueItemsProvider = FutureProvider<List<FeedItem>>((ref) async {
   final ids = await NarrationQueue.list(account);
   if (ids.isEmpty) return const [];
   final db = AppDatabase.instance;
-  final rows = await (db.select(db.feedItems)..where((row) => row.id.isIn(ids))).get();
+  final rows =
+      await (db.select(db.feedItems)..where((row) => row.id.isIn(ids))).get();
   final byId = {for (final row in rows) row.id: row};
-  return [for (final id in ids) if (byId[id] case final row?) row];
+  return [
+    for (final id in ids)
+      if (byId[id] case final row?) row
+  ];
 });
 
 class NarrationQueuePage extends ConsumerWidget {
@@ -52,14 +56,27 @@ class NarrationQueuePage extends ConsumerWidget {
         error: (_, __) => Center(child: Text(text.queueFailed)),
         data: (items) => items.isEmpty
             ? EmptyState(icon: '♫', title: text.narrationQueueEmpty)
-            : ListView.builder(
+            : ReorderableList(
                 itemCount: items.length,
+                onReorder: (from, to) async {
+                  final ids = items.map((item) => item.id).toList();
+                  final item = ids.removeAt(from);
+                  ids.insert(to > from ? to - 1 : to, item);
+                  final account =
+                      await ref.read(activeAccountIdProvider.future);
+                  await NarrationQueue.reorder(account, ids);
+                  ref.invalidate(narrationQueueItemsProvider);
+                },
                 itemBuilder: (context, index) {
                   final item = items[index];
                   return ReederListTile(
                     key: ValueKey(item.id),
                     title: item.title,
                     subtitle: item.url,
+                    leading: ReorderableDragStartListener(
+                      index: index,
+                      child: const Icon(CupertinoIcons.line_horizontal_3),
+                    ),
                     trailing: ReederButton.icon(
                       label: text.removeQueued,
                       icon: const Icon(CupertinoIcons.minus_circle),
@@ -70,8 +87,8 @@ class NarrationQueuePage extends ConsumerWidget {
                         ref.invalidate(narrationQueueItemsProvider);
                       },
                     ),
-                    onTap: () => context.push(
-                        '/timeline/all/article/${item.id}'),
+                    onTap: () =>
+                        context.push('/timeline/all/article/${item.id}'),
                   );
                 },
               ),
