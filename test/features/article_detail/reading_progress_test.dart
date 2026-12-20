@@ -1498,6 +1498,8 @@ void main() {
     controller.jumpTo(1200);
     await tester.pump();
     expect(controller.offset, 1200);
+    final beforeCollapse =
+        tester.widget<FractionallySizedBox>(find.byType(FractionallySizedBox)).widthFactor!;
     expanded.value = false;
     await tester.pump();
     expect(controller.offset, 0);
@@ -1505,6 +1507,9 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(controller.offset, greaterThan(0));
+    final afterCollapse =
+        tester.widget<FractionallySizedBox>(find.byType(FractionallySizedBox)).widthFactor!;
+    expect(afterCollapse, greaterThanOrEqualTo(beforeCollapse));
   });
 
   testWidgets('missing paragraph falls back to relative position',

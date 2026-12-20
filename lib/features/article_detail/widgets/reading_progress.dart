@@ -158,6 +158,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
   double? _stableMaxExtent;
   double? _collapsedOffset;
   double? _collapsedMaxExtent;
+  double? _progressPixels;
   bool _short = true;
 
   @override
@@ -295,6 +296,26 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     return result;
   }
 
+  void _updateFraction(ScrollMetrics metrics, {bool layoutOnly = false}) {
+    if (metrics.maxScrollExtent <= 0 || !metrics.maxScrollExtent.isFinite) {
+      return;
+    }
+    var value = (metrics.pixels / metrics.maxScrollExtent).clamp(0.0, 1.0);
+    final previous = _fraction.value;
+    if ((layoutOnly ||
+            (_progressPixels != null &&
+                metrics.pixels >= _progressPixels! &&
+                value < previous)) &&
+        value < previous) {
+      // A lazy sliver can grow its total height while the reader stays at the
+      // same paragraph. That changes the raw ratio and would make the bar
+      // visibly retreat even though the reader has moved forward.
+      value = previous;
+    }
+    _fraction.value = value;
+    _progressPixels = metrics.pixels;
+  }
+
   void _scheduleRestore() {
     if (_scheduled ||
         _userScroll ||
@@ -351,7 +372,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
         // Keep correcting this paragraph while late images settle.
         _attempts = 0;
       }
-      _fraction.value = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+      _updateFraction(pos);
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -362,7 +383,6 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     }
     final id = widget.article.id;
     final fraction = (metrics.pixels / metrics.maxScrollExtent).clamp(0.0, 1.0);
-    _fraction.value = fraction;
     try {
       if (fraction <= .05 || metrics.extentAfter <= 1) {
         if (_saved == null) return;
@@ -403,9 +423,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
       _touched = _userScroll = true;
     }
     final m = event.metrics;
-    if (m.maxScrollExtent > 0) {
-      _fraction.value = (m.pixels / m.maxScrollExtent).clamp(0.0, 1.0);
-    }
+    _updateFraction(m);
     if (event is ScrollEndNotification && _userScroll) {
       _userScroll = false;
       // ScrollEnd can precede the lazy sliver's final layout and paint.
@@ -429,6 +447,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
         onNotification: (event) {
           if (event.depth == 0) {
             final metrics = event.metrics;
+            _updateFraction(metrics, layoutOnly: true);
             if (!_userScroll &&
                 metrics.maxScrollExtent <= 0 &&
                 _stableOffset != null) {
