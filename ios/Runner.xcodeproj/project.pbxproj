@@ -238,14 +238,13 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				A50311111111111111111111 /* Embed App Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				FFFB58958150E61CB6AD1DD9 /* [CP] Embed Pods Frameworks */,
-				A50311111111111111111111 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				A40411111111111111111111 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
