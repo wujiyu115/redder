@@ -950,6 +950,36 @@ abstract class AppLocalizations {
   /// **'Cache, refresh, import/export'**
   String get dataAndStorageDesc;
 
+  /// No description provided for @feedHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed health'**
+  String get feedHealth;
+
+  /// No description provided for @feedHealthHealthy.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently synced'**
+  String get feedHealthHealthy;
+
+  /// No description provided for @feedHealthStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fetched recently'**
+  String get feedHealthStale;
+
+  /// No description provided for @feedHealthNoData.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough data'**
+  String get feedHealthNoData;
+
+  /// No description provided for @feedHealthFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Last fetched'**
+  String get feedHealthFetched;
+
   /// No description provided for @about.
   ///
   /// In en, this message translates to:

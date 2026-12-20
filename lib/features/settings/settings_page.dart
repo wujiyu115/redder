@@ -92,7 +92,9 @@ class SettingsPage extends ConsumerWidget {
                       CupertinoIcons.person_crop_circle,
                       const Color(0xFF3675CE)),
                   link('data', l10n.dataAndStorage, l10n.dataAndStorageDesc,
-                      CupertinoIcons.square_stack, const Color(0xFFCF7623),
+                      CupertinoIcons.square_stack, const Color(0xFFCF7623)),
+                  link('feed-health', l10n.feedHealth, null,
+                      CupertinoIcons.waveform_path_ecg, const Color(0xFF168B82),
                       last: true),
                 ]),
                 SettingsSection(children: [

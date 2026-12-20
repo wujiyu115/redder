@@ -470,6 +470,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dataAndStorageDesc => 'Cache, refresh, import/export';
 
   @override
+  String get feedHealth => 'Feed health';
+
+  @override
+  String get feedHealthHealthy => 'Recently synced';
+
+  @override
+  String get feedHealthStale => 'Not fetched recently';
+
+  @override
+  String get feedHealthNoData => 'Not enough data';
+
+  @override
+  String get feedHealthFetched => 'Last fetched';
+
+  @override
   String get about => 'About';
 
   @override

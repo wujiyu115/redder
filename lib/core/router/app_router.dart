@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/reeder_page_transition.dart';
+import '../../features/source_list/feed_health_page.dart';
 import '../../features/source_list/source_list_page.dart';
 import '../../features/article_list/article_list_page.dart';
 import '../../features/article_detail/article_detail_page.dart';
@@ -152,6 +153,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     ],
                   ),
                 ],
+              ),
+              GoRoute(
+                path: 'feed-health',
+                name: 'feedHealth',
+                pageBuilder: (context, state) => ReederPage(
+                  key: state.pageKey,
+                  child: const FeedHealthPage(),
+                ),
               ),
               GoRoute(
                 path: 'timeline',

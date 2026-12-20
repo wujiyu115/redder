@@ -452,6 +452,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dataAndStorageDesc => '缓存、刷新、导入/导出';
 
   @override
+  String get feedHealth => '订阅源健康';
+
+  @override
+  String get feedHealthHealthy => '最近同步正常';
+
+  @override
+  String get feedHealthStale => '长时间未抓取';
+
+  @override
+  String get feedHealthNoData => '数据不足';
+
+  @override
+  String get feedHealthFetched => '最近抓取';
+
+  @override
   String get about => '关于';
 
   @override
