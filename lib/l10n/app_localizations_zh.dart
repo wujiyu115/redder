@@ -476,6 +476,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get readingFocus => '阅读标尺';
 
   @override
+  String get shareExcerptCard => '分享摘录卡片';
+
+  @override
   String get about => '关于';
 
   @override

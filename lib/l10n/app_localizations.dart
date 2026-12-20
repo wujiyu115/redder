@@ -998,6 +998,12 @@ abstract class AppLocalizations {
   /// **'Reading ruler'**
   String get readingFocus;
 
+  /// No description provided for @shareExcerptCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Share excerpt card'**
+  String get shareExcerptCard;
+
   /// No description provided for @about.
   ///
   /// In en, this message translates to:

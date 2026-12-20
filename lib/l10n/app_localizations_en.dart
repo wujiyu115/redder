@@ -494,6 +494,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get readingFocus => 'Reading ruler';
 
   @override
+  String get shareExcerptCard => 'Share excerpt card';
+
+  @override
   String get about => 'About';
 
   @override

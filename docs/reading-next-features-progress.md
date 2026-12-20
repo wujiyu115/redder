@@ -41,7 +41,7 @@
 | REX-10 | 阅读标尺和段落聚焦 | 开发中 | `reading_focus_overlay.dart`, `article_detail_page.dart`, `article_action_bar.dart` | 文章阅读回归通过，标尺作为阅读工具叠加层实现 | 待做不同主题、横屏和真实触摸短测 | 从更多操作打开低对比度阅读标尺，弱化上下文并保留原有滚动、搜索、划线和自动滚动 |
 | REX-11 | 自定义字体导入 | 候选 | — | — | — | 需要平台字体回退测试 |
 | REX-12 | 每日回顾 | 开发中 | `daily_review_page.dart`, `excerpts.dart` | 使用现有摘录和私人笔记数据，阅读统计回归通过 | 待做账号切换和跨日边界短测 | 新增每日回顾页面，按当前账号显示当天划线和私人笔记，点击可返回文章 |
-| REX-13 | 摘录分享卡片 | 候选 | — | — | — | 沿用现有 Markdown 导出范围 |
+| REX-13 | 摘录分享卡片 | 开发中 | `excerpt_share_card.dart`, `excerpts_page.dart` | 复用当前账号摘录列表和 Markdown 导出，PNG 生成逻辑已接入 | 待做 Android/iOS 系统分享短测和长文本裁切验证 | 生成包含标题、来源、摘录和私人笔记的 PNG 卡片，分享前写入临时目录并自动清理 |
 | REX-14 | WebDAV 备份 | 候选 | — | — | — | 需要明确服务地址、鉴权和加密边界 |
 | REX-15 | 系统分享接收和桌面入口 | 候选 | — | — | — | 需要分别验证 iOS 与 Android |
 

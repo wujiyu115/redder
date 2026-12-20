@@ -18,6 +18,7 @@ import '../../shared/widgets/reeder_toast.dart';
 import '../media/media_launcher.dart';
 import 'article_selection.dart';
 import 'excerpts.dart';
+import 'excerpt_share_card.dart';
 
 class ExcerptsPage extends ConsumerStatefulWidget {
   const ExcerptsPage({super.key, this.notesOnly = false});
@@ -57,6 +58,35 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
     } else {
       context.push('/timeline/all/article/${entry.articleId}',
           extra: {'excerptId': entry.id, 'forceReader': entry.reader});
+    }
+  }
+
+  Future<void> _shareCard(Excerpt entry) async {
+    final t = AppLocalizations.of(context)!;
+    Directory? dir;
+    try {
+      dir = await (await getTemporaryDirectory()).createTemp('excerpt-card-');
+      final bytes = await renderExcerptShareCard(
+        title: entry.title,
+        source: entry.source,
+        quote: entry.quote,
+        note: entry.note,
+      );
+      final file = File('${dir.path}/excerpt.png');
+      await file.writeAsBytes(bytes);
+      if (!mounted || (ref.read(accountSwitchProvider) ?? 0) != entry.scope)
+        return;
+      final box = context.findRenderObject()! as RenderBox;
+      await Share.shareXFiles([XFile(file.path, mimeType: 'image/png')],
+          subject: entry.title,
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size);
+    } catch (e) {
+      if (mounted) {
+        ReederToast.show(context, t.errorWithMessage(e.toString()),
+            isError: true);
+      }
+    } finally {
+      await dir?.delete(recursive: true);
     }
   }
 
@@ -231,6 +261,11 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                                     .where((s) => s.isNotEmpty)
                                                     .join(' · '),
                                                 style: detail)),
+                                        ReederButton.icon(
+                                            label: t.shareExcerptCard,
+                                            icon: const Icon(
+                                                CupertinoIcons.photo),
+                                            onPressed: () => _shareCard(e)),
                                         ReederButton.icon(
                                             label: notesOnly
                                                 ? t.editPrivateNote
