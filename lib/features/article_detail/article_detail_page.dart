@@ -770,6 +770,22 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 : null,
             onReadingStats:
                 article ? () => context.push('/usage?reading=1') : null,
+            onSaveOffline: article
+                ? () async {
+                    final text = AppLocalizations.of(context)!;
+                    try {
+                      await ref
+                          .read(articleDetailControllerProvider(
+                              (widget.articleId, widget.timelineId)).notifier)
+                          .saveOffline();
+                      if (context.mounted) ReederToast.show(context, text.saveOffline);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ReederToast.show(context, text.failedToLoadSettings, isError: true);
+                      }
+                    }
+                  }
+                : null,
             onLayout: article && _compactTools ? _showLayout : null,
             onReadFromCurrent: canRead ? () => _readFromCurrent(content) : null,
           onChooseVoice: canRead ? () => showVoices(context, ref) : null,

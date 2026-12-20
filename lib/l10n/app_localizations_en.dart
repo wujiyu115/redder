@@ -412,6 +412,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get undo => 'Undo';
 
   @override
+  String get saveOffline => 'Save offline';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override

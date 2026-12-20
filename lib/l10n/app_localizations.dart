@@ -836,6 +836,12 @@ abstract class AppLocalizations {
   /// **'Undo'**
   String get undo;
 
+  /// No description provided for @saveOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Save offline'**
+  String get saveOffline;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

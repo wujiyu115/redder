@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/app_database.dart';
+import '../../core/utils/html_parser.dart';
+import '../../data/services/image_cache_manager.dart';
 import '../../data/models/app_settings_helpers.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/tag_repository.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import '../../data/models/feed_item.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/reader_view_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
@@ -265,6 +268,43 @@ class ArticleDetailController
       isReaderLoading: false,
       readerContent: readerContent,
     ));
+  }
+
+  /// Saves the current article body and images for offline reading.
+  Future<void> saveOffline() async {
+    final currentState = state.valueOrNull;
+    if (currentState == null) return;
+    final article = currentState.article;
+    var body = await cachedArticle(article);
+    if (body == null) {
+      body = await _readerViewService.extractContent(
+        article.url,
+        articleTitle: article.title,
+        fallbackContent: article.content ?? article.summary ?? '',
+      );
+      final account = article.accountId;
+      await AppDatabase.instance.customStatement(
+        '''INSERT OR REPLACE INTO article_cache(article_id, html)
+           SELECT id, ? FROM feed_items WHERE id = ? AND account_id IS ?''',
+        [body, article.id, account],
+      );
+    }
+    final urls = {
+      if (article.imageUrl != null) article.imageUrl!,
+      ...HtmlParser.extractImageUrls(body),
+    };
+    for (final url in urls) {
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) continue;
+      try {
+        await ReederImageCacheManager.instance.downloadFile(url);
+      } catch (_) {
+        // Keep the offline article usable when one image cannot be cached.
+      }
+    }
+    if (mounted) {
+      _ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
+    }
   }
 
   /// Shares the article URL.

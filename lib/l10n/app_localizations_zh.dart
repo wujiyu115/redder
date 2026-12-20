@@ -395,6 +395,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get undo => '撤销';
 
   @override
+  String get saveOffline => '保存离线';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override

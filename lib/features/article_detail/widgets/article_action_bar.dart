@@ -15,6 +15,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onLayout,
     this.onAutoScroll,
     this.onReadingStats,
+    this.onSaveOffline,
     required this.readingAloud,
     required this.isStarred,
     required this.isRead,
@@ -35,6 +36,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onLayout;
   final VoidCallback? onAutoScroll;
   final VoidCallback? onReadingStats;
+  final VoidCallback? onSaveOffline;
   final bool readingAloud;
   final bool isStarred;
   final bool isRead;
@@ -70,6 +72,8 @@ class ArticleActionBar extends StatelessWidget {
         (CupertinoIcons.textformat, l10n.readingLayout, onLayout!),
       if (onReadingStats != null)
         (CupertinoIcons.chart_bar, l10n.readingStats, onReadingStats!),
+      if (onSaveOffline != null)
+        (CupertinoIcons.arrow_down_doc, l10n.saveOffline, onSaveOffline!),
       if (onChooseVoice != null)
         (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
     ];
