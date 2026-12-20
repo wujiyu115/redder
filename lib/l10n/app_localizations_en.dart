@@ -485,6 +485,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get feedHealthFetched => 'Last fetched';
 
   @override
+  String get dailyReview => 'Daily review';
+
+  @override
+  String get dailyReviewEmpty => 'No new highlights or notes today';
+
+  @override
   String get about => 'About';
 
   @override

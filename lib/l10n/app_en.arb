@@ -156,6 +156,8 @@
   "feedHealthStale": "Not fetched recently",
   "feedHealthNoData": "Not enough data",
   "feedHealthFetched": "Last fetched",
+  "dailyReview": "Daily review",
+  "dailyReviewEmpty": "No new highlights or notes today",
   "about": "About",
   "aboutReeder": "About Reeder",
   "resetAllSettings": "Reset All Settings",

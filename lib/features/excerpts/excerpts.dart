@@ -21,18 +21,29 @@ class Excerpt {
             .where((tag) => tag.isNotEmpty)
             .toList(),
         second = row.readNullable<int>('second'),
+        savedMs = row.read<int>('saved_ms'),
         note = row.read<String>('note');
   final int id, scope, articleId;
   final List<String> tags;
   final String title, source, url, quote, context, note;
   final bool reader;
   final int? second;
+  final int savedMs;
   String get label => second == null
       ? quote
       : [DateFormatter.duration(second!), if (context.isNotEmpty) context]
           .join(' · ');
 }
 
+final dailyReviewProvider = FutureProvider.autoDispose
+    .family<List<Excerpt>, int?>((ref, account) async {
+  final now = DateTime.now();
+  final start = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+  final rows = await AppDatabase.instance.customSelect(
+      'SELECT * FROM excerpts WHERE scope=? AND saved_ms>=? ORDER BY saved_ms DESC,id DESC',
+      variables: [Variable(account ?? 0), Variable(start)]).get();
+  return rows.map(Excerpt.new).toList();
+});
 final excerptsProvider = FutureProvider.autoDispose
     .family<List<Excerpt>, (int?, int?)>((ref, key) async {
   final (account, article) = key;

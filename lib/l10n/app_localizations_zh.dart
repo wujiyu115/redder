@@ -467,6 +467,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get feedHealthFetched => '最近抓取';
 
   @override
+  String get dailyReview => '每日回顾';
+
+  @override
+  String get dailyReviewEmpty => '今天还没有新的划线或笔记';
+
+  @override
   String get about => '关于';
 
   @override

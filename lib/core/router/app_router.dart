@@ -19,6 +19,7 @@ import '../../features/settings/accounts_page.dart';
 import '../../features/settings/add_account_page.dart';
 import '../../features/settings/service_login_page.dart';
 import '../../features/settings/edit_account_page.dart';
+import '../../features/excerpts/daily_review_page.dart';
 import '../../features/excerpts/excerpts_page.dart';
 import '../../features/history/usage_page.dart';
 import '../../features/history/history_page.dart';
@@ -217,6 +218,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'notes',
             pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage(notesOnly: true)),
+          ),
+          GoRoute(
+            path: 'daily-review',
+            name: 'dailyReview',
+            pageBuilder: (context, state) => ReederPage(
+              key: state.pageKey,
+              child: const DailyReviewPage(),
+            ),
           ),
           GoRoute(
             path: 'excerpts',

@@ -150,6 +150,8 @@
   "feedHealthStale": "长时间未抓取",
   "feedHealthNoData": "数据不足",
   "feedHealthFetched": "最近抓取",
+  "dailyReview": "每日回顾",
+  "dailyReviewEmpty": "今天还没有新的划线或笔记",
   "about": "关于",
   "aboutReeder": "关于 Reeder",
   "resetAllSettings": "重置所有设置",

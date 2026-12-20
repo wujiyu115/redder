@@ -980,6 +980,18 @@ abstract class AppLocalizations {
   /// **'Last fetched'**
   String get feedHealthFetched;
 
+  /// No description provided for @dailyReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily review'**
+  String get dailyReview;
+
+  /// No description provided for @dailyReviewEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No new highlights or notes today'**
+  String get dailyReviewEmpty;
+
   /// No description provided for @about.
   ///
   /// In en, this message translates to:
