@@ -56,6 +56,16 @@ class NarrationDocument {
 
     void visit(dom.Node node) {
       if (node is dom.Text) {
+        var parent = node.parentNode;
+        var linked = false;
+        while (parent != null) {
+          if (parent is dom.Element && parent.localName == 'a') {
+            linked = true;
+            break;
+          }
+          parent = parent.parentNode;
+        }
+        if (linked && _url.hasMatch(node.data.trim())) return;
         if (node.data.isNotEmpty) nodes.add(node);
         return;
       }
@@ -68,6 +78,12 @@ class NarrationDocument {
         return;
       }
       final block = _blocks.contains(element?.localName);
+      if (block && element != null) {
+        final normalized = element.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+        if (normalized.length >= 20 && _copyright.hasMatch(normalized)) {
+          return;
+        }
+      }
       if (block && nodes.isNotEmpty) flush();
       for (final child in node.nodes.toList()) {
         visit(child);
@@ -87,6 +103,10 @@ class NarrationDocument {
       r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)',
       caseSensitive: false);
   static final _latin = RegExp('[a-zA-Z]');
+  static final _url = RegExp(r'^(?:https?://|www\.)\S+$', caseSensitive: false);
+  static final _copyright = RegExp(
+      r'(?:copyright|all rights reserved|版权所有|版权声明|转载请注明)',
+      caseSensitive: false);
   static final _han =
       RegExp(r'[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]', unicode: true);
   static final _end = RegExp(r'''[。！？!?]+[”’」』"']*|\.+[”’"']*(?=\s|$)|\n+|$''');

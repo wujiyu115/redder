@@ -36,6 +36,16 @@ void main() {
     expect(document.sentences.map((s) => s.text), ['Read this', 'Then this']);
     expect(document.markup, contains('<code>secret()</code>'));
   });
+  test('skips standalone URLs and repeated copyright blocks', () {
+    final source =
+        '<p>Read this</p><p><a href="https://example.com">https://example.com</a></p>'
+        '<p>Copyright 2026 Example. All rights reserved.</p>'
+        '<p>Copyright 2026 Example. All rights reserved.</p>';
+    final document = NarrationDocument(source);
+    final text = document.sentences.map((s) => s.text).join(' ');
+    expect(text, 'Read this');
+    expect(document.markup, contains('https://example.com'));
+  });
   testWidgets('starts narration at the requested sentence', (tester) async {
     final spoken = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
