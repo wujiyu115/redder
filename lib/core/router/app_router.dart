@@ -24,6 +24,7 @@ import '../../features/history/history_page.dart';
 import '../../features/search/search_page.dart';
 import '../../data/models/search_options.dart';
 import '../../features/filter/filter_editor_page.dart';
+import '../../features/article_detail/narration_queue_page.dart';
 import '../../features/image_viewer/image_viewer_page.dart';
 import '../../features/podcast_player/queue_page.dart';
 import '../../features/podcast_player/full_player_page.dart';
@@ -211,6 +212,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'excerpts',
             pageBuilder: (context, state) => ReederPage(key: state.pageKey, child: const ExcerptsPage()),
+          ),
+          GoRoute(
+            path: 'narration-queue',
+            name: 'narrationQueue',
+            pageBuilder: (context, state) => ReederPage(
+              key: state.pageKey,
+              child: const NarrationQueuePage(),
+            ),
           ),
           GoRoute(
             path: 'usage',

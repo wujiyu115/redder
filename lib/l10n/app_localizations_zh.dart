@@ -401,6 +401,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addNarrationQueue => '加入朗读队列';
 
   @override
+  String get narrationQueue => '朗读队列';
+
+  @override
+  String get narrationQueueEmpty => '朗读队列为空';
+
+  @override
+  String get clearNarrationQueue => '清空朗读队列';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override

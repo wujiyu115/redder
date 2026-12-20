@@ -848,6 +848,24 @@ abstract class AppLocalizations {
   /// **'Add to narration queue'**
   String get addNarrationQueue;
 
+  /// No description provided for @narrationQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration queue'**
+  String get narrationQueue;
+
+  /// No description provided for @narrationQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration queue is empty'**
+  String get narrationQueueEmpty;
+
+  /// No description provided for @clearNarrationQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear narration queue'**
+  String get clearNarrationQueue;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

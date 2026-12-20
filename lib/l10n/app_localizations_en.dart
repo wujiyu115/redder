@@ -418,6 +418,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addNarrationQueue => 'Add to narration queue';
 
   @override
+  String get narrationQueue => 'Narration queue';
+
+  @override
+  String get narrationQueueEmpty => 'Narration queue is empty';
+
+  @override
+  String get clearNarrationQueue => 'Clear narration queue';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override

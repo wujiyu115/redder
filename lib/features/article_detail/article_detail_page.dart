@@ -801,6 +801,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     }
                   }
                 : null,
+            onOpenNarrationQueue: () => context.push('/narration-queue'),
             isStarred: state.article.isStarred,
             isRead: state.article.isRead,
             tagStates: state.tagStates,
