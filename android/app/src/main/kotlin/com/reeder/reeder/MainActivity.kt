@@ -1,5 +1,6 @@
 package com.reeder.reeder
 
+import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
@@ -9,11 +10,53 @@ import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity: AudioServiceActivity() {
+    private var incomingChannel: MethodChannel? = null
+    private var pendingIntent: Intent? = null
+
+    override fun onCreate(state: android.os.Bundle?) {
+        pendingIntent = intent
+        super.onCreate(state)
+    }
+
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        incomingChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "reeder/incoming_share")
+        incomingChannel?.setMethodCallHandler { call, result ->
+            if (call.method == "getInitial") {
+                result.success(initialPayload())
+                pendingIntent = null
+            } else {
+                result.notImplemented()
+            }
+        }
         if (Build.VERSION.SDK_INT >= 28 && !engine.plugins.has(ShowEffects::class.java)) {
             engine.plugins.add(ShowEffects())
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val payload = payload(intent) ?: return
+        incomingChannel?.invokeMethod(payload.first, payload.second)
+            ?: run { pendingIntent = intent }
+    }
+
+    private fun initialPayload(): Map<String, String>? {
+        val current = pendingIntent ?: return null
+        if (current.action == "com.reeder.reeder.OPEN_LATER") {
+            return mapOf("kind" to "openLater")
+        }
+        return payload(current)?.second
+    }
+
+    private fun payload(intent: Intent): Pair<String, Map<String, String>>? {
+        if (intent.action == "com.reeder.reeder.OPEN_LATER") {
+            return "openLater" to mapOf("kind" to "openLater")
+        }
+        if (intent.action != Intent.ACTION_SEND) return null
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+        return "share" to mapOf("kind" to "share", "text" to text)
     }
 }
 

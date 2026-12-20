@@ -244,6 +244,7 @@
   "webDavPrivacy": "The backup excludes the WebDAV password, sync queue, and image/audio caches. Use HTTPS WebDAV. Article content and private notes are stored as JSON on the server.",
   "webDavInvalidUrl": "Enter a valid WebDAV URL",
   "webDavDone": "WebDAV operation completed",
+  "incomingShareSaved": "Saved to Later",
   "exportOpml": "Export OPML",
   "exportOpmlDesc": "Export all subscriptions as OPML 2.0",
   "dangerZone": "Danger Zone",

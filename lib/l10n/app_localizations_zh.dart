@@ -730,6 +730,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webDavDone => 'WebDAV 操作完成';
 
   @override
+  String get incomingShareSaved => '已保存到稍后阅读';
+
+  @override
   String get exportOpml => '导出 OPML';
 
   @override

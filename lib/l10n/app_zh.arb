@@ -235,6 +235,7 @@
   "webDavPrivacy": "备份不包含 WebDAV 密码、同步队列或图片/音频缓存。请使用 HTTPS WebDAV，备份正文和私人笔记会以 JSON 形式存放在服务端。",
   "webDavInvalidUrl": "请输入有效的 WebDAV 地址",
   "webDavDone": "WebDAV 操作完成",
+  "incomingShareSaved": "已保存到稍后阅读",
   "exportOpml": "导出 OPML",
   "exportOpmlDesc": "将所有订阅导出为 OPML 2.0",
   "dangerZone": "危险操作",

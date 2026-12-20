@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="later"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="Later"
+        android:shortcutLongLabel="Open Later">
+        <intent
+            android:action="com.reeder.reeder.OPEN_LATER"
+            android:targetPackage="com.reeder.reeder"
+            android:targetClass="com.reeder.reeder.MainActivity" />
+    </shortcut>
+</shortcuts>

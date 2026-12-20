@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -12,6 +13,10 @@ import 'shared/widgets/sync_lifecycle_bridge.dart';
 import 'features/podcast_player/mini_player.dart';
 import 'features/podcast_player/system_playback.dart';
 import 'features/podcast_player/podcast_controller.dart';
+import 'data/services/incoming_share.dart';
+import 'features/source_list/source_list_controller.dart';
+import 'shared/providers/account_provider.dart';
+import 'shared/widgets/reeder_toast.dart';
 
 /// Reeder App root widget.
 ///
@@ -30,8 +35,8 @@ class ReederApp extends ConsumerWidget {
     ref.watch(imageCacheSizeCapEnforcerProvider);
     final theme = ref.watch(currentThemeProvider);
     ref.watch(systemPlaybackProvider);
-    final showMiniPlayer =
-        ref.watch(podcastControllerProvider.select((state) => state.hasEpisode));
+    final showMiniPlayer = ref
+        .watch(podcastControllerProvider.select((state) => state.hasEpisode));
 
     return _AnimatedThemeSwitcher(
       theme: theme,
@@ -150,6 +155,7 @@ class _AppShellState extends ConsumerState<_AppShell>
     with SingleTickerProviderStateMixin {
   late AnimationController _miniPlayerAnimController;
   late Animation<Offset> _miniPlayerSlide;
+  bool _incomingShareStarted = false;
 
   @override
   void initState() {
@@ -166,6 +172,55 @@ class _AppShellState extends ConsumerState<_AppShell>
       parent: _miniPlayerAnimController,
       curve: Curves.easeInOut,
     ));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startIncomingShare());
+  }
+
+  Future<void> _startIncomingShare() async {
+    if (_incomingShareStarted) return;
+    _incomingShareStarted = true;
+    IncomingShareService.channel.setMethodCallHandler((call) async {
+      if (call.method == 'openLater') {
+        await _openLater();
+      } else if (call.method == 'share') {
+        await _saveIncomingShare(call.arguments);
+      }
+    });
+    try {
+      final initial = await IncomingShareService.channel
+          .invokeMethod<Object?>('getInitial');
+      if (initial != null) await _handleIncoming(initial);
+    } on MissingPluginException {
+      // Widget tests and unsupported platforms have no native share channel.
+    } on PlatformException {
+      // A malformed platform payload must not prevent the app from starting.
+    }
+  }
+
+  Future<void> _handleIncoming(Object arguments) async {
+    if (arguments is Map && arguments['kind'] == 'openLater') {
+      await _openLater();
+    } else {
+      await _saveIncomingShare(arguments);
+    }
+  }
+
+  Future<void> _saveIncomingShare(Object? arguments) async {
+    final text = arguments is Map ? arguments['text'] as String? : null;
+    final account = await ref.read(accountSwitchProvider.notifier).resolve();
+    final result = await IncomingShareService.saveUrl(text, account);
+    if (!mounted || result == null) return;
+    ref.read(sourceListControllerProvider.notifier).scheduleReload();
+    ref.read(appRouterProvider).go('/timeline/tag_${result.laterTagId}');
+    final l10n = AppLocalizations.of(context)!;
+    ReederToast.show(context, l10n.incomingShareSaved);
+  }
+
+  Future<void> _openLater() async {
+    final account = await ref.read(accountSwitchProvider.notifier).resolve();
+    final tag = await ref.read(tagRepositoryProvider).getLaterTag(
+          accountId: account,
+        );
+    if (tag != null) ref.read(appRouterProvider).go('/timeline/tag_${tag.id}');
   }
 
   @override
@@ -182,6 +237,7 @@ class _AppShellState extends ConsumerState<_AppShell>
 
   @override
   void dispose() {
+    IncomingShareService.channel.setMethodCallHandler(null);
     _miniPlayerAnimController.dispose();
     super.dispose();
   }
@@ -201,8 +257,10 @@ class _AppShellState extends ConsumerState<_AppShell>
         ListenableBuilder(
           listenable: ref.watch(appRouterProvider).routerDelegate,
           builder: (context, child) {
-            final routes = ref.read(appRouterProvider).routerDelegate.currentConfiguration;
-            if (routes.isNotEmpty && routes.last.matchedLocation == '/podcast-player') {
+            final routes =
+                ref.read(appRouterProvider).routerDelegate.currentConfiguration;
+            if (routes.isNotEmpty &&
+                routes.last.matchedLocation == '/podcast-player') {
               return const SizedBox.shrink();
             }
             return child!;

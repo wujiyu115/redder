@@ -754,6 +754,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webDavDone => 'WebDAV operation completed';
 
   @override
+  String get incomingShareSaved => 'Saved to Later';
+
+  @override
   String get exportOpml => 'Export OPML';
 
   @override

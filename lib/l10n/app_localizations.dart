@@ -1472,6 +1472,12 @@ abstract class AppLocalizations {
   /// **'WebDAV operation completed'**
   String get webDavDone;
 
+  /// No description provided for @incomingShareSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Later'**
+  String get incomingShareSaved;
+
   /// No description provided for @exportOpml.
   ///
   /// In en, this message translates to:
