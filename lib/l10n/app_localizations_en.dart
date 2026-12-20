@@ -497,6 +497,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareExcerptCard => 'Share excerpt card';
 
   @override
+  String get customFont => 'Custom font';
+
+  @override
+  String get customFontHint => 'Import a TTF or OTF font';
+
+  @override
+  String get customFontSelected => 'Custom font selected';
+
+  @override
   String get about => 'About';
 
   @override

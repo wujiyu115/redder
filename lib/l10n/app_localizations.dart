@@ -1004,6 +1004,24 @@ abstract class AppLocalizations {
   /// **'Share excerpt card'**
   String get shareExcerptCard;
 
+  /// No description provided for @customFont.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom font'**
+  String get customFont;
+
+  /// No description provided for @customFontHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a TTF or OTF font'**
+  String get customFontHint;
+
+  /// No description provided for @customFontSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom font selected'**
+  String get customFontSelected;
+
   /// No description provided for @about.
   ///
   /// In en, this message translates to:

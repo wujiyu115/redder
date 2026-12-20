@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../article_detail/widgets/reading_layout_panel.dart';
+import '../article_detail/custom_font.dart';
+import '../article_detail/reading_layout.dart';
 import '../../core/constants/app_dimensions.dart';
+import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings_helpers.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -27,6 +30,13 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
   // Preview locally during a drag. Only the final step needs a database write.
   int? _fontLevel;
   int? _heightLevel;
+
+  Future<void> _pickFont(AppSettingsTableData settings) async {
+    final path = await CustomFontRegistry.pickAndLoad();
+    if (!mounted || path == null) return;
+    final layout = ReadingLayout.load(settings).withCustomFont(path);
+    await ref.read(settingsProvider.notifier).saveReadingLayout(layout.save());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +106,15 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
                   ),
                 ]),
                 SettingsSection(title: l10n.reading, children: [
+                  ReederListTile(
+                    title: l10n.customFont,
+                    subtitle:
+                        s.readingLayout?.contains('customFontPath') == true
+                            ? l10n.customFontSelected
+                            : l10n.customFontHint,
+                    showDisclosure: true,
+                    onTap: () => _pickFont(s),
+                  ),
                   ReederListTile(
                     title: l10n.readingLayout,
                     showDisclosure: true,

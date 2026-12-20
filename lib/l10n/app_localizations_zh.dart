@@ -479,6 +479,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shareExcerptCard => '分享摘录卡片';
 
   @override
+  String get customFont => '自定义字体';
+
+  @override
+  String get customFontHint => '导入 TTF 或 OTF 字体';
+
+  @override
+  String get customFontSelected => '已选择自定义字体';
+
+  @override
   String get about => '关于';
 
   @override

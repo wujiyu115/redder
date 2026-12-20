@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import 'custom_font.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/dark_theme.dart';
 import '../../core/theme/light_theme.dart';
@@ -64,11 +65,13 @@ class ReadingLayout {
       {this.preset = ReadingPreset.comfort,
       this.paper = ReadingPaper.automatic,
       this.progress = ReadingProgressMode.bar,
-      Map<ReadingPreset, Map<LayoutOption, int>> profiles = const {}})
+      Map<ReadingPreset, Map<LayoutOption, int>> profiles = const {},
+      this.customFontPath})
       : _profiles = profiles;
   final ReadingPreset preset;
   final ReadingPaper paper;
   final ReadingProgressMode progress;
+  final String? customFontPath;
   final Map<ReadingPreset, Map<LayoutOption, int>> _profiles;
 
   factory ReadingLayout.load(AppSettingsTableData? row) {
@@ -104,7 +107,8 @@ class ReadingLayout {
         profiles: profiles,
         paper: read(ReadingPaper.values, 'paper', ReadingPaper.automatic),
         progress: read(
-            ReadingProgressMode.values, 'progress', ReadingProgressMode.bar));
+            ReadingProgressMode.values, 'progress', ReadingProgressMode.bar),
+        customFontPath: data['customFontPath'] as String?);
   }
 
   int operator [](LayoutOption key) =>
@@ -123,13 +127,15 @@ class ReadingLayout {
   TextStyle get textStyle => TextStyle(
       fontSize: fontSize,
       height: lineHeight,
-      fontFamily: enabled(LayoutOption.serif)
-          ? switch (defaultTargetPlatform) {
-              TargetPlatform.iOS || TargetPlatform.macOS => 'Songti SC',
-              TargetPlatform.windows => 'SimSun',
-              _ => 'serif',
-            }
-          : null,
+      fontFamily: CustomFontRegistry.loaded
+          ? CustomFontRegistry.family
+          : enabled(LayoutOption.serif)
+              ? switch (defaultTargetPlatform) {
+                  TargetPlatform.iOS || TargetPlatform.macOS => 'Songti SC',
+                  TargetPlatform.windows => 'SimSun',
+                  _ => 'serif',
+                }
+              : null,
       fontFamilyFallback: enabled(LayoutOption.serif)
           ? const ['Noto Serif CJK SC', 'serif']
           : null,
@@ -145,6 +151,13 @@ class ReadingLayout {
         preset == ReadingPreset.book ? ReadingPaper.warm : ReadingPaper.white]!;
   }
 
+  ReadingLayout withCustomFont(String? path) => ReadingLayout(
+        preset: preset,
+        paper: paper,
+        progress: progress,
+        customFontPath: path,
+        profiles: _profiles,
+      );
   ReadingLayout change(
           {ReadingPreset? preset,
           ReadingPaper? paper,
@@ -156,6 +169,7 @@ class ReadingLayout {
           preset: preset ?? this.preset,
           paper: paper ?? this.paper,
           progress: progress ?? this.progress,
+          customFontPath: customFontPath,
           profiles: {
             ..._profiles,
             if (reset) this.preset: {},
@@ -172,6 +186,7 @@ class ReadingLayout {
         'preset': preset.name,
         'paper': paper.name,
         'progress': progress.name,
+        if (customFontPath != null) 'customFontPath': customFontPath,
         for (final entry in _profiles.entries)
           entry.key.name: {
             for (final v in entry.value.entries) v.key.name: v.value
