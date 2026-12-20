@@ -427,6 +427,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearNarrationQueue => 'Clear narration queue';
 
   @override
+  String get reportCompleted => 'Completed articles';
+
+  @override
+  String get reportWords => 'Words read';
+
+  @override
+  String get reportActiveDays => 'Active reading days';
+
+  @override
+  String get reportTopFeed => 'Top source';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override

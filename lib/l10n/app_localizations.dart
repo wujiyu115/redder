@@ -866,6 +866,30 @@ abstract class AppLocalizations {
   /// **'Clear narration queue'**
   String get clearNarrationQueue;
 
+  /// No description provided for @reportCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed articles'**
+  String get reportCompleted;
+
+  /// No description provided for @reportWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words read'**
+  String get reportWords;
+
+  /// No description provided for @reportActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active reading days'**
+  String get reportActiveDays;
+
+  /// No description provided for @reportTopFeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Top source'**
+  String get reportTopFeed;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

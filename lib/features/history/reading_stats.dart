@@ -54,9 +54,11 @@ String _time(AppLocalizations t, int ms) {
 }
 
 class ReadingStats extends StatefulWidget {
-  const ReadingStats({super.key, required this.today, required this.daily});
+  const ReadingStats(
+      {super.key, required this.today, required this.daily, this.footer});
   final DateTime today;
   final Map<DateTime, int> daily;
+  final Widget? footer;
 
   @override
   State<ReadingStats> createState() => _ReadingStatsState();
@@ -269,6 +271,10 @@ class _ReadingStatsState extends State<ReadingStats> {
       ]),
       const SizedBox(height: 14),
       Text(t.statsHint, style: caption),
+      if (widget.footer != null) ...[
+        const SizedBox(height: 18),
+        widget.footer!,
+      ],
     ]);
   }
 }

@@ -5,6 +5,38 @@ import '../../core/utils/app_logger.dart';
 
 enum UsageGroup { day, week, feed }
 
+final readingReportProvider = FutureProvider.autoDispose.family<
+    ({int completed, int words, int activeDays, String? topFeed}),
+    int?>((ref, account) async {
+  final db = AppDatabase.instance;
+  final completed = await db.customSelect('''
+      SELECT COUNT(DISTINCT h.article_id) AS value
+      FROM reading_history h JOIN feed_items a ON a.id=h.article_id
+      WHERE COALESCE(a.account_id, 0)=?''',
+      variables: [Variable<int>(account ?? 0)]).getSingle();
+  final words = await db.customSelect('''
+      SELECT COALESCE(SUM(a.word_count),0) AS value
+      FROM feed_items a WHERE COALESCE(a.account_id, 0)=? AND a.id IN
+        (SELECT DISTINCT article_id FROM reading_history)''',
+      variables: [Variable<int>(account ?? 0)]).getSingle();
+  final days = await db.customSelect('''
+      SELECT COUNT(DISTINCT h.day) AS value FROM reading_history h
+      JOIN feed_items a ON a.id=h.article_id WHERE COALESCE(a.account_id, 0)=?''',
+      variables: [Variable<int>(account ?? 0)]).getSingle();
+  final feed = await db.customSelect('''
+      SELECT f.title AS title, COUNT(DISTINCT h.article_id) AS count
+      FROM reading_history h JOIN feed_items a ON a.id=h.article_id
+      JOIN feeds f ON f.id=a.feed_id WHERE COALESCE(a.account_id, 0)=?
+      GROUP BY f.id ORDER BY count DESC LIMIT 1''',
+      variables: [Variable<int>(account ?? 0)]).getSingleOrNull();
+  return (
+    completed: completed.read<int>('value'),
+    words: words.read<int>('value'),
+    activeDays: days.read<int>('value'),
+    topFeed: feed?.read<String>('title'),
+  );
+});
+
 final usageMeterProvider = Provider((_) => UsageMeter(DateTime.now));
 final usageProvider = FutureProvider.autoDispose
     .family<List<({String label, int read, int listen})>, (int?, UsageGroup)>(

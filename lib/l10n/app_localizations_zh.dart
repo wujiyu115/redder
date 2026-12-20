@@ -410,6 +410,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearNarrationQueue => '清空朗读队列';
 
   @override
+  String get reportCompleted => '完成文章';
+
+  @override
+  String get reportWords => '阅读字数';
+
+  @override
+  String get reportActiveDays => '连续阅读天数';
+
+  @override
+  String get reportTopFeed => '主要订阅源';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override
