@@ -120,6 +120,12 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
     await _loadSettings();
   }
 
+  Future<void> setSwipeActions(
+      {required String left, required String right}) async {
+    await _repository.setSwipeActions(left: left, right: right);
+    await _loadSettings();
+  }
+
   /// Toggles group-by-feed in timeline.
   Future<void> toggleGroupByFeed() async {
     await _repository.toggleGroupByFeed();
@@ -357,7 +363,8 @@ final contentExpiryDaysProvider = Provider<int>((ref) {
 });
 
 /// Read the clock when starting a time window, not when creating the provider.
-final timelineClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+final timelineClockProvider =
+    Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Keep the same boundary across pages and badges, advancing it daily.
 final timelineSinceProvider = Provider<DateTime?>((ref) {

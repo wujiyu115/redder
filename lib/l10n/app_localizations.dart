@@ -782,6 +782,48 @@ abstract class AppLocalizations {
   /// **'Automatically mark articles as read when scrolled past'**
   String get markAsReadOnScrollDesc;
 
+  /// No description provided for @swipeActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe actions'**
+  String get swipeActions;
+
+  /// No description provided for @swipeLeftAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left'**
+  String get swipeLeftAction;
+
+  /// No description provided for @swipeRightAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe right'**
+  String get swipeRightAction;
+
+  /// No description provided for @swipeActionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get swipeActionNone;
+
+  /// No description provided for @swipeActionRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle read state'**
+  String get swipeActionRead;
+
+  /// No description provided for @swipeActionStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle favorite'**
+  String get swipeActionStar;
+
+  /// No description provided for @swipeActionLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Read later'**
+  String get swipeActionLater;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

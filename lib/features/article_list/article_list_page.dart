@@ -36,6 +36,7 @@ import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import 'grouped_items.dart';
 import 'widgets/article_list_item.dart';
+import 'swipe_action.dart';
 import 'widgets/article_list_item_compact.dart';
 import 'widgets/timeline_control_button.dart';
 import 'widgets/scroll_past_probe.dart';
@@ -688,6 +689,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   }
 
   Widget _itemContent(BuildContext context, ArticleListState state, FeedItem item, bool isCompact) {
+    final l10n = AppLocalizations.of(context)!;
     final audio = resolveMediaKind(item) == MediaKind.audio;
     void openDetails() => context.push('/timeline/${widget.timelineId}/article/${item.id}');
     void openItem() {
@@ -741,6 +743,37 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         }),
       ]);
     }
+    final swipeSettings = ref.watch(settingsProvider).valueOrNull;
+    final leftAction = ArticleSwipeActionCodec.fromValue(
+        swipeSettings?.swipeLeftAction ?? 'toggle_read');
+    final rightAction = ArticleSwipeActionCodec.fromValue(
+        swipeSettings?.swipeRightAction ?? 'toggle_star');
+    String swipeLabel(ArticleSwipeAction action) => switch (action) {
+          ArticleSwipeAction.none => l10n.swipeActionNone,
+          ArticleSwipeAction.toggleRead => l10n.swipeActionRead,
+          ArticleSwipeAction.toggleStar => l10n.swipeActionStar,
+          ArticleSwipeAction.later => l10n.swipeActionLater,
+        };
+    content = ArticleSwipeItem(
+      key: ValueKey('article-swipe-${item.id}'),
+      leftAction: leftAction,
+      rightAction: rightAction,
+      leftLabel: swipeLabel(leftAction),
+      rightLabel: swipeLabel(rightAction),
+      onAction: (action) async {
+        switch (action) {
+          case ArticleSwipeAction.toggleRead:
+            await _toggleReadState(item.id, item.isRead);
+          case ArticleSwipeAction.toggleStar:
+            await _toggleStarred(item.id, item.isStarred);
+          case ArticleSwipeAction.later:
+            await _toggleLater(item.id);
+          case ArticleSwipeAction.none:
+            break;
+        }
+      },
+      child: content,
+    );
     return content;
   }
 

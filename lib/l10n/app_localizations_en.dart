@@ -385,6 +385,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Automatically mark articles as read when scrolled past';
 
   @override
+  String get swipeActions => 'Swipe actions';
+
+  @override
+  String get swipeLeftAction => 'Swipe left';
+
+  @override
+  String get swipeRightAction => 'Swipe right';
+
+  @override
+  String get swipeActionNone => 'Off';
+
+  @override
+  String get swipeActionRead => 'Toggle read state';
+
+  @override
+  String get swipeActionStar => 'Toggle favorite';
+
+  @override
+  String get swipeActionLater => 'Read later';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override

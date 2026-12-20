@@ -368,6 +368,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get markAsReadOnScrollDesc => '滚动经过文章时自动标记为已读';
 
   @override
+  String get swipeActions => '滑动操作';
+
+  @override
+  String get swipeLeftAction => '向左滑动';
+
+  @override
+  String get swipeRightAction => '向右滑动';
+
+  @override
+  String get swipeActionNone => '关闭';
+
+  @override
+  String get swipeActionRead => '切换已读状态';
+
+  @override
+  String get swipeActionStar => '切换收藏';
+
+  @override
+  String get swipeActionLater => '稍后阅读';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override

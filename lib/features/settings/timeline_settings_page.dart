@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../shared/providers/settings_provider.dart';
+import '../article_list/swipe_action.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_option_tile.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
@@ -25,7 +26,30 @@ class TimelineSettingsPage extends ConsumerWidget {
       body: ref.watch(settingsProvider).when(
             loading: () => Center(child: Text(l10n.loading)),
             error: (_, __) => Center(child: Text(l10n.failedToLoadSettings)),
-            data: (s) => SettingsList(children: [
+            data: (s) {
+              final left = ArticleSwipeActionCodec.fromValue(s.swipeLeftAction);
+              final right = ArticleSwipeActionCodec.fromValue(s.swipeRightAction);
+              String label(ArticleSwipeAction action) => switch (action) {
+                    ArticleSwipeAction.none => l10n.swipeActionNone,
+                    ArticleSwipeAction.toggleRead => l10n.swipeActionRead,
+                    ArticleSwipeAction.toggleStar => l10n.swipeActionStar,
+                    ArticleSwipeAction.later => l10n.swipeActionLater,
+                  };
+              Widget actionSection(String title, bool isLeft) {
+                final selected = isLeft ? left : right;
+                return SettingsSection(title: title, children: [
+                  for (final action in ArticleSwipeAction.values)
+                    ReederOptionTile(
+                      label: label(action),
+                      isSelected: selected == action,
+                      onTap: () => notifier.setSwipeActions(
+                        left: (isLeft ? action : left).value,
+                        right: (isLeft ? right : action).value,
+                      ),
+                    ),
+                ]);
+              }
+              return SettingsList(children: [
               SettingsSection(title: l10n.sortOrderSection, children: [
                 for (final order in ['newest', 'oldest'])
                   ReederOptionTile(
@@ -85,8 +109,11 @@ class TimelineSettingsPage extends ConsumerWidget {
                   last: true,
                 ),
               ]),
-            ]),
-          ),
+              actionSection(l10n.swipeLeftAction, true),
+              actionSection(l10n.swipeRightAction, false),
+            ]);
+          },
+      ),
     );
   }
 }

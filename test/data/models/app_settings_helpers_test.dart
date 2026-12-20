@@ -26,6 +26,8 @@ AppSettingsTableData _settings({
     hideReadFeeds: false,
     hideReadArticles: true,
     markReadOnScroll: false,
+    swipeLeftAction: 'toggle_read',
+    swipeRightAction: 'toggle_star',
     contentExpiryDays: 0,
     notificationsEnabled: false,
     cacheImages: true,
@@ -40,8 +42,7 @@ AppSettingsTableData _settings({
 void main() {
   group('themeMode', () {
     test('valid index maps to enum', () {
-      expect(_settings(themeModeIndex: 0).themeMode,
-          ReederThemeMode.values[0]);
+      expect(_settings(themeModeIndex: 0).themeMode, ReederThemeMode.values[0]);
     });
 
     test('out-of-range index falls back to system', () {

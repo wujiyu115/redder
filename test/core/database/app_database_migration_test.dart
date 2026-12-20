@@ -682,7 +682,9 @@ void main() {
     addTearDown(db.close);
     final row = await db.customSelect('SELECT * FROM app_settings_table').getSingle();
     expect(row.data, {'id': 0, 'reading_layout': null, 'font_size_level': 3,
-      'line_height_level': 2, 'max_content_width': 720});
+      'line_height_level': 2, 'max_content_width': 720,
+      'swipe_left_action': 'toggle_read',
+      'swipe_right_action': 'toggle_star'});
   });
 
   test('a fresh database ships with the same indexes', () async {

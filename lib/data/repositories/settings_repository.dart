@@ -140,6 +140,15 @@ class SettingsRepository {
     return settings.showAvatars;
   }
 
+  /// Saves the configured left and right article swipe actions.
+  Future<void> setSwipeActions(
+      {required String left, required String right}) async {
+    await _localDs.updateSettings((s) => AppSettingsTableCompanion(
+          swipeLeftAction: Value(left),
+          swipeRightAction: Value(right),
+        ));
+  }
+
   // ─── Timeline Settings ────────────────────────────────────
 
   /// Sets the sort order ('newest' or 'oldest').

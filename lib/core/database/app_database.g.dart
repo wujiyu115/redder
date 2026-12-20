@@ -6214,6 +6214,22 @@ class $AppSettingsTableTable extends AppSettingsTable
       defaultConstraints: GeneratedColumn.constraintIsAlways(
           'CHECK ("hide_read_articles" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _swipeLeftActionMeta =
+      const VerificationMeta('swipeLeftAction');
+  @override
+  late final GeneratedColumn<String> swipeLeftAction = GeneratedColumn<String>(
+      'swipe_left_action', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('toggle_read'));
+  static const VerificationMeta _swipeRightActionMeta =
+      const VerificationMeta('swipeRightAction');
+  @override
+  late final GeneratedColumn<String> swipeRightAction = GeneratedColumn<String>(
+      'swipe_right_action', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('toggle_star'));
   static const VerificationMeta _contentExpiryDaysMeta =
       const VerificationMeta('contentExpiryDays');
   @override
@@ -6302,6 +6318,8 @@ class $AppSettingsTableTable extends AppSettingsTable
         markReadOnScroll,
         hideReadFeeds,
         hideReadArticles,
+        swipeLeftAction,
+        swipeRightAction,
         contentExpiryDays,
         notificationsEnabled,
         cacheImages,
@@ -6426,6 +6444,18 @@ class $AppSettingsTableTable extends AppSettingsTable
           hideReadArticles.isAcceptableOrUnknown(
               data['hide_read_articles']!, _hideReadArticlesMeta));
     }
+    if (data.containsKey('swipe_left_action')) {
+      context.handle(
+          _swipeLeftActionMeta,
+          swipeLeftAction.isAcceptableOrUnknown(
+              data['swipe_left_action']!, _swipeLeftActionMeta));
+    }
+    if (data.containsKey('swipe_right_action')) {
+      context.handle(
+          _swipeRightActionMeta,
+          swipeRightAction.isAcceptableOrUnknown(
+              data['swipe_right_action']!, _swipeRightActionMeta));
+    }
     if (data.containsKey('content_expiry_days')) {
       context.handle(
           _contentExpiryDaysMeta,
@@ -6521,6 +6551,10 @@ class $AppSettingsTableTable extends AppSettingsTable
           .read(DriftSqlType.bool, data['${effectivePrefix}hide_read_feeds'])!,
       hideReadArticles: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}hide_read_articles'])!,
+      swipeLeftAction: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}swipe_left_action'])!,
+      swipeRightAction: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}swipe_right_action'])!,
       contentExpiryDays: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}content_expiry_days'])!,
       notificationsEnabled: attachedDatabase.typeMapping.read(
@@ -6567,6 +6601,8 @@ class AppSettingsTableData extends DataClass
   final bool markReadOnScroll;
   final bool hideReadFeeds;
   final bool hideReadArticles;
+  final String swipeLeftAction;
+  final String swipeRightAction;
   final int contentExpiryDays;
   final bool notificationsEnabled;
   final bool cacheImages;
@@ -6594,6 +6630,8 @@ class AppSettingsTableData extends DataClass
       required this.markReadOnScroll,
       required this.hideReadFeeds,
       required this.hideReadArticles,
+      required this.swipeLeftAction,
+      required this.swipeRightAction,
       required this.contentExpiryDays,
       required this.notificationsEnabled,
       required this.cacheImages,
@@ -6626,6 +6664,8 @@ class AppSettingsTableData extends DataClass
     map['mark_read_on_scroll'] = Variable<bool>(markReadOnScroll);
     map['hide_read_feeds'] = Variable<bool>(hideReadFeeds);
     map['hide_read_articles'] = Variable<bool>(hideReadArticles);
+    map['swipe_left_action'] = Variable<String>(swipeLeftAction);
+    map['swipe_right_action'] = Variable<String>(swipeRightAction);
     map['content_expiry_days'] = Variable<int>(contentExpiryDays);
     map['notifications_enabled'] = Variable<bool>(notificationsEnabled);
     map['cache_images'] = Variable<bool>(cacheImages);
@@ -6660,6 +6700,8 @@ class AppSettingsTableData extends DataClass
       markReadOnScroll: Value(markReadOnScroll),
       hideReadFeeds: Value(hideReadFeeds),
       hideReadArticles: Value(hideReadArticles),
+      swipeLeftAction: Value(swipeLeftAction),
+      swipeRightAction: Value(swipeRightAction),
       contentExpiryDays: Value(contentExpiryDays),
       notificationsEnabled: Value(notificationsEnabled),
       cacheImages: Value(cacheImages),
@@ -6694,6 +6736,8 @@ class AppSettingsTableData extends DataClass
       markReadOnScroll: serializer.fromJson<bool>(json['markReadOnScroll']),
       hideReadFeeds: serializer.fromJson<bool>(json['hideReadFeeds']),
       hideReadArticles: serializer.fromJson<bool>(json['hideReadArticles']),
+      swipeLeftAction: serializer.fromJson<String>(json['swipeLeftAction']),
+      swipeRightAction: serializer.fromJson<String>(json['swipeRightAction']),
       contentExpiryDays: serializer.fromJson<int>(json['contentExpiryDays']),
       notificationsEnabled:
           serializer.fromJson<bool>(json['notificationsEnabled']),
@@ -6730,6 +6774,8 @@ class AppSettingsTableData extends DataClass
       'markReadOnScroll': serializer.toJson<bool>(markReadOnScroll),
       'hideReadFeeds': serializer.toJson<bool>(hideReadFeeds),
       'hideReadArticles': serializer.toJson<bool>(hideReadArticles),
+      'swipeLeftAction': serializer.toJson<String>(swipeLeftAction),
+      'swipeRightAction': serializer.toJson<String>(swipeRightAction),
       'contentExpiryDays': serializer.toJson<int>(contentExpiryDays),
       'notificationsEnabled': serializer.toJson<bool>(notificationsEnabled),
       'cacheImages': serializer.toJson<bool>(cacheImages),
@@ -6761,6 +6807,8 @@ class AppSettingsTableData extends DataClass
           bool? markReadOnScroll,
           bool? hideReadFeeds,
           bool? hideReadArticles,
+          String? swipeLeftAction,
+          String? swipeRightAction,
           int? contentExpiryDays,
           bool? notificationsEnabled,
           bool? cacheImages,
@@ -6790,6 +6838,8 @@ class AppSettingsTableData extends DataClass
         markReadOnScroll: markReadOnScroll ?? this.markReadOnScroll,
         hideReadFeeds: hideReadFeeds ?? this.hideReadFeeds,
         hideReadArticles: hideReadArticles ?? this.hideReadArticles,
+        swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
+        swipeRightAction: swipeRightAction ?? this.swipeRightAction,
         contentExpiryDays: contentExpiryDays ?? this.contentExpiryDays,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         cacheImages: cacheImages ?? this.cacheImages,
@@ -6848,6 +6898,12 @@ class AppSettingsTableData extends DataClass
       hideReadArticles: data.hideReadArticles.present
           ? data.hideReadArticles.value
           : this.hideReadArticles,
+      swipeLeftAction: data.swipeLeftAction.present
+          ? data.swipeLeftAction.value
+          : this.swipeLeftAction,
+      swipeRightAction: data.swipeRightAction.present
+          ? data.swipeRightAction.value
+          : this.swipeRightAction,
       contentExpiryDays: data.contentExpiryDays.present
           ? data.contentExpiryDays.value
           : this.contentExpiryDays,
@@ -6895,6 +6951,8 @@ class AppSettingsTableData extends DataClass
           ..write('markReadOnScroll: $markReadOnScroll, ')
           ..write('hideReadFeeds: $hideReadFeeds, ')
           ..write('hideReadArticles: $hideReadArticles, ')
+          ..write('swipeLeftAction: $swipeLeftAction, ')
+          ..write('swipeRightAction: $swipeRightAction, ')
           ..write('contentExpiryDays: $contentExpiryDays, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('cacheImages: $cacheImages, ')
@@ -6927,6 +6985,8 @@ class AppSettingsTableData extends DataClass
         markReadOnScroll,
         hideReadFeeds,
         hideReadArticles,
+        swipeLeftAction,
+        swipeRightAction,
         contentExpiryDays,
         notificationsEnabled,
         cacheImages,
@@ -6958,6 +7018,8 @@ class AppSettingsTableData extends DataClass
           other.markReadOnScroll == this.markReadOnScroll &&
           other.hideReadFeeds == this.hideReadFeeds &&
           other.hideReadArticles == this.hideReadArticles &&
+          other.swipeLeftAction == this.swipeLeftAction &&
+          other.swipeRightAction == this.swipeRightAction &&
           other.contentExpiryDays == this.contentExpiryDays &&
           other.notificationsEnabled == this.notificationsEnabled &&
           other.cacheImages == this.cacheImages &&
@@ -6987,6 +7049,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<bool> markReadOnScroll;
   final Value<bool> hideReadFeeds;
   final Value<bool> hideReadArticles;
+  final Value<String> swipeLeftAction;
+  final Value<String> swipeRightAction;
   final Value<int> contentExpiryDays;
   final Value<bool> notificationsEnabled;
   final Value<bool> cacheImages;
@@ -7014,6 +7078,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.markReadOnScroll = const Value.absent(),
     this.hideReadFeeds = const Value.absent(),
     this.hideReadArticles = const Value.absent(),
+    this.swipeLeftAction = const Value.absent(),
+    this.swipeRightAction = const Value.absent(),
     this.contentExpiryDays = const Value.absent(),
     this.notificationsEnabled = const Value.absent(),
     this.cacheImages = const Value.absent(),
@@ -7042,6 +7108,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.markReadOnScroll = const Value.absent(),
     this.hideReadFeeds = const Value.absent(),
     this.hideReadArticles = const Value.absent(),
+    this.swipeLeftAction = const Value.absent(),
+    this.swipeRightAction = const Value.absent(),
     this.contentExpiryDays = const Value.absent(),
     this.notificationsEnabled = const Value.absent(),
     this.cacheImages = const Value.absent(),
@@ -7070,6 +7138,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<bool>? markReadOnScroll,
     Expression<bool>? hideReadFeeds,
     Expression<bool>? hideReadArticles,
+    Expression<String>? swipeLeftAction,
+    Expression<String>? swipeRightAction,
     Expression<int>? contentExpiryDays,
     Expression<bool>? notificationsEnabled,
     Expression<bool>? cacheImages,
@@ -7099,6 +7169,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (markReadOnScroll != null) 'mark_read_on_scroll': markReadOnScroll,
       if (hideReadFeeds != null) 'hide_read_feeds': hideReadFeeds,
       if (hideReadArticles != null) 'hide_read_articles': hideReadArticles,
+      if (swipeLeftAction != null) 'swipe_left_action': swipeLeftAction,
+      if (swipeRightAction != null) 'swipe_right_action': swipeRightAction,
       if (contentExpiryDays != null) 'content_expiry_days': contentExpiryDays,
       if (notificationsEnabled != null)
         'notifications_enabled': notificationsEnabled,
@@ -7133,6 +7205,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       Value<bool>? markReadOnScroll,
       Value<bool>? hideReadFeeds,
       Value<bool>? hideReadArticles,
+      Value<String>? swipeLeftAction,
+      Value<String>? swipeRightAction,
       Value<int>? contentExpiryDays,
       Value<bool>? notificationsEnabled,
       Value<bool>? cacheImages,
@@ -7161,6 +7235,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       markReadOnScroll: markReadOnScroll ?? this.markReadOnScroll,
       hideReadFeeds: hideReadFeeds ?? this.hideReadFeeds,
       hideReadArticles: hideReadArticles ?? this.hideReadArticles,
+      swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
+      swipeRightAction: swipeRightAction ?? this.swipeRightAction,
       contentExpiryDays: contentExpiryDays ?? this.contentExpiryDays,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       cacheImages: cacheImages ?? this.cacheImages,
@@ -7231,6 +7307,12 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     if (hideReadArticles.present) {
       map['hide_read_articles'] = Variable<bool>(hideReadArticles.value);
     }
+    if (swipeLeftAction.present) {
+      map['swipe_left_action'] = Variable<String>(swipeLeftAction.value);
+    }
+    if (swipeRightAction.present) {
+      map['swipe_right_action'] = Variable<String>(swipeRightAction.value);
+    }
     if (contentExpiryDays.present) {
       map['content_expiry_days'] = Variable<int>(contentExpiryDays.value);
     }
@@ -7280,6 +7362,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('markReadOnScroll: $markReadOnScroll, ')
           ..write('hideReadFeeds: $hideReadFeeds, ')
           ..write('hideReadArticles: $hideReadArticles, ')
+          ..write('swipeLeftAction: $swipeLeftAction, ')
+          ..write('swipeRightAction: $swipeRightAction, ')
           ..write('contentExpiryDays: $contentExpiryDays, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('cacheImages: $cacheImages, ')
@@ -11373,6 +11457,8 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder
   Value<bool> markReadOnScroll,
   Value<bool> hideReadFeeds,
   Value<bool> hideReadArticles,
+  Value<String> swipeLeftAction,
+  Value<String> swipeRightAction,
   Value<int> contentExpiryDays,
   Value<bool> notificationsEnabled,
   Value<bool> cacheImages,
@@ -11402,6 +11488,8 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder
   Value<bool> markReadOnScroll,
   Value<bool> hideReadFeeds,
   Value<bool> hideReadArticles,
+  Value<String> swipeLeftAction,
+  Value<String> swipeRightAction,
   Value<int> contentExpiryDays,
   Value<bool> notificationsEnabled,
   Value<bool> cacheImages,
@@ -11481,6 +11569,14 @@ class $$AppSettingsTableTableFilterComposer
 
   ColumnFilters<bool> get hideReadArticles => $composableBuilder(
       column: $table.hideReadArticles,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get swipeLeftAction => $composableBuilder(
+      column: $table.swipeLeftAction,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get swipeRightAction => $composableBuilder(
+      column: $table.swipeRightAction,
       builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get contentExpiryDays => $composableBuilder(
@@ -11589,6 +11685,14 @@ class $$AppSettingsTableTableOrderingComposer
       column: $table.hideReadArticles,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get swipeLeftAction => $composableBuilder(
+      column: $table.swipeLeftAction,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get swipeRightAction => $composableBuilder(
+      column: $table.swipeRightAction,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get contentExpiryDays => $composableBuilder(
       column: $table.contentExpiryDays,
       builder: (column) => ColumnOrderings(column));
@@ -11684,6 +11788,12 @@ class $$AppSettingsTableTableAnnotationComposer
   GeneratedColumn<bool> get hideReadArticles => $composableBuilder(
       column: $table.hideReadArticles, builder: (column) => column);
 
+  GeneratedColumn<String> get swipeLeftAction => $composableBuilder(
+      column: $table.swipeLeftAction, builder: (column) => column);
+
+  GeneratedColumn<String> get swipeRightAction => $composableBuilder(
+      column: $table.swipeRightAction, builder: (column) => column);
+
   GeneratedColumn<int> get contentExpiryDays => $composableBuilder(
       column: $table.contentExpiryDays, builder: (column) => column);
 
@@ -11755,6 +11865,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<bool> markReadOnScroll = const Value.absent(),
             Value<bool> hideReadFeeds = const Value.absent(),
             Value<bool> hideReadArticles = const Value.absent(),
+            Value<String> swipeLeftAction = const Value.absent(),
+            Value<String> swipeRightAction = const Value.absent(),
             Value<int> contentExpiryDays = const Value.absent(),
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<bool> cacheImages = const Value.absent(),
@@ -11783,6 +11895,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             markReadOnScroll: markReadOnScroll,
             hideReadFeeds: hideReadFeeds,
             hideReadArticles: hideReadArticles,
+            swipeLeftAction: swipeLeftAction,
+            swipeRightAction: swipeRightAction,
             contentExpiryDays: contentExpiryDays,
             notificationsEnabled: notificationsEnabled,
             cacheImages: cacheImages,
@@ -11811,6 +11925,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<bool> markReadOnScroll = const Value.absent(),
             Value<bool> hideReadFeeds = const Value.absent(),
             Value<bool> hideReadArticles = const Value.absent(),
+            Value<String> swipeLeftAction = const Value.absent(),
+            Value<String> swipeRightAction = const Value.absent(),
             Value<int> contentExpiryDays = const Value.absent(),
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<bool> cacheImages = const Value.absent(),
@@ -11839,6 +11955,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             markReadOnScroll: markReadOnScroll,
             hideReadFeeds: hideReadFeeds,
             hideReadArticles: hideReadArticles,
+            swipeLeftAction: swipeLeftAction,
+            swipeRightAction: swipeRightAction,
             contentExpiryDays: contentExpiryDays,
             notificationsEnabled: notificationsEnabled,
             cacheImages: cacheImages,

@@ -22,7 +22,7 @@
 | REX-01 | 智能文章目录 | 开发中 | `article_outline.dart`, `article_outline_sheet.dart`, `article_detail_page.dart` | `test/features/article_detail/article_outline_test.dart` 2 项通过 | 待做 Android Release 目录打开和锚点跳转短测 | 已支持 H1～H6、层级缩进、稳定锚点和无标题时隐藏入口 |
 | REX-02 | 从当前位置开始朗读 | 待验收 | `narration.dart`, `article_detail_page.dart`, `reading_progress.dart`, `article_action_bar.dart` | 起始句、中文混排、现有朗读专项通过 | 待做 Android Release 当前段落触发和 Edge 缓存短测 | 已支持从当前可见段落匹配句子，从指定句开始朗读 |
 | REX-03 | 多图画廊模式 | 开发中 | `image_viewer_page.dart` | `scrolling_test.dart` 已覆盖画廊入口显示 | 待做真实 48 图冷、热缓存请求短测 | 在现有图片查看器增加缩略图网格，点击缩略图回到对应图片 |
-| REX-04 | 自定义滑动操作 | 待开发 | — | — | — | 复用现有单篇和批量状态操作，保留撤销 |
+| REX-04 | 自定义滑动操作 | 开发中 | `swipe_action.dart`, `article_list_page.dart`, `timeline_settings_page.dart`, `app_settings.dart` | `swipe_action_test.dart`、设置与迁移专项通过 | 待做 Android Release 真实滑动和撤销提示短测 | 左右方向可分别配置为已读、收藏、稍后阅读或关闭，动作复用现有账号范围和同步逻辑 |
 
 ## P1 · 离线和连续消费
 

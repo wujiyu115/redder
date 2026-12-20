@@ -32,6 +32,10 @@ class AppSettingsTable extends Table {
   BoolColumn get markReadOnScroll => boolean().withDefault(const Constant(false))();
   BoolColumn get hideReadFeeds => boolean().withDefault(const Constant(false))();
   BoolColumn get hideReadArticles => boolean().withDefault(const Constant(true))();
+  TextColumn get swipeLeftAction =>
+      text().withDefault(const Constant('toggle_read'))();
+  TextColumn get swipeRightAction =>
+      text().withDefault(const Constant('toggle_star'))();
   IntColumn get contentExpiryDays => integer().withDefault(const Constant(0))();
 
   // ─── Notifications ─────────────────────────────────────
