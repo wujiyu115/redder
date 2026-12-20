@@ -30,6 +30,12 @@ void main() {
     expect(document.markup, contains('id="reeder-speech-1"'));
   });
 
+  test('skips code while preserving surrounding speech markup', () {
+    final document = NarrationDocument(
+        '<p>Read this</p><pre><code>secret()</code></pre><p>Then this</p>');
+    expect(document.sentences.map((s) => s.text), ['Read this', 'Then this']);
+    expect(document.markup, contains('<code>secret()</code>'));
+  });
   testWidgets('starts narration at the requested sentence', (tester) async {
     final spoken = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,

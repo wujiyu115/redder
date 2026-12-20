@@ -118,7 +118,8 @@ class NarrationDocument {
     'template',
     'audio',
     'video',
-    'svg'
+    'svg',
+    'code'
   };
   static const _blocks = {
     'p',
