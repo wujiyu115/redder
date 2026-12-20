@@ -76,14 +76,6 @@ class ArticleActionBar extends StatelessWidget {
         (CupertinoIcons.textformat, l10n.readingLayout, onLayout!),
       if (onReadingStats != null)
         (CupertinoIcons.chart_bar, l10n.readingStats, onReadingStats!),
-      if (onSaveOffline != null)
-        (CupertinoIcons.arrow_down_doc, l10n.saveOffline, onSaveOffline!),
-      if (onAddNarrationQueue != null)
-        (CupertinoIcons.music_note_list, l10n.addNarrationQueue,
-            onAddNarrationQueue!),
-      if (onOpenNarrationQueue != null)
-        (CupertinoIcons.list_bullet, l10n.narrationQueue,
-            onOpenNarrationQueue!),
       if (onChooseVoice != null)
         (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
     ];
@@ -158,6 +150,14 @@ class ArticleActionBar extends StatelessWidget {
                       : CupertinoIcons.bookmark,
                   size: 18)),
         ReederPopupMenuItem(id: 'share', label: l10n.share),
+        if (onSaveOffline != null)
+          ReederPopupMenuItem(
+              id: 'save_offline', label: l10n.saveOffline),
+        if (onAddNarrationQueue != null)
+          ReederPopupMenuItem(
+              id: 'add_narration_queue', label: l10n.addNarrationQueue),
+        if (onOpenNarrationQueue != null)
+          ReederPopupMenuItem(id: 'narration_queue', label: l10n.narrationQueue),
       ],
     );
     if (!context.mounted) return;
@@ -168,6 +168,12 @@ class ArticleActionBar extends StatelessWidget {
         if (bookmark != null) onToggleTag(bookmark);
       case 'share':
         onShare();
+      case 'save_offline':
+        onSaveOffline?.call();
+      case 'add_narration_queue':
+        onAddNarrationQueue?.call();
+      case 'narration_queue':
+        onOpenNarrationQueue?.call();
     }
   }
 }
