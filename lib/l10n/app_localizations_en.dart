@@ -491,6 +491,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dailyReviewEmpty => 'No new highlights or notes today';
 
   @override
+  String get readingFocus => 'Reading ruler';
+
+  @override
   String get about => 'About';
 
   @override

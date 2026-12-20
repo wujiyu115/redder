@@ -473,6 +473,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dailyReviewEmpty => '今天还没有新的划线或笔记';
 
   @override
+  String get readingFocus => '阅读标尺';
+
+  @override
   String get about => '关于';
 
   @override

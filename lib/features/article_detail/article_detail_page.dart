@@ -40,6 +40,7 @@ import 'widgets/article_outline_sheet.dart';
 import 'widgets/article_header.dart';
 import 'widgets/reader_suggestion.dart';
 import 'widgets/reading_progress.dart';
+import 'widgets/reading_focus_overlay.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
 import 'widgets/narration_controls.dart';
@@ -139,6 +140,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   double _dragStartX = 0.0;
   bool _isDraggingFromEdge = false;
   bool _isFullscreen = false;
+  bool _readingFocus = false;
   ArticleOutline? _outline;
   String? _outlineSource;
   String? _outlineAnchor;
@@ -739,6 +741,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             bodyKey: _bodyKey,
                             child: interactive),
                       ),
+                      if (_readingFocus) const ReadingFocusOverlay(),
                       if (speech != null && !speech.follow)
                         Positioned(
                           bottom: 12 +
@@ -767,6 +770,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
             onAutoScroll: canRead && !state.isReaderLoading
                 ? () => _progress.currentState?.startAutoScroll()
+                : null,
+            onReadingFocus: canRead
+                ? () => setState(() => _readingFocus = !_readingFocus)
                 : null,
             onReadingStats:
                 article ? () => context.push('/usage?reading=1') : null,

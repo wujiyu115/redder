@@ -992,6 +992,12 @@ abstract class AppLocalizations {
   /// **'No new highlights or notes today'**
   String get dailyReviewEmpty;
 
+  /// No description provided for @readingFocus.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading ruler'**
+  String get readingFocus;
+
   /// No description provided for @about.
   ///
   /// In en, this message translates to:

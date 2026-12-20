@@ -14,6 +14,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onChooseVoice,
     this.onLayout,
     this.onAutoScroll,
+    this.onReadingFocus,
     this.onReadingStats,
     this.onSaveOffline,
     this.onAddNarrationQueue,
@@ -37,6 +38,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onChooseVoice;
   final VoidCallback? onLayout;
   final VoidCallback? onAutoScroll;
+  final VoidCallback? onReadingFocus;
   final VoidCallback? onReadingStats;
   final VoidCallback? onSaveOffline;
   final VoidCallback? onAddNarrationQueue;
@@ -150,6 +152,8 @@ class ArticleActionBar extends StatelessWidget {
                       : CupertinoIcons.bookmark,
                   size: 18)),
         ReederPopupMenuItem(id: 'share', label: l10n.share),
+        if (onReadingFocus != null)
+          ReederPopupMenuItem(id: 'reading_focus', label: l10n.readingFocus),
         if (onSaveOffline != null)
           ReederPopupMenuItem(
               id: 'save_offline', label: l10n.saveOffline),
@@ -168,6 +172,8 @@ class ArticleActionBar extends StatelessWidget {
         if (bookmark != null) onToggleTag(bookmark);
       case 'share':
         onShare();
+      case 'reading_focus':
+        onReadingFocus?.call();
       case 'save_offline':
         onSaveOffline?.call();
       case 'add_narration_queue':
