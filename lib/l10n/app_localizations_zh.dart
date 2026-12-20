@@ -389,6 +389,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get swipeActionLater => '稍后阅读';
 
   @override
+  String get swipeActionDone => '滑动操作已完成';
+
+  @override
+  String get undo => '撤销';
+
+  @override
   String get hideReadArticles => '隐藏已读文章';
 
   @override

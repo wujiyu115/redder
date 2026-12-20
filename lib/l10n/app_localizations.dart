@@ -824,6 +824,18 @@ abstract class AppLocalizations {
   /// **'Read later'**
   String get swipeActionLater;
 
+  /// No description provided for @swipeActionDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe action completed'**
+  String get swipeActionDone;
+
+  /// No description provided for @undo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get undo;
+
   /// No description provided for @hideReadArticles.
   ///
   /// In en, this message translates to:

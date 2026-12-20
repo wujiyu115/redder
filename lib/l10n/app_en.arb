@@ -130,6 +130,8 @@
   "swipeActionRead": "Toggle read state",
   "swipeActionStar": "Toggle favorite",
   "swipeActionLater": "Read later",
+  "swipeActionDone": "Swipe action completed",
+  "undo": "Undo",
   "hideReadArticles": "Hide Read Articles",
   "hideReadArticlesDesc": "Remove articles from the timeline once they are read",
   "sortOrder": "Sort Order",

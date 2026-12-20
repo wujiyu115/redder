@@ -760,21 +760,46 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       rightAction: rightAction,
       leftLabel: swipeLabel(leftAction),
       rightLabel: swipeLabel(rightAction),
-      onAction: (action) async {
+      onAction: (action) => _performSwipeAction(item, action),
+      child: content,
+    );
+    return content;
+  }
+
+  Future<void> _performSwipeAction(
+      FeedItem item, ArticleSwipeAction action) async {
+    switch (action) {
+      case ArticleSwipeAction.toggleRead:
+        if (!await _toggleReadState(item.id, item.isRead)) return;
+        break;
+      case ArticleSwipeAction.toggleStar:
+        await _toggleStarred(item.id, item.isStarred);
+        break;
+      case ArticleSwipeAction.later:
+        await _toggleLater(item.id);
+        break;
+      case ArticleSwipeAction.none:
+        return;
+    }
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    ReederToast.show(
+      context,
+      l10n.swipeActionDone,
+      actionLabel: l10n.undo,
+      onAction: () {
         switch (action) {
           case ArticleSwipeAction.toggleRead:
-            await _toggleReadState(item.id, item.isRead);
+            _toggleReadState(item.id, !item.isRead);
           case ArticleSwipeAction.toggleStar:
-            await _toggleStarred(item.id, item.isStarred);
+            _toggleStarred(item.id, !item.isStarred);
           case ArticleSwipeAction.later:
-            await _toggleLater(item.id);
+            _toggleLater(item.id);
           case ArticleSwipeAction.none:
             break;
         }
       },
-      child: content,
     );
-    return content;
   }
 
   /// Opens the long-press action menu for [item] at [position].
@@ -850,7 +875,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   }
 
   /// Toggles the read/unread state of an article (with remote sync).
-  Future<void> _toggleReadState(int itemId, bool isCurrentlyRead) async {
+  Future<bool> _toggleReadState(int itemId, bool isCurrentlyRead) async {
     final syncBridge = ref.read(syncBridgeProvider);
     if (isCurrentlyRead) {
       await syncBridge.markAsUnreadWithSync([itemId]);
@@ -861,7 +886,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             context, text.markingAsRead, syncBridge.markAsReadWithSync([itemId]));
       } catch (_) {
         if (mounted) ReederToast.show(context, text.markReadFailed, isError: true);
-        return;
+        return false;
       }
     }
     // Reload list to reflect changes
@@ -871,6 +896,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       // source list each time.
       ref.read(sourceListControllerProvider.notifier).scheduleReload();
     }
+    return true;
   }
 
   /// Toggles the starred state of an article (with remote sync).

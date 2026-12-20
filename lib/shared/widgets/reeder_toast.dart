@@ -12,14 +12,20 @@ import '../../core/theme/app_theme.dart';
 class ReederToast {
   const ReederToast._();
 
-  /// Shows a toast with [message]. Set [isError] for an error-styled toast.
+  /// Shows a toast with an optional undo action.
   static void show(
     BuildContext context,
     String message, {
     bool isError = false,
     Duration duration = const Duration(seconds: 2),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
-    _insert(context, message, isError: isError, duration: duration);
+    _insert(context, message,
+        isError: isError,
+        duration: duration,
+        actionLabel: actionLabel,
+        onAction: onAction);
   }
 
   /// Show a non-blocking spinner only if the operation is still running.
@@ -38,7 +44,10 @@ class ReederToast {
   }
 
   static OverlayEntry? _insert(BuildContext context, String message,
-      {bool isError = false, Duration? duration}) {
+      {bool isError = false,
+      Duration? duration,
+      String? actionLabel,
+      VoidCallback? onAction}) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return null;
 
@@ -50,6 +59,8 @@ class ReederToast {
         isError: isError,
         theme: theme,
         duration: duration,
+        actionLabel: actionLabel,
+        onAction: onAction,
         onDismissed: () => entry.remove(),
       ),
     );
@@ -63,6 +74,8 @@ class _ToastWidget extends StatefulWidget {
   final bool isError;
   final ReederThemeData theme;
   final Duration? duration;
+  final String? actionLabel;
+  final VoidCallback? onAction;
   final VoidCallback onDismissed;
 
   const _ToastWidget({
@@ -70,6 +83,8 @@ class _ToastWidget extends StatefulWidget {
     required this.isError,
     required this.theme,
     required this.duration,
+    this.actionLabel,
+    this.onAction,
     required this.onDismissed,
   });
 
@@ -154,6 +169,16 @@ class _ToastWidgetState extends State<_ToastWidget>
                       ),
                     ),
                   ),
+                  if (widget.actionLabel != null && widget.onAction != null)
+                    CupertinoButton(
+                      padding: const EdgeInsets.only(left: 12),
+                      minSize: 0,
+                      onPressed: () {
+                        widget.onAction!();
+                        widget.onDismissed();
+                      },
+                      child: Text(widget.actionLabel!),
+                    ),
                 ],
               ),
             ),

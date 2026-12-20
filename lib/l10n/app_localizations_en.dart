@@ -406,6 +406,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeActionLater => 'Read later';
 
   @override
+  String get swipeActionDone => 'Swipe action completed';
+
+  @override
+  String get undo => 'Undo';
+
+  @override
   String get hideReadArticles => 'Hide Read Articles';
 
   @override
