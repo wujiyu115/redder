@@ -154,6 +154,10 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
   int _attempts = 0;
   (String?, double, double)? _reflow;
   (int, double, int)? _block;
+  double? _stableOffset;
+  double? _stableMaxExtent;
+  double? _collapsedOffset;
+  double? _collapsedMaxExtent;
   bool _short = true;
 
   @override
@@ -323,6 +327,13 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
       }
       final (anchor, y, fraction) = targetAnchor;
       final match = anchor == null ? null : _paragraph(anchor, y);
+      // Once the reader has touched the article, a missing lazy paragraph is
+      // an incomplete layout. Reapplying the old fraction here can move the
+      // reader to the top when tables or code blocks are still being built.
+      // Keep the current offset and let the next metrics notification retry.
+      if (_touched && _reflow == null && anchor != null && match == null) {
+        return;
+      }
       final block = _reflow != null && match == null ? _block : null;
       final found = block == null ? null : _visibleBlock(block.$1, block.$3);
       final target = match != null
@@ -377,10 +388,18 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
 
   bool _onScroll(ScrollNotification event) {
     if (event.depth != 0) return false;
+    final metrics = event.metrics;
+    if (metrics.maxScrollExtent > 0 &&
+        metrics.maxScrollExtent.isFinite &&
+        metrics.pixels > 0) {
+      _stableOffset = metrics.pixels;
+      _stableMaxExtent = metrics.maxScrollExtent;
+    }
     if (event is ScrollStartNotification && event.dragDetails != null ||
         event is UserScrollNotification &&
             event.direction != ScrollDirection.idle) {
       _reflow = null;
+      _collapsedOffset = _collapsedMaxExtent = null;
       _touched = _userScroll = true;
     }
     final m = event.metrics;
@@ -409,7 +428,37 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
       NotificationListener<ScrollMetricsNotification>(
         onNotification: (event) {
           if (event.depth == 0) {
-            final short = event.metrics.maxScrollExtent <= 0;
+            final metrics = event.metrics;
+            if (!_userScroll &&
+                metrics.maxScrollExtent <= 0 &&
+                _stableOffset != null) {
+              _collapsedOffset ??= _stableOffset;
+              _collapsedMaxExtent ??= _stableMaxExtent;
+            } else if (!_userScroll &&
+                metrics.maxScrollExtent > 0 &&
+                _collapsedOffset != null) {
+              final savedOffset = _collapsedOffset!;
+              final savedMax = _collapsedMaxExtent ?? 0;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted ||
+                    _userScroll ||
+                    _collapsedOffset != savedOffset ||
+                    !widget.controller.hasClients) {
+                  return;
+                }
+                final pos = widget.controller.position;
+                if (!pos.hasContentDimensions ||
+                    !pos.maxScrollExtent.isFinite) {
+                  return;
+                }
+                pos.jumpTo(savedOffset.clamp(0.0, pos.maxScrollExtent));
+                if (pos.maxScrollExtent >= savedMax * .8) {
+                  _collapsedOffset = null;
+                  _collapsedMaxExtent = null;
+                }
+              });
+            }
+            final short = metrics.maxScrollExtent <= 0;
             if (_short != short) setState(() => _short = short);
             _scheduleRestore();
           }

@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/core/theme/app_theme.dart';
+import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/article_list/widgets/article_list_item.dart';
@@ -1453,6 +1455,56 @@ void main() {
     final saved = await (db.select(db.feedItems)..where((a) => a.id.equals(id)))
         .getSingle();
     expect(saved.isRead && saved.isStarred, isTrue);
+  });
+
+  testWidgets('restores offset after content briefly collapses', (tester) async {
+    final article = await db.select(db.feedItems).getSingle();
+    final controller = ScrollController();
+    final bodyKey = GlobalKey();
+    final expanded = ValueNotifier(true);
+    addTearDown(controller.dispose);
+    addTearDown(expanded.dispose);
+    await tester.pumpWidget(ProviderScope(
+      child: WidgetsApp(
+        color: const Color(0xFF000000),
+        pageRouteBuilder: <T>(settings, builder) => PageRouteBuilder<T>(
+          settings: settings,
+          pageBuilder: (context, _, __) => builder(context),
+        ),
+        home: ReederTheme(
+          data: lightTheme,
+          child: ReadingProgress(
+            article: article,
+            controller: controller,
+            readerView: false,
+            bodyKey: bodyKey,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: expanded,
+              builder: (context, value, _) => CustomScrollView(
+                controller: controller,
+                slivers: [
+                  SliverToBoxAdapter(
+                    key: bodyKey,
+                    child: SizedBox(height: value ? 5000 : 0),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    controller.jumpTo(1200);
+    await tester.pump();
+    expect(controller.offset, 1200);
+    expanded.value = false;
+    await tester.pump();
+    expect(controller.offset, 0);
+    expanded.value = true;
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, greaterThan(0));
   });
 
   testWidgets('missing paragraph falls back to relative position',
