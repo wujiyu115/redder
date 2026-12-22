@@ -7,6 +7,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart'
 
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
+import 'package:reeder/features/article_detail/narration_document.dart';
 import 'package:reeder/features/article_detail/reading_layout.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
@@ -91,6 +92,40 @@ void main() {
     final anchored = '<p id="start">Intro</p>$head$tail';
     expect(await render(anchored), [anchored]);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('speech follows table cells in the vertical article viewport',
+      (tester) async {
+    final document = NarrationDocument('<p>Before the table.</p>'
+        '<table><tr><th>Component</th><th>Version</th></tr>'
+        '<tr><td>Network</td><td>Updated</td></tr></table>');
+    final sentence = ValueNotifier(0);
+    final controller = ScrollController(initialScrollOffset: 1000);
+    addTearDown(sentence.dispose);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(host(CustomScrollView(
+      controller: controller,
+      slivers: [
+        const SliverToBoxAdapter(child: SizedBox(height: 1200)),
+        ValueListenableBuilder<int>(
+          valueListenable: sentence,
+          builder: (_, index, __) => ArticleContentView(
+            content: document.markup,
+            spokenSentence: index,
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 1200)),
+      ],
+    )));
+    await tester.pumpAndSettle();
+    for (final cell in ['Component', 'Version', 'Network', 'Updated']) {
+      sentence.value = document.sentences.indexWhere((s) => s.text == cell);
+      await tester.pumpAndSettle();
+      expect(controller.offset, greaterThan(900), reason: cell);
+      final target = find.textContaining(cell, findRichText: true);
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      expect(viewport.contains(tester.getCenter(target)), isTrue, reason: cell);
+    }
   });
 
   testWidgets('a long run of photos builds only the viewport', (tester) async {

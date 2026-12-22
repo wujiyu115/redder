@@ -32,7 +32,9 @@ class NarrationFocus extends InheritedWidget {
             final boxes = object.getBoxesForSelection(TextSelection(
                 baseOffset: offset, extentOffset: offset + length));
             if (boxes.isNotEmpty) {
-              target = RenderAbstractViewport.of(object)
+              // Tables and code have their own horizontal viewport. Follow
+              // the sentence in the article's vertical viewport instead.
+              target = RenderAbstractViewport.of(root)
                   .getOffsetToReveal(object, .32, rect: boxes.first.toRect())
                   .offset;
               return false;
