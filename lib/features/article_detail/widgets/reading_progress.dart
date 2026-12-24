@@ -48,6 +48,8 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     with WidgetsBindingObserver {
   late final _meter = ref.read(usageMeterProvider);
   bool _current = false;
+  bool _laidOut = false;
+  double _furthest = 0;
   bool _resumed =
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
@@ -66,7 +68,11 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
 
   void _trackReading() {
     if (_current && _resumed) {
-      _meter.start(this, widget.article.accountId, widget.article.feedId);
+      _meter.start(this, widget.article.accountId, widget.article.feedId,
+          article: (
+            id: widget.article.id,
+            progress: () => _laidOut && _short ? 1.0 : _furthest,
+          ));
     } else {
       _pauseScroll();
       unawaited(_meter.stop(this));
@@ -424,6 +430,11 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     }
     final m = event.metrics;
     _updateFraction(m);
+    // Ignore jumps for search, position restoration and reflow.
+    if (_userScroll && _current && _resumed && m.maxScrollExtent > 0) {
+      final fraction = (m.pixels / m.maxScrollExtent).clamp(0.0, 1.0);
+      if (fraction > _furthest) _furthest = fraction;
+    }
     if (event is ScrollEndNotification && _userScroll) {
       _userScroll = false;
       // ScrollEnd can precede the lazy sliver's final layout and paint.
@@ -477,6 +488,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
                 }
               });
             }
+            _laidOut = metrics.viewportDimension > 0;
             final short = metrics.maxScrollExtent <= 0;
             if (_short != short) setState(() => _short = short);
             _scheduleRestore();

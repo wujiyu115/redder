@@ -7,6 +7,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/podcast_service.dart';
+import 'package:reeder/features/article_detail/widgets/reading_progress.dart';
 import 'package:reeder/features/history/reading_stats.dart';
 import 'package:reeder/features/history/usage_meter.dart';
 import 'package:reeder/features/podcast_player/podcast_controller.dart';
@@ -81,6 +82,11 @@ void main() {
     await tester.tap(find.text(t.feeds));
     await tester.pumpAndSettle();
     expect(find.textContaining('0:15'), findsOneWidget);
+    final report = await container.read(readingReportProvider(null).future);
+    expect(report.completed, 1); // The full short article fits on screen.
+    expect(report.hourly[23], 5000);
+    expect(report.hourly[0], 7000);
+    expect(report.hourly[1], 3000);
     await tester.tap(find.bySemanticsLabel(t.clear));
     await tester.pumpAndSettle();
     await tester.tap(find.text(t.clear));
@@ -91,6 +97,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Title'), findsOneWidget);
   });
+  testWidgets('scrolling to the end counts after removing the resume position',
+      (tester) async {
+    await (db.update(db.feedItems)..where((a) => a.id.equals(1))).write(
+        FeedItemsCompanion(
+            content: Value('<p>Long article</p>' * 80),
+            wordCount: const Value(160)));
+    await tester.pumpWidget(UncontrolledProviderScope(
+        container: container, child: const ReederApp()));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    container.read(appRouterProvider).push('/timeline/articles/article/1');
+    await tester.pumpAndSettle();
+    final view = find.byType(ReadingProgress);
+    final scroll = tester.widget<ReadingProgress>(view).controller;
+    expect(scroll.position.maxScrollExtent, greaterThan(0));
+    now = now.add(const Duration(seconds: 20));
+    for (var i = 0; i < 4 && scroll.position.extentAfter > 1; i++) {
+      await tester.drag(view, Offset(0, -scroll.position.extentAfter - 100));
+      await tester.pumpAndSettle();
+    }
+    expect(scroll.position.extentAfter, lessThanOrEqualTo(1));
+    expect(await db.select(db.readingPositions).get(), isEmpty);
+    final report = await container.read(readingReportProvider(null).future);
+    expect(report.completed, 1);
+    expect(report.words, 160);
+  });
+
   test('reading buckets include leap day, use Monday and exclude future days',
       () {
     final today = DateTime.utc(2024, 2, 29);

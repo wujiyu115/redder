@@ -5,35 +5,85 @@ import '../../core/utils/app_logger.dart';
 
 enum UsageGroup { day, week, feed }
 
-final readingReportProvider = FutureProvider.autoDispose.family<
-    ({int completed, int words, int activeDays, String? topFeed}),
-    int?>((ref, account) async {
+typedef FeedRank = ({int feedId, String title, int readMs});
+
+typedef ReadingReport = ({
+  int completed,
+  int started,
+  double completionRate,
+  int words,
+  int streakDays,
+  List<FeedRank> feedRanking,
+  List<int> hourly,
+});
+
+// A brief glance or a jump to the end alone is not a reading session.
+const _minimumReadMs = 10000;
+const _completionFraction = 0.9;
+
+/// Counts consecutive foreground reading days ending today or yesterday.
+int readingStreak(Set<DateTime> days, DateTime today) {
+  var cursor = days.contains(today)
+      ? today
+      : DateTime.utc(today.year, today.month, today.day - 1);
+  var streak = 0;
+  while (days.contains(cursor)) {
+    streak++;
+    cursor = DateTime.utc(cursor.year, cursor.month, cursor.day - 1);
+  }
+  return streak;
+}
+
+final readingReportProvider = FutureProvider.autoDispose
+    .family<ReadingReport, int?>((ref, account) async {
+  final meter = ref.read(usageMeterProvider);
+  final daily =
+      await ref.watch(usageProvider((account, UsageGroup.day)).future);
+  final now = meter.now();
+  final days = {
+    for (final row in daily)
+      if (row.read > 0) DateTime.parse('${row.label}T00:00:00Z'),
+  };
   final db = AppDatabase.instance;
-  final completed = await db.customSelect('''
-      SELECT COUNT(DISTINCT h.article_id) AS value
-      FROM reading_history h JOIN feed_items a ON a.id=h.article_id
-      WHERE COALESCE(a.account_id, 0)=?''',
-      variables: [Variable<int>(account ?? 0)]).getSingle();
-  final words = await db.customSelect('''
-      SELECT COALESCE(SUM(a.word_count),0) AS value
-      FROM feed_items a WHERE COALESCE(a.account_id, 0)=? AND a.id IN
-        (SELECT DISTINCT article_id FROM reading_history)''',
-      variables: [Variable<int>(account ?? 0)]).getSingle();
-  final days = await db.customSelect('''
-      SELECT COUNT(DISTINCT h.day) AS value FROM reading_history h
-      JOIN feed_items a ON a.id=h.article_id WHERE COALESCE(a.account_id, 0)=?''',
-      variables: [Variable<int>(account ?? 0)]).getSingle();
-  final feed = await db.customSelect('''
-      SELECT f.title AS title, COUNT(DISTINCT h.article_id) AS count
-      FROM reading_history h JOIN feed_items a ON a.id=h.article_id
-      JOIN feeds f ON f.id=a.feed_id WHERE COALESCE(a.account_id, 0)=?
-      GROUP BY f.id ORDER BY count DESC LIMIT 1''',
-      variables: [Variable<int>(account ?? 0)]).getSingleOrNull();
+  final scope = account ?? 0;
+  final articles = await db.customSelect('''
+      SELECT COUNT(*) AS started,
+        COUNT(CASE WHEN r.fraction >= $_completionFraction THEN 1 END) AS completed,
+        COALESCE(SUM(CAST(ROUND(a.word_count * r.fraction) AS INTEGER)),0) AS words
+      FROM reading_usage r JOIN feed_items a ON a.id=r.article_id
+      WHERE r.scope=? AND COALESCE(a.account_id, 0)=r.scope AND a.content_type=0
+        AND r.read_ms >= $_minimumReadMs AND r.fraction > 0''',
+      variables: [Variable(scope)]).getSingle();
+  final started = articles.read<int>('started');
+  final completed = articles.read<int>('completed');
+  final feedRows = await db.customSelect('''
+      SELECT f.id AS id, f.title AS title, SUM(u.read_ms) AS read_ms
+      FROM usage_totals u JOIN feeds f ON f.id=u.feed_id
+      WHERE u.scope=? AND COALESCE(f.account_id, 0)=u.scope AND u.read_ms > 0
+      GROUP BY f.id ORDER BY SUM(u.read_ms) DESC, f.title, f.id LIMIT 5''',
+      variables: [Variable(scope)]).get();
+  final hourly = List<int>.filled(24, 0);
+  final hours = await db.customSelect('''
+      SELECT hour, read_ms FROM reading_hourly WHERE scope=? AND hour BETWEEN 0 AND 23''',
+      variables: [Variable(scope)]).get();
+  for (final row in hours) {
+    hourly[row.read<int>('hour')] = row.read<int>('read_ms');
+  }
   return (
-    completed: completed.read<int>('value'),
-    words: words.read<int>('value'),
-    activeDays: days.read<int>('value'),
-    topFeed: feed?.read<String>('title'),
+    completed: completed,
+    started: started,
+    completionRate: started == 0 ? 0.0 : completed / started,
+    words: articles.read<int>('words'),
+    streakDays: readingStreak(days, DateTime.utc(now.year, now.month, now.day)),
+    feedRanking: [
+      for (final row in feedRows)
+        (
+          feedId: row.read<int>('id'),
+          title: row.read<String>('title'),
+          readMs: row.read<int>('read_ms'),
+        )
+    ],
+    hourly: hourly,
   );
 });
 
@@ -50,7 +100,7 @@ final usageProvider = FutureProvider.autoDispose
   };
   final rows = await AppDatabase.instance.customSelect(
       '''SELECT $label AS label, SUM(read_ms) AS reading, SUM(listen_ms) AS listening
-    FROM usage_totals u LEFT JOIN feeds f ON u.feed_id=f.id WHERE scope=?
+    FROM usage_totals u LEFT JOIN feeds f ON u.feed_id=f.id AND COALESCE(f.account_id,0)=u.scope WHERE scope=?
     GROUP BY ${group == UsageGroup.feed ? 'u.feed_id' : 'label'} ORDER BY ${group == UsageGroup.feed ? 'SUM(read_ms+listen_ms)' : 'label'} DESC''',
       variables: [Variable(account ?? 0)]).get();
   return [
@@ -63,17 +113,31 @@ final usageProvider = FutureProvider.autoDispose
   ];
 });
 
+typedef ArticleUsageProgress = ({int id, double Function() progress});
+
 /// Measure time spent in a state, never the distance between media positions.
 class UsageMeter {
   UsageMeter(this.now);
   final DateTime Function() now;
-  final _sessions =
-      <Object, ({DateTime start, int? account, int feed, bool listening})>{};
-  void start(Object owner, int? account, int feed, {bool listening = false}) {
+  final _sessions = <Object,
+      ({
+    DateTime start,
+    int? account,
+    int feed,
+    bool listening,
+    ArticleUsageProgress? article
+  })>{};
+  void start(Object owner, int? account, int feed,
+      {bool listening = false, ArticleUsageProgress? article}) {
     _sessions.putIfAbsent(
         owner,
-        () =>
-            (start: now(), account: account, feed: feed, listening: listening));
+        () => (
+              start: now(),
+              account: account,
+              feed: feed,
+              listening: listening,
+              article: article
+            ));
   }
 
   Future<void> stop(Object owner, {bool resume = false}) async {
@@ -85,7 +149,8 @@ class UsageMeter {
         start: end,
         account: session.account,
         feed: session.feed,
-        listening: session.listening
+        listening: session.listening,
+        article: session.article,
       );
     }
     final column = session.listening ? 'listen_ms' : 'read_ms';
@@ -93,23 +158,52 @@ class UsageMeter {
     if (!start.isBefore(end)) return;
     try {
       final db = AppDatabase.instance;
+      final scope = session.account ?? 0;
+      final article = session.listening ? null : session.article;
+      final fraction = article?.progress().clamp(0.0, 1.0);
       await db.transaction(() async {
+        if (article != null) {
+          await db.customStatement(
+              '''
+            INSERT INTO reading_usage(scope,article_id,read_ms,fraction)
+            SELECT ?,id,?,? FROM feed_items WHERE id=? AND feed_id=? AND account_id IS ?
+            ON CONFLICT(scope,article_id) DO UPDATE SET
+              read_ms=read_ms+excluded.read_ms, fraction=MAX(fraction,excluded.fraction)''',
+              [
+                scope,
+                end.difference(start).inMilliseconds,
+                fraction,
+                article.id,
+                session.feed,
+                session.account
+              ]);
+        }
         while (start.isBefore(end)) {
-          final midnight = DateTime(start.year, start.month, start.day + 1);
-          final until = midnight.isBefore(end) ? midnight : end;
+          final boundary = session.listening
+              ? DateTime(start.year, start.month, start.day + 1)
+              : DateTime(start.year, start.month, start.day, start.hour + 1);
+          final until = boundary.isBefore(end) ? boundary : end;
           final ms = until.difference(start).inMilliseconds;
-          final key = [
-            session.account ?? 0,
-            session.feed,
-            start.toIso8601String().substring(0, 10)
-          ];
           if (ms > 0) {
             await db.customStatement(
-                'INSERT OR IGNORE INTO usage_totals(scope,feed_id,day) SELECT ?,?,? FROM feeds WHERE id=? AND account_id IS ?',
-                [...key, session.feed, session.account]);
-            await db.customStatement(
-                'UPDATE usage_totals SET $column=$column+? WHERE scope=? AND feed_id=? AND day=?',
-                [ms, ...key]);
+                '''
+                INSERT INTO usage_totals(scope,feed_id,day,$column)
+                SELECT ?,id,?,? FROM feeds WHERE id=? AND account_id IS ?
+                ON CONFLICT(scope,feed_id,day) DO UPDATE SET $column=$column+excluded.$column''',
+                [
+                  scope,
+                  start.toIso8601String().substring(0, 10),
+                  ms,
+                  session.feed,
+                  session.account
+                ]);
+            if (!session.listening) {
+              await db.customStatement('''
+                  INSERT INTO reading_hourly(scope,hour,read_ms)
+                  SELECT ?,?,? FROM feeds WHERE id=? AND account_id IS ?
+                  ON CONFLICT(scope,hour) DO UPDATE SET read_ms=read_ms+excluded.read_ms''',
+                  [scope, start.hour, ms, session.feed, session.account]);
+            }
           }
           start = until;
         }
@@ -126,7 +220,12 @@ class UsageMeter {
 
   Future<void> clear(int? account) async {
     await flush();
-    await AppDatabase.instance.customStatement(
-        'DELETE FROM usage_totals WHERE scope=?', [account ?? 0]);
+    final db = AppDatabase.instance;
+    await db.transaction(() async {
+      for (final table in ['usage_totals', 'reading_usage', 'reading_hourly']) {
+        await db.customStatement(
+            'DELETE FROM $table WHERE scope=?', [account ?? 0]);
+      }
+    });
   }
 }

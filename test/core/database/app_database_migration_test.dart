@@ -689,6 +689,25 @@ void main() {
       'swipe_right_long_action': 'none'});
   });
 
+  test('v38 preserves visits and daily totals without guessing article progress or hours', () async {
+    final file = File('${tempDir.path}/report.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TRIGGER delete_account_reading');
+    await legacy.customStatement('DROP TRIGGER clear_article_usage');
+    await legacy.customStatement('DROP TABLE reading_usage');
+    await legacy.customStatement('DROP TABLE reading_hourly');
+    await legacy.customStatement("INSERT INTO usage_totals VALUES (0,1,'2026-12-11',30000,0)");
+    await legacy.customStatement("INSERT INTO reading_history VALUES (1,'2026-12-11',1)");
+    await legacy.customStatement('PRAGMA user_version = 38');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    expect(await db.customSelect('SELECT * FROM reading_usage').get(), isEmpty);
+    expect(await db.customSelect('SELECT * FROM reading_hourly').get(), isEmpty);
+    expect((await db.customSelect('SELECT read_ms FROM usage_totals').getSingle()).read<int>('read_ms'), 30000);
+    expect((await db.select(db.readingHistory).getSingle()).articleId, 1);
+  });
+
   test('v37 keeps configured short swipes and adds long swipes off', () async {
     final file = File('${tempDir.path}/swipe.sqlite');
     final legacy = openDatabase(file);

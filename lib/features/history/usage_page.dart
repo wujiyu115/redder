@@ -65,7 +65,10 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                         return;
                       }
                       await ref.read(usageMeterProvider).clear(account);
-                      if (mounted) ref.invalidate(usageProvider);
+                      if (mounted) {
+                        ref.invalidate(usageProvider);
+                        ref.invalidate(readingReportProvider);
+                      }
                     }),
             ]),
         body: Column(children: [

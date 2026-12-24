@@ -73,7 +73,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -92,6 +92,7 @@ class AppDatabase extends _$AppDatabase {
           await _createDownloads();
           await _createExcerpts();
           await _createUsage();
+          await _createReadingUsage();
           await _createPrunedArticles();
           await _createPinCleanupTriggers();
         },
@@ -367,6 +368,7 @@ class AppDatabase extends _$AppDatabase {
                   "ALTER TABLE app_settings_table ADD COLUMN swipe_right_long_action TEXT NOT NULL DEFAULT 'none'");
             }
           }
+          if (from < 39) await _createReadingUsage();
           if (from < 33) {
             final columns = await customSelect('PRAGMA table_info(feed_items)').get();
             if (!columns.any((r) => r.read<String>('name') == 'transcript_url')) {
@@ -393,6 +395,21 @@ class AppDatabase extends _$AppDatabase {
     if (await customSelect("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_accounts'").getSingleOrNull() == null) return;
     await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_account_usage AFTER DELETE ON sync_accounts
       BEGIN DELETE FROM usage_totals WHERE scope=OLD.id; END''');
+  }
+
+  Future<void> _createReadingUsage() async {
+    await customStatement('''CREATE TABLE IF NOT EXISTS reading_usage(
+      scope INTEGER NOT NULL, article_id INTEGER NOT NULL, read_ms INTEGER NOT NULL,
+      fraction REAL NOT NULL, PRIMARY KEY(scope, article_id))''');
+    await customStatement('''CREATE TABLE IF NOT EXISTS reading_hourly(
+      scope INTEGER NOT NULL, hour INTEGER NOT NULL, read_ms INTEGER NOT NULL,
+      PRIMARY KEY(scope, hour))''');
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS clear_article_usage AFTER DELETE ON feed_items
+      BEGIN DELETE FROM reading_usage WHERE article_id=OLD.id AND scope=COALESCE(OLD.account_id,0); END''');
+    if (await customSelect("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sync_accounts'").getSingleOrNull() == null) return;
+    await customStatement('''CREATE TRIGGER IF NOT EXISTS delete_account_reading AFTER DELETE ON sync_accounts
+      BEGIN DELETE FROM reading_usage WHERE scope=OLD.id;
+        DELETE FROM reading_hourly WHERE scope=OLD.id; END''');
   }
 
   Future<void> _createExcerpts() async {
@@ -605,6 +622,8 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await customStatement('DELETE FROM pruned_articles');
       await customStatement('DELETE FROM usage_totals');
+      await customStatement('DELETE FROM reading_usage');
+      await customStatement('DELETE FROM reading_hourly');
       await customStatement('DELETE FROM excerpts');
       await delete(homeEntries).go();
       await delete(feedItems).go();
