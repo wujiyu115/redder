@@ -100,17 +100,30 @@ class NarrationDocument {
   late final String markup;
   static String anchor(int index) => 'reeder-speech-$index';
 
-  int? indexOfText(String part) {
-    String normalize(String value) =>
-        value.replaceAll('\uFFFC', '').replaceAll(RegExp(r'\s+'), ' ').trim();
+  int? indexOfText(String part, {String? paragraph, double progress = 0}) {
+    final whitespace = RegExp(r'[\s\uFFFC]+');
+    String normalize(String value) => value.replaceAll(whitespace, '');
     final target = normalize(part);
     if (target.isEmpty) return null;
-    for (var i = 0; i < sentences.length; i++) {
-      final line = normalize(sentences[i].text);
-      if (line.isNotEmpty &&
-          (line.contains(target) || target.contains(line))) {
-        return i;
-      }
+    // A selection can span multiple inline tags and sentence boundaries.
+    final lines = sentences.map((s) => normalize(s.text)).toList();
+    final text = lines.join();
+    final context = normalize(paragraph ?? '');
+    final useContext = context.contains(target) && text.contains(context);
+    final needle = useContext ? context : target;
+    final expected = text.length * progress;
+    var match = text.indexOf(needle);
+    if (match < 0) return null;
+    for (var next = text.indexOf(needle, match + 1);
+        next >= 0 && match < expected;
+        next = text.indexOf(needle, next + 1)) {
+      if ((next - expected).abs() >= (match - expected).abs()) break;
+      match = next;
+    }
+    if (useContext) match += context.indexOf(target);
+    for (var i = 0; i < lines.length; i++) {
+      match -= lines[i].length;
+      if (match < 0) return i;
     }
     return null;
   }

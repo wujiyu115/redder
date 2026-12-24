@@ -272,10 +272,11 @@ class Narration extends StateNotifier<NarrationState?> {
       int id, String content, Future<void> Function() pausePodcast,
       {int scope = 0,
       int startIndex = 0,
+      NarrationDocument? prepared,
       void Function()? onFallback,
       void Function()? onCompleted}) async {
     missingMandarin = false;
-    final document = NarrationDocument(content);
+    final document = prepared ?? NarrationDocument(content);
     final lines = document.sentences;
     if (lines.isEmpty) return false;
     final previous = stop();

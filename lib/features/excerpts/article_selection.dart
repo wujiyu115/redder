@@ -212,7 +212,7 @@ class ArticleSelection extends ConsumerStatefulWidget {
   final bool reader;
   final GlobalKey bodyKey;
   final Widget child;
-  final ValueChanged<String>? onReadFromSelection;
+  final void Function(String quote, String paragraph)? onReadFromSelection;
   @override
   ConsumerState<ArticleSelection> createState() => _ArticleSelectionState();
 }
@@ -271,22 +271,30 @@ class _ArticleSelectionState extends ConsumerState<ArticleSelection> {
     return SelectableRegion(
         selectionControls: cupertinoTextSelectionHandleControls,
         onSelectionChanged: (value) => selection = value?.plainText ?? '',
-        contextMenuBuilder: (_, region) => CupertinoAdaptiveTextSelectionToolbar
-                .buttonItems(anchors: region.contextMenuAnchors, buttonItems: [
-              if (widget.onReadFromSelection != null)
-                ContextMenuButtonItem(
-                    label: t.readFromHere,
-                    onPressed: () {
-                      final quote = selection.replaceAll('\uFFFC', '').trim();
-                      region.clearSelection();
-                      if (quote.isNotEmpty) widget.onReadFromSelection!(quote);
-                    }),
-              ContextMenuButtonItem(
-                  label: t.highlightText, onPressed: () => save(region, false)),
-              ContextMenuButtonItem(
-                  label: t.privateNote, onPressed: () => save(region, true)),
-              ...region.contextMenuButtonItems,
-            ]),
+        contextMenuBuilder: (_, region) =>
+            CupertinoAdaptiveTextSelectionToolbar.buttonItems(
+                anchors: region.contextMenuAnchors,
+                buttonItems: [
+                  if (widget.onReadFromSelection != null)
+                    ContextMenuButtonItem(
+                        label: t.readFromHere,
+                        onPressed: () {
+                          final quote =
+                              selection.replaceAll('\uFFFC', '').trim();
+                          if (quote.isEmpty) return;
+                          final paragraph = _paragraph(
+                              quote, region.contextMenuAnchors.primaryAnchor);
+                          region.clearSelection();
+                          widget.onReadFromSelection!(quote, paragraph);
+                        }),
+                  ContextMenuButtonItem(
+                      label: t.highlightText,
+                      onPressed: () => save(region, false)),
+                  ContextMenuButtonItem(
+                      label: t.privateNote,
+                      onPressed: () => save(region, true)),
+                  ...region.contextMenuButtonItems,
+                ]),
         child: widget.child);
   }
 }

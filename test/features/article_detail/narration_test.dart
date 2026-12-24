@@ -20,7 +20,12 @@ void main() {
     final document = NarrationDocument('<p>第一句。第二句，带<strong>重点</strong>。</p>');
     expect(document.indexOfText('第二句，带重点。'), 1);
     expect(document.indexOfText('第一句。第二句，带重点。'), 0);
+    expect(document.indexOfText('句。第二句'), 0);
     expect(document.indexOfText('code only'), isNull);
+    final repeated = NarrationDocument('<p>初次。相同。</p><p>后来。相同。</p>');
+    expect(repeated.indexOfText('相同', paragraph: '后来。相同。'), 3);
+    expect(repeated.indexOfText('相同', progress: 0.9), 3);
+    expect(repeated.indexOfText('缺失的句子。相同。'), isNull);
     expect(document.indexOfText('  '), isNull);
   });
   test('markup matches sentence offsets across inline tags and long runs', () {

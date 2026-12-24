@@ -210,13 +210,14 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   Future<void> _readAloud(String content,
-      {int startIndex = 0, bool restart = false}) async {
+      {int startIndex = 0, NarrationDocument? document}) async {
     _progress.currentState?.stopAutoScroll();
     final speech = ref.read(narrationProvider.notifier);
     _narration = speech;
-    if (ref.read(narrationProvider)?.id == widget.articleId) {
+    if (document == null &&
+        ref.read(narrationProvider)?.id == widget.articleId) {
       await speech.stop();
-      if (!restart) return;
+      return;
     }
     final ok = await speech.read(
         widget.articleId,
@@ -230,6 +231,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         },
         scope: ref.read(accountSwitchProvider) ?? 0,
         startIndex: startIndex,
+        prepared: document,
         onCompleted: widget.queueScope == null ? null : _advanceQueue,
         onFallback: () {
           if (mounted)
@@ -246,11 +248,19 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     }
   }
 
-  Future<void> _readFromText(String content, String? anchor) async {
+  Future<void> _readFromText(String content,
+      [String? anchor, String? paragraph]) async {
     final visible = anchor ?? _progress.currentState?.visibleParagraphText;
+    final document = NarrationDocument(content);
+    final position =
+        _scrollController.hasClients ? _scrollController.position : null;
+    final fraction = position != null && position.maxScrollExtent > 0
+        ? position.pixels / position.maxScrollExtent
+        : 0.0;
     final start = visible == null
         ? null
-        : NarrationDocument(content).indexOfText(visible);
+        : document.indexOfText(visible,
+            paragraph: paragraph, progress: fraction);
     if (start == null) {
       if (mounted) {
         ReederToast.show(
@@ -258,7 +268,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
       return;
     }
-    await _readAloud(content, startIndex: start, restart: true);
+    await _readAloud(content, startIndex: start, document: document);
   }
 
   @override
@@ -790,7 +800,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             reader: state.isReaderView,
                             bodyKey: _bodyKey,
                             onReadFromSelection: canRead
-                                ? (quote) => _readFromText(content, quote)
+                                ? (quote, paragraph) =>
+                                    _readFromText(_marked!.$1, quote, paragraph)
                                 : null,
                             child: interactive),
                       ),
@@ -844,10 +855,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                     Future<void> save() async {
                       if (!context.mounted) return;
                       try {
-                        final controller = ref.read(articleDetailControllerProvider(
-                            (widget.articleId, widget.timelineId)).notifier);
-                        final result = await ReederToast.whileSlow(
-                            context, l10n.saveOffline, controller.saveOffline());
+                        final controller = ref.read(
+                            articleDetailControllerProvider(
+                                    (widget.articleId, widget.timelineId))
+                                .notifier);
+                        final result = await ReederToast.whileSlow(context,
+                            l10n.saveOffline, controller.saveOffline());
                         if (!context.mounted) return;
                         final retry = result == OfflineStatus.missingImages;
                         ReederToast.show(
@@ -855,7 +868,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           switch (result) {
                             OfflineStatus.available => l10n.offlineAvailable,
                             OfflineStatus.missingImages => l10n.offlinePartial,
-                            OfflineStatus.imagesDisabled => l10n.offlineImagesDisabled,
+                            OfflineStatus.imagesDisabled =>
+                              l10n.offlineImagesDisabled,
                           },
                           actionLabel: retry ? l10n.retry : null,
                           onAction: retry ? save : null,
@@ -863,7 +877,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       } catch (_) {
                         if (context.mounted) {
                           ReederToast.show(context, l10n.offlineSaveFailed,
-                              isError: true, actionLabel: l10n.retry, onAction: save);
+                              isError: true,
+                              actionLabel: l10n.retry,
+                              onAction: save);
                         }
                       }
                     }
@@ -873,7 +889,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 : null,
             onLayout: article && _compactTools ? _showLayout : null,
             onReadFromCurrent:
-                canRead ? () => _readFromText(content, null) : null,
+                canRead ? () => _readFromText(_marked!.$1) : null,
             onChooseVoice: canRead ? () => showVoices(context, ref) : null,
             onAddNarrationQueue: article
                 ? () async {
