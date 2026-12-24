@@ -2566,6 +2566,28 @@ class MockSettingsRepository extends _i1.Mock
       ) as _i6.Future<bool>);
 
   @override
+  _i6.Future<void> setSwipeActions({
+    required String? left,
+    required String? right,
+    String? leftLong,
+    String? rightLong,
+  }) =>
+      (super.noSuchMethod(
+        Invocation.method(
+          #setSwipeActions,
+          [],
+          {
+            #left: left,
+            #right: right,
+            #leftLong: leftLong,
+            #rightLong: rightLong,
+          },
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
   _i6.Future<void> setSortOrder(String? order) => (super.noSuchMethod(
         Invocation.method(
           #setSortOrder,
@@ -3913,6 +3935,16 @@ class MockFeedLocalDataSource extends _i1.Mock
       ) as _i6.Future<void>);
 
   @override
+  _i6.Future<void> recordFetchFailure(int? id) => (super.noSuchMethod(
+        Invocation.method(
+          #recordFetchFailure,
+          [id],
+        ),
+        returnValue: _i6.Future<void>.value(),
+        returnValueForMissingStub: _i6.Future<void>.value(),
+      ) as _i6.Future<void>);
+
+  @override
   _i6.Future<void> updateUnreadCount(
     int? id,
     int? count,
@@ -4423,6 +4455,15 @@ class MockSyncEngine extends _i1.Mock implements _i21.SyncEngine {
           ),
         )),
       ) as _i6.Future<_i2.SyncResult>);
+
+  @override
+  void flushPending(int? accountId) => super.noSuchMethod(
+        Invocation.method(
+          #flushPending,
+          [accountId],
+        ),
+        returnValueForMissingStub: null,
+      );
 
   @override
   _i6.Future<void> pushStateChange(
