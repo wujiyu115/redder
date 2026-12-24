@@ -794,7 +794,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                                 : null,
                             child: interactive),
                       ),
-                      if (_readingFocus) const ReadingFocusOverlay(),
+                      if (_readingFocus)
+                        ReadingFocusOverlay(
+                            bodyKey: _bodyKey, controller: _scrollController),
                       if (speech != null && !speech.follow)
                         Positioned(
                           bottom: 12 +
