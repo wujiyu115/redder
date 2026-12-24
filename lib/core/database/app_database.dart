@@ -73,7 +73,7 @@ class AppDatabase extends _$AppDatabase {
   static bool get isInitialized => _instance != null;
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -353,6 +353,18 @@ class AppDatabase extends _$AppDatabase {
             if (!names.contains('swipe_right_action')) {
               await customStatement(
                   "ALTER TABLE app_settings_table ADD COLUMN swipe_right_action TEXT NOT NULL DEFAULT 'toggle_star'");
+            }
+          }
+          if (from < 38) {
+            final columns = await customSelect('PRAGMA table_info(app_settings_table)').get();
+            final names = columns.map((row) => row.read<String>('name')).toSet();
+            if (!names.contains('swipe_left_long_action')) {
+              await customStatement(
+                  "ALTER TABLE app_settings_table ADD COLUMN swipe_left_long_action TEXT NOT NULL DEFAULT 'none'");
+            }
+            if (!names.contains('swipe_right_long_action')) {
+              await customStatement(
+                  "ALTER TABLE app_settings_table ADD COLUMN swipe_right_long_action TEXT NOT NULL DEFAULT 'none'");
             }
           }
           if (from < 33) {

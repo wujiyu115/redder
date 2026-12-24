@@ -140,12 +140,20 @@ class SettingsRepository {
     return settings.showAvatars;
   }
 
-  /// Saves the configured left and right article swipe actions.
-  Future<void> setSwipeActions(
-      {required String left, required String right}) async {
+  /// Saves the configured short and long article swipe actions.
+  Future<void> setSwipeActions({
+    required String left,
+    required String right,
+    String? leftLong,
+    String? rightLong,
+  }) async {
     await _localDs.updateSettings((s) => AppSettingsTableCompanion(
           swipeLeftAction: Value(left),
           swipeRightAction: Value(right),
+          swipeLeftLongAction:
+              leftLong == null ? const Value.absent() : Value(leftLong),
+          swipeRightLongAction:
+              rightLong == null ? const Value.absent() : Value(rightLong),
         ));
   }
 

@@ -120,9 +120,14 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
     await _loadSettings();
   }
 
-  Future<void> setSwipeActions(
-      {required String left, required String right}) async {
-    await _repository.setSwipeActions(left: left, right: right);
+  Future<void> setSwipeActions({
+    required String left,
+    required String right,
+    String? leftLong,
+    String? rightLong,
+  }) async {
+    await _repository.setSwipeActions(
+        left: left, right: right, leftLong: leftLong, rightLong: rightLong);
     await _loadSettings();
   }
 

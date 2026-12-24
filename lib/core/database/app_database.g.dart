@@ -6230,6 +6230,22 @@ class $AppSettingsTableTable extends AppSettingsTable
       type: DriftSqlType.string,
       requiredDuringInsert: false,
       defaultValue: const Constant('toggle_star'));
+  static const VerificationMeta _swipeLeftLongActionMeta =
+      const VerificationMeta('swipeLeftLongAction');
+  @override
+  late final GeneratedColumn<String> swipeLeftLongAction =
+      GeneratedColumn<String>('swipe_left_long_action', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('none'));
+  static const VerificationMeta _swipeRightLongActionMeta =
+      const VerificationMeta('swipeRightLongAction');
+  @override
+  late final GeneratedColumn<String> swipeRightLongAction =
+      GeneratedColumn<String>('swipe_right_long_action', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant('none'));
   static const VerificationMeta _contentExpiryDaysMeta =
       const VerificationMeta('contentExpiryDays');
   @override
@@ -6320,6 +6336,8 @@ class $AppSettingsTableTable extends AppSettingsTable
         hideReadArticles,
         swipeLeftAction,
         swipeRightAction,
+        swipeLeftLongAction,
+        swipeRightLongAction,
         contentExpiryDays,
         notificationsEnabled,
         cacheImages,
@@ -6456,6 +6474,18 @@ class $AppSettingsTableTable extends AppSettingsTable
           swipeRightAction.isAcceptableOrUnknown(
               data['swipe_right_action']!, _swipeRightActionMeta));
     }
+    if (data.containsKey('swipe_left_long_action')) {
+      context.handle(
+          _swipeLeftLongActionMeta,
+          swipeLeftLongAction.isAcceptableOrUnknown(
+              data['swipe_left_long_action']!, _swipeLeftLongActionMeta));
+    }
+    if (data.containsKey('swipe_right_long_action')) {
+      context.handle(
+          _swipeRightLongActionMeta,
+          swipeRightLongAction.isAcceptableOrUnknown(
+              data['swipe_right_long_action']!, _swipeRightLongActionMeta));
+    }
     if (data.containsKey('content_expiry_days')) {
       context.handle(
           _contentExpiryDaysMeta,
@@ -6555,6 +6585,12 @@ class $AppSettingsTableTable extends AppSettingsTable
           DriftSqlType.string, data['${effectivePrefix}swipe_left_action'])!,
       swipeRightAction: attachedDatabase.typeMapping.read(
           DriftSqlType.string, data['${effectivePrefix}swipe_right_action'])!,
+      swipeLeftLongAction: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}swipe_left_long_action'])!,
+      swipeRightLongAction: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}swipe_right_long_action'])!,
       contentExpiryDays: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}content_expiry_days'])!,
       notificationsEnabled: attachedDatabase.typeMapping.read(
@@ -6603,6 +6639,8 @@ class AppSettingsTableData extends DataClass
   final bool hideReadArticles;
   final String swipeLeftAction;
   final String swipeRightAction;
+  final String swipeLeftLongAction;
+  final String swipeRightLongAction;
   final int contentExpiryDays;
   final bool notificationsEnabled;
   final bool cacheImages;
@@ -6632,6 +6670,8 @@ class AppSettingsTableData extends DataClass
       required this.hideReadArticles,
       required this.swipeLeftAction,
       required this.swipeRightAction,
+      required this.swipeLeftLongAction,
+      required this.swipeRightLongAction,
       required this.contentExpiryDays,
       required this.notificationsEnabled,
       required this.cacheImages,
@@ -6666,6 +6706,8 @@ class AppSettingsTableData extends DataClass
     map['hide_read_articles'] = Variable<bool>(hideReadArticles);
     map['swipe_left_action'] = Variable<String>(swipeLeftAction);
     map['swipe_right_action'] = Variable<String>(swipeRightAction);
+    map['swipe_left_long_action'] = Variable<String>(swipeLeftLongAction);
+    map['swipe_right_long_action'] = Variable<String>(swipeRightLongAction);
     map['content_expiry_days'] = Variable<int>(contentExpiryDays);
     map['notifications_enabled'] = Variable<bool>(notificationsEnabled);
     map['cache_images'] = Variable<bool>(cacheImages);
@@ -6702,6 +6744,8 @@ class AppSettingsTableData extends DataClass
       hideReadArticles: Value(hideReadArticles),
       swipeLeftAction: Value(swipeLeftAction),
       swipeRightAction: Value(swipeRightAction),
+      swipeLeftLongAction: Value(swipeLeftLongAction),
+      swipeRightLongAction: Value(swipeRightLongAction),
       contentExpiryDays: Value(contentExpiryDays),
       notificationsEnabled: Value(notificationsEnabled),
       cacheImages: Value(cacheImages),
@@ -6738,6 +6782,10 @@ class AppSettingsTableData extends DataClass
       hideReadArticles: serializer.fromJson<bool>(json['hideReadArticles']),
       swipeLeftAction: serializer.fromJson<String>(json['swipeLeftAction']),
       swipeRightAction: serializer.fromJson<String>(json['swipeRightAction']),
+      swipeLeftLongAction:
+          serializer.fromJson<String>(json['swipeLeftLongAction']),
+      swipeRightLongAction:
+          serializer.fromJson<String>(json['swipeRightLongAction']),
       contentExpiryDays: serializer.fromJson<int>(json['contentExpiryDays']),
       notificationsEnabled:
           serializer.fromJson<bool>(json['notificationsEnabled']),
@@ -6776,6 +6824,8 @@ class AppSettingsTableData extends DataClass
       'hideReadArticles': serializer.toJson<bool>(hideReadArticles),
       'swipeLeftAction': serializer.toJson<String>(swipeLeftAction),
       'swipeRightAction': serializer.toJson<String>(swipeRightAction),
+      'swipeLeftLongAction': serializer.toJson<String>(swipeLeftLongAction),
+      'swipeRightLongAction': serializer.toJson<String>(swipeRightLongAction),
       'contentExpiryDays': serializer.toJson<int>(contentExpiryDays),
       'notificationsEnabled': serializer.toJson<bool>(notificationsEnabled),
       'cacheImages': serializer.toJson<bool>(cacheImages),
@@ -6809,6 +6859,8 @@ class AppSettingsTableData extends DataClass
           bool? hideReadArticles,
           String? swipeLeftAction,
           String? swipeRightAction,
+          String? swipeLeftLongAction,
+          String? swipeRightLongAction,
           int? contentExpiryDays,
           bool? notificationsEnabled,
           bool? cacheImages,
@@ -6840,6 +6892,8 @@ class AppSettingsTableData extends DataClass
         hideReadArticles: hideReadArticles ?? this.hideReadArticles,
         swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
         swipeRightAction: swipeRightAction ?? this.swipeRightAction,
+        swipeLeftLongAction: swipeLeftLongAction ?? this.swipeLeftLongAction,
+        swipeRightLongAction: swipeRightLongAction ?? this.swipeRightLongAction,
         contentExpiryDays: contentExpiryDays ?? this.contentExpiryDays,
         notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
         cacheImages: cacheImages ?? this.cacheImages,
@@ -6904,6 +6958,12 @@ class AppSettingsTableData extends DataClass
       swipeRightAction: data.swipeRightAction.present
           ? data.swipeRightAction.value
           : this.swipeRightAction,
+      swipeLeftLongAction: data.swipeLeftLongAction.present
+          ? data.swipeLeftLongAction.value
+          : this.swipeLeftLongAction,
+      swipeRightLongAction: data.swipeRightLongAction.present
+          ? data.swipeRightLongAction.value
+          : this.swipeRightLongAction,
       contentExpiryDays: data.contentExpiryDays.present
           ? data.contentExpiryDays.value
           : this.contentExpiryDays,
@@ -6953,6 +7013,8 @@ class AppSettingsTableData extends DataClass
           ..write('hideReadArticles: $hideReadArticles, ')
           ..write('swipeLeftAction: $swipeLeftAction, ')
           ..write('swipeRightAction: $swipeRightAction, ')
+          ..write('swipeLeftLongAction: $swipeLeftLongAction, ')
+          ..write('swipeRightLongAction: $swipeRightLongAction, ')
           ..write('contentExpiryDays: $contentExpiryDays, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('cacheImages: $cacheImages, ')
@@ -6987,6 +7049,8 @@ class AppSettingsTableData extends DataClass
         hideReadArticles,
         swipeLeftAction,
         swipeRightAction,
+        swipeLeftLongAction,
+        swipeRightLongAction,
         contentExpiryDays,
         notificationsEnabled,
         cacheImages,
@@ -7020,6 +7084,8 @@ class AppSettingsTableData extends DataClass
           other.hideReadArticles == this.hideReadArticles &&
           other.swipeLeftAction == this.swipeLeftAction &&
           other.swipeRightAction == this.swipeRightAction &&
+          other.swipeLeftLongAction == this.swipeLeftLongAction &&
+          other.swipeRightLongAction == this.swipeRightLongAction &&
           other.contentExpiryDays == this.contentExpiryDays &&
           other.notificationsEnabled == this.notificationsEnabled &&
           other.cacheImages == this.cacheImages &&
@@ -7051,6 +7117,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<bool> hideReadArticles;
   final Value<String> swipeLeftAction;
   final Value<String> swipeRightAction;
+  final Value<String> swipeLeftLongAction;
+  final Value<String> swipeRightLongAction;
   final Value<int> contentExpiryDays;
   final Value<bool> notificationsEnabled;
   final Value<bool> cacheImages;
@@ -7080,6 +7148,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.hideReadArticles = const Value.absent(),
     this.swipeLeftAction = const Value.absent(),
     this.swipeRightAction = const Value.absent(),
+    this.swipeLeftLongAction = const Value.absent(),
+    this.swipeRightLongAction = const Value.absent(),
     this.contentExpiryDays = const Value.absent(),
     this.notificationsEnabled = const Value.absent(),
     this.cacheImages = const Value.absent(),
@@ -7110,6 +7180,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.hideReadArticles = const Value.absent(),
     this.swipeLeftAction = const Value.absent(),
     this.swipeRightAction = const Value.absent(),
+    this.swipeLeftLongAction = const Value.absent(),
+    this.swipeRightLongAction = const Value.absent(),
     this.contentExpiryDays = const Value.absent(),
     this.notificationsEnabled = const Value.absent(),
     this.cacheImages = const Value.absent(),
@@ -7140,6 +7212,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<bool>? hideReadArticles,
     Expression<String>? swipeLeftAction,
     Expression<String>? swipeRightAction,
+    Expression<String>? swipeLeftLongAction,
+    Expression<String>? swipeRightLongAction,
     Expression<int>? contentExpiryDays,
     Expression<bool>? notificationsEnabled,
     Expression<bool>? cacheImages,
@@ -7171,6 +7245,10 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (hideReadArticles != null) 'hide_read_articles': hideReadArticles,
       if (swipeLeftAction != null) 'swipe_left_action': swipeLeftAction,
       if (swipeRightAction != null) 'swipe_right_action': swipeRightAction,
+      if (swipeLeftLongAction != null)
+        'swipe_left_long_action': swipeLeftLongAction,
+      if (swipeRightLongAction != null)
+        'swipe_right_long_action': swipeRightLongAction,
       if (contentExpiryDays != null) 'content_expiry_days': contentExpiryDays,
       if (notificationsEnabled != null)
         'notifications_enabled': notificationsEnabled,
@@ -7207,6 +7285,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       Value<bool>? hideReadArticles,
       Value<String>? swipeLeftAction,
       Value<String>? swipeRightAction,
+      Value<String>? swipeLeftLongAction,
+      Value<String>? swipeRightLongAction,
       Value<int>? contentExpiryDays,
       Value<bool>? notificationsEnabled,
       Value<bool>? cacheImages,
@@ -7237,6 +7317,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       hideReadArticles: hideReadArticles ?? this.hideReadArticles,
       swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
       swipeRightAction: swipeRightAction ?? this.swipeRightAction,
+      swipeLeftLongAction: swipeLeftLongAction ?? this.swipeLeftLongAction,
+      swipeRightLongAction: swipeRightLongAction ?? this.swipeRightLongAction,
       contentExpiryDays: contentExpiryDays ?? this.contentExpiryDays,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       cacheImages: cacheImages ?? this.cacheImages,
@@ -7313,6 +7395,14 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     if (swipeRightAction.present) {
       map['swipe_right_action'] = Variable<String>(swipeRightAction.value);
     }
+    if (swipeLeftLongAction.present) {
+      map['swipe_left_long_action'] =
+          Variable<String>(swipeLeftLongAction.value);
+    }
+    if (swipeRightLongAction.present) {
+      map['swipe_right_long_action'] =
+          Variable<String>(swipeRightLongAction.value);
+    }
     if (contentExpiryDays.present) {
       map['content_expiry_days'] = Variable<int>(contentExpiryDays.value);
     }
@@ -7364,6 +7454,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('hideReadArticles: $hideReadArticles, ')
           ..write('swipeLeftAction: $swipeLeftAction, ')
           ..write('swipeRightAction: $swipeRightAction, ')
+          ..write('swipeLeftLongAction: $swipeLeftLongAction, ')
+          ..write('swipeRightLongAction: $swipeRightLongAction, ')
           ..write('contentExpiryDays: $contentExpiryDays, ')
           ..write('notificationsEnabled: $notificationsEnabled, ')
           ..write('cacheImages: $cacheImages, ')
@@ -11459,6 +11551,8 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder
   Value<bool> hideReadArticles,
   Value<String> swipeLeftAction,
   Value<String> swipeRightAction,
+  Value<String> swipeLeftLongAction,
+  Value<String> swipeRightLongAction,
   Value<int> contentExpiryDays,
   Value<bool> notificationsEnabled,
   Value<bool> cacheImages,
@@ -11490,6 +11584,8 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder
   Value<bool> hideReadArticles,
   Value<String> swipeLeftAction,
   Value<String> swipeRightAction,
+  Value<String> swipeLeftLongAction,
+  Value<String> swipeRightLongAction,
   Value<int> contentExpiryDays,
   Value<bool> notificationsEnabled,
   Value<bool> cacheImages,
@@ -11577,6 +11673,14 @@ class $$AppSettingsTableTableFilterComposer
 
   ColumnFilters<String> get swipeRightAction => $composableBuilder(
       column: $table.swipeRightAction,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get swipeLeftLongAction => $composableBuilder(
+      column: $table.swipeLeftLongAction,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get swipeRightLongAction => $composableBuilder(
+      column: $table.swipeRightLongAction,
       builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get contentExpiryDays => $composableBuilder(
@@ -11693,6 +11797,14 @@ class $$AppSettingsTableTableOrderingComposer
       column: $table.swipeRightAction,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get swipeLeftLongAction => $composableBuilder(
+      column: $table.swipeLeftLongAction,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get swipeRightLongAction => $composableBuilder(
+      column: $table.swipeRightLongAction,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get contentExpiryDays => $composableBuilder(
       column: $table.contentExpiryDays,
       builder: (column) => ColumnOrderings(column));
@@ -11794,6 +11906,12 @@ class $$AppSettingsTableTableAnnotationComposer
   GeneratedColumn<String> get swipeRightAction => $composableBuilder(
       column: $table.swipeRightAction, builder: (column) => column);
 
+  GeneratedColumn<String> get swipeLeftLongAction => $composableBuilder(
+      column: $table.swipeLeftLongAction, builder: (column) => column);
+
+  GeneratedColumn<String> get swipeRightLongAction => $composableBuilder(
+      column: $table.swipeRightLongAction, builder: (column) => column);
+
   GeneratedColumn<int> get contentExpiryDays => $composableBuilder(
       column: $table.contentExpiryDays, builder: (column) => column);
 
@@ -11867,6 +11985,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<bool> hideReadArticles = const Value.absent(),
             Value<String> swipeLeftAction = const Value.absent(),
             Value<String> swipeRightAction = const Value.absent(),
+            Value<String> swipeLeftLongAction = const Value.absent(),
+            Value<String> swipeRightLongAction = const Value.absent(),
             Value<int> contentExpiryDays = const Value.absent(),
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<bool> cacheImages = const Value.absent(),
@@ -11897,6 +12017,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             hideReadArticles: hideReadArticles,
             swipeLeftAction: swipeLeftAction,
             swipeRightAction: swipeRightAction,
+            swipeLeftLongAction: swipeLeftLongAction,
+            swipeRightLongAction: swipeRightLongAction,
             contentExpiryDays: contentExpiryDays,
             notificationsEnabled: notificationsEnabled,
             cacheImages: cacheImages,
@@ -11927,6 +12049,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             Value<bool> hideReadArticles = const Value.absent(),
             Value<String> swipeLeftAction = const Value.absent(),
             Value<String> swipeRightAction = const Value.absent(),
+            Value<String> swipeLeftLongAction = const Value.absent(),
+            Value<String> swipeRightLongAction = const Value.absent(),
             Value<int> contentExpiryDays = const Value.absent(),
             Value<bool> notificationsEnabled = const Value.absent(),
             Value<bool> cacheImages = const Value.absent(),
@@ -11957,6 +12081,8 @@ class $$AppSettingsTableTableTableManager extends RootTableManager<
             hideReadArticles: hideReadArticles,
             swipeLeftAction: swipeLeftAction,
             swipeRightAction: swipeRightAction,
+            swipeLeftLongAction: swipeLeftLongAction,
+            swipeRightLongAction: swipeRightLongAction,
             contentExpiryDays: contentExpiryDays,
             notificationsEnabled: notificationsEnabled,
             cacheImages: cacheImages,

@@ -36,6 +36,10 @@ class AppSettingsTable extends Table {
       text().withDefault(const Constant('toggle_read'))();
   TextColumn get swipeRightAction =>
       text().withDefault(const Constant('toggle_star'))();
+  TextColumn get swipeLeftLongAction =>
+      text().withDefault(const Constant('none'))();
+  TextColumn get swipeRightLongAction =>
+      text().withDefault(const Constant('none'))();
   IntColumn get contentExpiryDays => integer().withDefault(const Constant(0))();
 
   // ─── Notifications ─────────────────────────────────────

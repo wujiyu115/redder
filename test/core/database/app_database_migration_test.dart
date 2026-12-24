@@ -684,7 +684,30 @@ void main() {
     expect(row.data, {'id': 0, 'reading_layout': null, 'font_size_level': 3,
       'line_height_level': 2, 'max_content_width': 720,
       'swipe_left_action': 'toggle_read',
-      'swipe_right_action': 'toggle_star'});
+      'swipe_right_action': 'toggle_star',
+      'swipe_left_long_action': 'none',
+      'swipe_right_long_action': 'none'});
+  });
+
+  test('v37 keeps configured short swipes and adds long swipes off', () async {
+    final file = File('${tempDir.path}/swipe.sqlite');
+    final legacy = openDatabase(file);
+    await legacy.customStatement('DROP TABLE app_settings_table');
+    await legacy.customStatement('CREATE TABLE app_settings_table (id INTEGER PRIMARY KEY, font_size_level INTEGER, line_height_level INTEGER, max_content_width REAL, swipe_left_action TEXT NOT NULL DEFAULT \'toggle_read\', swipe_right_action TEXT NOT NULL DEFAULT \'toggle_star\')');
+    await legacy.customStatement("INSERT INTO app_settings_table(id,font_size_level,line_height_level,max_content_width,swipe_left_action,swipe_right_action) VALUES (0,3,2,720,'later','next_article')");
+    await legacy.customStatement('PRAGMA user_version = 37');
+    await legacy.close();
+    final db = openDatabase(file);
+    addTearDown(db.close);
+    final row = await db.customSelect(
+      'SELECT swipe_left_action, swipe_right_action, swipe_left_long_action, '
+      'swipe_right_long_action FROM app_settings_table').getSingle();
+    expect(row.data, {
+      'swipe_left_action': 'later',
+      'swipe_right_action': 'next_article',
+      'swipe_left_long_action': 'none',
+      'swipe_right_long_action': 'none',
+    });
   });
 
   test('a fresh database ships with the same indexes', () async {

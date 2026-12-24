@@ -28,6 +28,8 @@ AppSettingsTableData _settings({
     markReadOnScroll: false,
     swipeLeftAction: 'toggle_read',
     swipeRightAction: 'toggle_star',
+    swipeLeftLongAction: 'none',
+    swipeRightLongAction: 'none',
     contentExpiryDays: 0,
     notificationsEnabled: false,
     cacheImages: true,

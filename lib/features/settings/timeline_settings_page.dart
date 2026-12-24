@@ -27,28 +27,38 @@ class TimelineSettingsPage extends ConsumerWidget {
             loading: () => Center(child: Text(l10n.loading)),
             error: (_, __) => Center(child: Text(l10n.failedToLoadSettings)),
             data: (s) {
-              final left = ArticleSwipeActionCodec.fromValue(s.swipeLeftAction);
-              final right = ArticleSwipeActionCodec.fromValue(s.swipeRightAction);
               String label(ArticleSwipeAction action) => switch (action) {
                     ArticleSwipeAction.none => l10n.swipeActionNone,
                     ArticleSwipeAction.toggleRead => l10n.swipeActionRead,
                     ArticleSwipeAction.toggleStar => l10n.swipeActionStar,
                     ArticleSwipeAction.later => l10n.swipeActionLater,
+                    ArticleSwipeAction.nextArticle => l10n.nextArticle,
                   };
-              Widget actionSection(String title, bool isLeft) {
-                final selected = isLeft ? left : right;
-                return SettingsSection(title: title, children: [
-                  for (final action in ArticleSwipeAction.values)
-                    ReederOptionTile(
-                      label: label(action),
-                      isSelected: selected == action,
-                      onTap: () => notifier.setSwipeActions(
-                        left: (isLeft ? action : left).value,
-                        right: (isLeft ? right : action).value,
+              Future<void> update({
+                String? left,
+                String? right,
+                String? leftLong,
+                String? rightLong,
+              }) =>
+                  notifier.setSwipeActions(
+                    left: left ?? s.swipeLeftAction,
+                    right: right ?? s.swipeRightAction,
+                    leftLong: leftLong ?? s.swipeLeftLongAction,
+                    rightLong: rightLong ?? s.swipeRightLongAction,
+                  );
+              Widget actionSection(
+                String title,
+                ArticleSwipeAction selected,
+                ValueChanged<ArticleSwipeAction> onSelected,
+              ) =>
+                  SettingsSection(title: title, children: [
+                    for (final action in ArticleSwipeAction.values)
+                      ReederOptionTile(
+                        label: label(action),
+                        isSelected: selected == action,
+                        onTap: () => onSelected(action),
                       ),
-                    ),
-                ]);
-              }
+                  ]);
               return SettingsList(children: [
               SettingsSection(title: l10n.sortOrderSection, children: [
                 for (final order in ['newest', 'oldest'])
@@ -109,8 +119,26 @@ class TimelineSettingsPage extends ConsumerWidget {
                   last: true,
                 ),
               ]),
-              actionSection(l10n.swipeLeftAction, true),
-              actionSection(l10n.swipeRightAction, false),
+              actionSection(
+                l10n.swipeLeftAction,
+                ArticleSwipeActionCodec.fromValue(s.swipeLeftAction),
+                (action) => update(left: action.value),
+              ),
+              actionSection(
+                l10n.swipeLeftLongAction,
+                ArticleSwipeActionCodec.fromValue(s.swipeLeftLongAction),
+                (action) => update(leftLong: action.value),
+              ),
+              actionSection(
+                l10n.swipeRightAction,
+                ArticleSwipeActionCodec.fromValue(s.swipeRightAction),
+                (action) => update(right: action.value),
+              ),
+              actionSection(
+                l10n.swipeRightLongAction,
+                ArticleSwipeActionCodec.fromValue(s.swipeRightLongAction),
+                (action) => update(rightLong: action.value),
+              ),
             ]);
           },
       ),

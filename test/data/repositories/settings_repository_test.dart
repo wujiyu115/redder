@@ -33,6 +33,8 @@ void main() {
     bool markReadOnScroll = false,
     String swipeLeftAction = 'toggle_read',
     String swipeRightAction = 'toggle_star',
+    String swipeLeftLongAction = 'none',
+    String swipeRightLongAction = 'none',
     int contentExpiryDays = 0,
     bool notificationsEnabled = false,
     bool cacheImages = true,
@@ -62,6 +64,8 @@ void main() {
       markReadOnScroll: markReadOnScroll,
       swipeLeftAction: swipeLeftAction,
       swipeRightAction: swipeRightAction,
+      swipeLeftLongAction: swipeLeftLongAction,
+      swipeRightLongAction: swipeRightLongAction,
       contentExpiryDays: contentExpiryDays,
       notificationsEnabled: notificationsEnabled,
       cacheImages: cacheImages,
@@ -276,6 +280,43 @@ void main() {
 
       expect(result, isFalse);
       verify(mockLocalDs.updateSettings(any)).called(1);
+    });
+  });
+
+  group('setSwipeActions', () {
+    test('should save short and long swipe actions', () async {
+      when(mockLocalDs.updateSettings(any))
+          .thenAnswer((_) async => createSettings());
+
+      await repository.setSwipeActions(
+        left: 'later',
+        right: 'next_article',
+        leftLong: 'toggle_read',
+        rightLong: 'toggle_star',
+      );
+
+      final callback = verify(mockLocalDs.updateSettings(captureAny))
+          .captured
+          .single as AppSettingsTableCompanion Function(AppSettingsTableData);
+      final companion = callback(createSettings());
+      expect(companion.swipeLeftAction.value, 'later');
+      expect(companion.swipeRightAction.value, 'next_article');
+      expect(companion.swipeLeftLongAction.value, 'toggle_read');
+      expect(companion.swipeRightLongAction.value, 'toggle_star');
+    });
+
+    test('should keep existing long actions when omitted', () async {
+      when(mockLocalDs.updateSettings(any))
+          .thenAnswer((_) async => createSettings());
+
+      await repository.setSwipeActions(left: 'later', right: 'later');
+
+      final callback = verify(mockLocalDs.updateSettings(captureAny))
+          .captured
+          .single as AppSettingsTableCompanion Function(AppSettingsTableData);
+      final companion = callback(createSettings());
+      expect(companion.swipeLeftLongAction.present, isFalse);
+      expect(companion.swipeRightLongAction.present, isFalse);
     });
   });
 

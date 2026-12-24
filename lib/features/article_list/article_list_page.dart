@@ -17,6 +17,7 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/error_state.dart';
 import '../../shared/widgets/sync_icon_button.dart';
 import '../../shared/widgets/reeder_popup_menu.dart';
+import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../../data/services/scroll_position_service.dart';
@@ -748,18 +749,27 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         swipeSettings?.swipeLeftAction ?? 'toggle_read');
     final rightAction = ArticleSwipeActionCodec.fromValue(
         swipeSettings?.swipeRightAction ?? 'toggle_star');
+    final leftLongAction = ArticleSwipeActionCodec.fromValue(
+        swipeSettings?.swipeLeftLongAction ?? 'none');
+    final rightLongAction = ArticleSwipeActionCodec.fromValue(
+        swipeSettings?.swipeRightLongAction ?? 'none');
     String swipeLabel(ArticleSwipeAction action) => switch (action) {
           ArticleSwipeAction.none => l10n.swipeActionNone,
           ArticleSwipeAction.toggleRead => l10n.swipeActionRead,
           ArticleSwipeAction.toggleStar => l10n.swipeActionStar,
           ArticleSwipeAction.later => l10n.swipeActionLater,
+          ArticleSwipeAction.nextArticle => l10n.nextArticle,
         };
     content = ArticleSwipeItem(
       key: ValueKey('article-swipe-${item.id}'),
       leftAction: leftAction,
       rightAction: rightAction,
+      leftLongAction: leftLongAction,
+      rightLongAction: rightLongAction,
       leftLabel: swipeLabel(leftAction),
       rightLabel: swipeLabel(rightAction),
+      leftLongLabel: swipeLabel(leftLongAction),
+      rightLongLabel: swipeLabel(rightLongAction),
       onAction: (action) => _performSwipeAction(item, action),
       child: content,
     );
@@ -778,6 +788,9 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       case ArticleSwipeAction.later:
         await _toggleLater(item.id);
         break;
+      case ArticleSwipeAction.nextArticle:
+        await _openNextArticle(item);
+        return;
       case ArticleSwipeAction.none:
         return;
     }
@@ -795,11 +808,53 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             _toggleStarred(item.id, !item.isStarred);
           case ArticleSwipeAction.later:
             _toggleLater(item.id);
+          case ArticleSwipeAction.nextArticle:
           case ArticleSwipeAction.none:
             break;
         }
       },
     );
+  }
+
+  /// Opens the next visible article in this timeline, matching list filters.
+  Future<void> _openNextArticle(FeedItem item) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final tagId = widget.timelineId.startsWith('tag_')
+          ? int.tryParse(widget.timelineId.substring(4))
+          : null;
+      final tag =
+          tagId == null ? null : await ref.read(tagRepositoryProvider).getTagById(tagId);
+      final accountId = tag?.isBuiltIn == true
+          ? null
+          : await ref.read(accountSwitchProvider.notifier).resolve();
+      if (!mounted) return;
+      DateTime? recentAsOf;
+      if (widget.timelineId == 'recent') {
+        recentAsOf =
+            _listController.recentAsOf ?? ref.read(timelineClockProvider)();
+      }
+      final nextId = await ref.read(articleRepositoryProvider).getNextArticleId(
+            item.id,
+            timelineId: widget.timelineId,
+            accountId: accountId,
+            oldestFirst: ref.read(sortOrderProvider) == SortOrder.oldest,
+            unreadOnly: ref.read(hideReadArticlesProvider),
+            since: ref.read(timelineSinceProvider),
+            recentAsOf: recentAsOf,
+            readingLength: ref.read(readingLengthProvider(widget.timelineId)),
+          );
+      if (!mounted) return;
+      if (nextId != null) {
+        context.push('/timeline/${widget.timelineId}/article/$nextId');
+      } else {
+        ReederToast.show(context, l10n.endOfTimeline);
+      }
+    } catch (_) {
+      if (mounted) {
+        ReederToast.show(context, l10n.nextArticleFailed, isError: true);
+      }
+    }
   }
 
   /// Opens the long-press action menu for [item] at [position].
