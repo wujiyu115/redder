@@ -47,6 +47,8 @@ class WebDavBackupService {
     'podcast_preferences',
     'excerpts',
     'usage_totals',
+    'reading_usage',
+    'reading_hourly',
     'favorite_dates',
     'article_cache',
     'pruned_articles',
@@ -167,7 +169,9 @@ class WebDavBackupService {
     }
     if (columns.contains('scope')) return 'scope = ?';
     if (table == 'app_settings_table') return '';
-    if (table == 'article_cache' ||
+    if (table == 'reading_history' ||
+        table == 'reading_positions' ||
+        table == 'article_cache' ||
         table == 'favorite_dates' ||
         table == 'listening_positions' ||
         table == 'queued_episodes') {
@@ -181,17 +185,9 @@ class WebDavBackupService {
 
   List<Object?> _scopeVariables(
       String table, List<String> columns, int? accountId) {
-    if (accountId == null && columns.contains('account_id')) return [];
-    if (columns.contains('account_id') ||
-        columns.contains('scope') ||
-        table == 'article_cache' ||
-        table == 'favorite_dates' ||
-        table == 'listening_positions' ||
-        table == 'queued_episodes' ||
-        table == 'pruned_articles') {
-      return [accountId ?? 0];
-    }
-    return [];
+    return _scopeWhere(table, columns, accountId).contains('?')
+        ? [accountId ?? 0]
+        : [];
   }
 
   Map<String, dynamic> _jsonMap(Map<String, dynamic> row) => {

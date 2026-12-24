@@ -48,6 +48,14 @@ void main() {
         createdAt: now,
         updatedAt: now));
 
+    for (final scope in [4, 5]) {
+      await db.customStatement(
+          'INSERT INTO reading_hourly(scope,hour,read_ms) VALUES (?,12,30000)',
+          [scope]);
+      await db.customStatement(
+          'INSERT INTO reading_usage(scope,article_id,read_ms,fraction) VALUES (?,?,30000,0.6)',
+          [scope, scope]);
+    }
     final adapter = _RecordingAdapter();
     final dio = Dio()..httpClientAdapter = adapter;
     await WebDavBackupService(dio: dio).backup(
@@ -63,6 +71,10 @@ void main() {
     expect(feeds, hasLength(1));
     expect(feeds.single['title'], 'Account 4');
     expect(adapter.body, isNot(contains('secret')));
+    for (final table in ['reading_hourly', 'reading_usage']) {
+      expect((payload['tables'][table] as List).single['scope'], 4);
+      await db.customStatement('DELETE FROM $table WHERE scope=4');
+    }
 
     adapter.response = adapter.body;
     await (db.update(db.feeds)..where((row) => row.accountId.equals(4)))
@@ -71,6 +83,11 @@ void main() {
       config: const WebDavConfig(url: 'https://dav.example.com/Reeder'),
       accountId: 4,
     );
+    for (final table in ['reading_hourly', 'reading_usage']) {
+      final restored =
+          await db.customSelect('SELECT * FROM $table ORDER BY scope').get();
+      expect(restored.map((row) => row.read<int>('scope')), [4, 5]);
+    }
     expect(
         (await (db.select(db.feeds)..where((row) => row.accountId.equals(4)))
                 .get())
