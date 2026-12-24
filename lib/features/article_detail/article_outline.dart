@@ -1,3 +1,4 @@
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
 class ArticleOutlineEntry {
@@ -13,22 +14,287 @@ class ArticleOutline {
   final String markup;
   final List<ArticleOutlineEntry> entries;
 
+  static const _candidateSelector =
+      'h1,h2,h3,h4,h5,h6,p,div,section,dt,[role="heading"]';
+
+  static const _ignoredTags = {
+    'script',
+    'style',
+    'noscript',
+    'template',
+    'svg',
+    'canvas',
+    'iframe',
+    'audio',
+    'video',
+    'nav',
+    'footer',
+    'aside',
+    'form',
+    'button',
+    'select',
+    'textarea',
+    'code',
+    'pre',
+    'table',
+    'thead',
+    'tbody',
+    'tfoot',
+    'tr',
+    'td',
+    'th',
+    'figure',
+    'figcaption',
+    'blockquote',
+  };
+
+  static const _blockTags = {
+    'address',
+    'article',
+    'aside',
+    'blockquote',
+    'div',
+    'dl',
+    'dt',
+    'dd',
+    'fieldset',
+    'figcaption',
+    'figure',
+    'footer',
+    'form',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
+    'header',
+    'hr',
+    'li',
+    'main',
+    'nav',
+    'ol',
+    'p',
+    'pre',
+    'section',
+    'table',
+    'ul',
+  };
+
+  static final _spaces = RegExp(r'[\s\u00a0\u200b-\u200d\ufeff]+');
+  static final _hiddenStyle = RegExp(
+      r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)',
+      caseSensitive: false);
+  static final _headingToken = RegExp(
+      r'(?:^|[\s_-])(?:title|subtitle|sub-title|subhead|subheading|sub-heading|heading|headline|section-title|section-heading|chapter-title|article-title|article-subtitle)(?:$|[\s_-])',
+      caseSensitive: false);
+  static final _boldStyle = RegExp(r'font-weight\s*:\s*(?:bold|bolder|[6-9]00)',
+      caseSensitive: false);
+  static final _sentenceBreak = RegExp(r'[。；;]');
+  static final _badTitleEnd = RegExp(r'[.．,，、。]$');
+  static final _chapterCjk =
+      RegExp(r'^第\s*[0-9零〇一二三四五六七八九十百千万两]+\s*(章|篇|卷|部|回|集|节)');
+  static final _chapterEn = RegExp(
+      r'^(chapter|part|section|appendix)\s+(?:[0-9]+|[ivxlcdm]+)\b',
+      caseSensitive: false);
+  static final _cnParen = RegExp(r'^[（(]?\s*[一二三四五六七八九十百千零〇两]+\s*[）)]');
+  static final _cnUpper =
+      RegExp(r'^[一二三四五六七八九十百千零〇两]+(?:\s*、|\s*[.．](?=\s|$|[\u3400-\u9fff]))');
+  static final _arabicParen = RegExp(r'^[（(]\s*\d+\s*[）)]');
+  static final _arabicDotted =
+      RegExp(r'^(\d+(?:[.．]\d+)+)[.．]?(?=\s|$|[、:：)）]|[\u3400-\u9fff]{2})');
+  static final _arabicSimple = RegExp(
+      r'^\d+\s*(?:[、)）]|[:：](?=\s|$|[\u3400-\u9fff])|[.．](?=\s|$|[\u3400-\u9fff]))');
+
+  static String _clean(String text) => text.replaceAll(_spaces, ' ').trim();
+
+  static bool _ignored(dom.Element element) {
+    dom.Node? node = element;
+    while (node is dom.Element) {
+      final tag = node.localName;
+      if (tag != null && _ignoredTags.contains(tag)) return true;
+      if (node.attributes.containsKey('hidden') ||
+          node.attributes['aria-hidden']?.toLowerCase() == 'true' ||
+          _hiddenStyle.hasMatch(node.attributes['style'] ?? '')) {
+        return true;
+      }
+      node = node.parent;
+    }
+    return false;
+  }
+
+  static int? _explicitLevel(dom.Element element) {
+    final tag = element.localName;
+    if (tag != null && tag.length == 2 && tag[0] == 'h') {
+      final level = int.tryParse(tag.substring(1));
+      if (level != null && level >= 1 && level <= 6) return level;
+    }
+    if (element.attributes['role']?.toLowerCase() == 'heading') {
+      final level = int.tryParse(element.attributes['aria-level'] ?? '');
+      return level == null ? 2 : level.clamp(1, 6).toInt();
+    }
+    return null;
+  }
+
+  static bool _isLeafBlock(dom.Element element) {
+    for (final child in element.querySelectorAll('*')) {
+      if (_blockTags.contains(child.localName)) return false;
+    }
+    return true;
+  }
+
+  static bool _hasHeadingSemantics(dom.Element element) {
+    final attr = [
+      element.attributes['class'] ?? '',
+      element.attributes['id'] ?? '',
+      element.attributes['itemprop'] ?? '',
+    ].join(' ');
+    return attr.isNotEmpty && _headingToken.hasMatch(attr);
+  }
+
+  static bool _fullyBold(dom.Element element) {
+    final full = StringBuffer();
+    final bold = StringBuffer();
+    bool isBold(dom.Element e) =>
+        e.localName == 'strong' ||
+        e.localName == 'b' ||
+        _boldStyle.hasMatch(e.attributes['style'] ?? '');
+    void visit(dom.Node node, bool inherited) {
+      if (node is dom.Text) {
+        final text = _clean(node.data);
+        if (text.isEmpty) return;
+        full.write(text);
+        if (inherited) bold.write(text);
+        return;
+      }
+      if (node is! dom.Element) return;
+      final tag = node.localName;
+      if (tag != null && _ignoredTags.contains(tag)) return;
+      final next = inherited || isBold(node);
+      for (final child in node.nodes) {
+        visit(child, next);
+      }
+    }
+
+    visit(element, isBold(element));
+    final all = full.toString();
+    return all.isNotEmpty && bold.toString() == all;
+  }
+
+  static int? _numberRank(String title) {
+    var match = _chapterCjk.firstMatch(title);
+    if (match != null) return match.group(1) == '节' ? 1 : 0;
+    match = _chapterEn.firstMatch(title);
+    if (match != null) {
+      return match.group(1)!.toLowerCase() == 'section' ? 1 : 0;
+    }
+    match = _cnParen.firstMatch(title);
+    if (match != null) {
+      return title.substring(match.end).trim().isEmpty ? null : 3;
+    }
+    match = _cnUpper.firstMatch(title);
+    if (match != null) {
+      return title.substring(match.end).trim().isEmpty ? null : 2;
+    }
+    match = _arabicParen.firstMatch(title);
+    if (match != null) {
+      return title.substring(match.end).trim().isEmpty ? null : 5;
+    }
+    match = _arabicDotted.firstMatch(title);
+    if (match != null) {
+      if (title.substring(match.end).trim().isEmpty) return null;
+      final depth = match.group(1)!.split(RegExp(r'[.．]')).length;
+      return 4 + depth;
+    }
+    match = _arabicSimple.firstMatch(title);
+    if (match != null) {
+      return title.substring(match.end).trim().isEmpty ? null : 4;
+    }
+    return null;
+  }
+
+  static bool _rejectInferredTitle(String title) =>
+      title.length < 2 ||
+      title.length > 80 ||
+      _sentenceBreak.hasMatch(title) ||
+      _badTitleEnd.hasMatch(title);
+
   factory ArticleOutline.parse(String source) {
     final document = html_parser.parseFragment(source);
-    final entries = <ArticleOutlineEntry>[];
-    var index = 0;
-    for (final element in document.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
-      final title = element.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final existingIds = <String>{
+      for (final element in document.querySelectorAll('[id]'))
+        if (element.id.trim().isNotEmpty) element.id.trim(),
+    };
+    final usedAnchors = <String>{};
+    var generated = 0;
+
+    String anchorFor(dom.Element element) {
+      final current = element.id.trim();
+      if (current.isNotEmpty && usedAnchors.add(current)) return current;
+      var anchor = 'reeder-outline-${generated++}';
+      while (existingIds.contains(anchor) || usedAnchors.contains(anchor)) {
+        anchor = 'reeder-outline-${generated++}';
+      }
+      usedAnchors.add(anchor);
+      return anchor;
+    }
+
+    final numberedRanks = <int>{};
+    final candidates = <_OutlineCandidate>[];
+    for (final element in document.querySelectorAll(_candidateSelector)) {
+      if (_ignored(element)) continue;
+      final explicit = _explicitLevel(element);
+      final title = _clean(element.text);
       if (title.isEmpty) continue;
-      final anchor = element.id.trim().isEmpty
-          ? 'reeder-outline-${index++}'
-          : element.id.trim();
-      element.id = anchor;
+      if (explicit != null) {
+        candidates
+            .add(_OutlineCandidate(element, title, explicitLevel: explicit));
+        continue;
+      }
+      if (!_isLeafBlock(element)) continue;
+      final rank = _numberRank(title);
+      if (rank == null &&
+          !_hasHeadingSemantics(element) &&
+          !_fullyBold(element)) {
+        continue;
+      }
+      if (_rejectInferredTitle(title)) continue;
+      if (rank != null) numberedRanks.add(rank);
+      candidates.add(_OutlineCandidate(element, title, numberRank: rank));
+    }
+
+    final ranks = numberedRanks.toList()..sort();
+    var headingLevel = 0;
+    var structuralLevel = 0;
+    final entries = <ArticleOutlineEntry>[];
+    for (final candidate in candidates) {
+      final int level;
+      if (candidate.explicitLevel != null) {
+        level = candidate.explicitLevel!;
+        headingLevel = level;
+        structuralLevel = level;
+      } else if (candidate.numberRank != null) {
+        final numbered =
+            headingLevel + ranks.indexOf(candidate.numberRank!) + 1;
+        level = numbered > 6 ? 6 : numbered;
+        structuralLevel = level;
+      } else {
+        level = structuralLevel >= 6 ? 6 : structuralLevel + 1;
+      }
+      final anchor = anchorFor(candidate.element);
+      candidate.element.id = anchor;
       entries.add(ArticleOutlineEntry(
-          title: title,
-          level: int.parse(element.localName!.substring(1)),
-          anchor: anchor));
+          title: candidate.title, level: level, anchor: anchor));
     }
     return ArticleOutline._(document.outerHtml, entries);
   }
+}
+
+class _OutlineCandidate {
+  _OutlineCandidate(this.element, this.title,
+      {this.explicitLevel, this.numberRank});
+  final dom.Element element;
+  final String title;
+  final int? explicitLevel;
+  final int? numberRank;
 }

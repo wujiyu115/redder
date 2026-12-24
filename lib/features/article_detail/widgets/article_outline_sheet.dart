@@ -4,8 +4,9 @@ import '../../../core/theme/app_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../article_outline.dart';
 
-Future<void> showArticleOutline(BuildContext context, ArticleOutline outline,
-    ValueChanged<String> onSelect) async {
+Future<void> showArticleOutline(
+    BuildContext context, ArticleOutline outline, ValueChanged<String> onSelect,
+    {String? currentAnchor}) async {
   final theme = ReederTheme.of(context);
   final t = AppLocalizations.of(context)!;
   await showCupertinoModalPopup<void>(
@@ -37,9 +38,10 @@ Future<void> showArticleOutline(BuildContext context, ArticleOutline outline,
               itemCount: outline.entries.length,
               itemBuilder: (context, index) {
                 final entry = outline.entries[index];
+                final current = entry.anchor == currentAnchor;
                 return CupertinoButton(
                   padding: EdgeInsets.only(
-                      left: 20.0 + (entry.level - 1) * 16,
+                      left: 20.0 + (entry.level - 1).clamp(0, 5) * 16.0,
                       right: 20,
                       top: 10,
                       bottom: 10),
@@ -52,9 +54,12 @@ Future<void> showArticleOutline(BuildContext context, ArticleOutline outline,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.body.copyWith(
-                          color: theme.primaryTextColor,
-                          fontWeight:
-                              entry.level <= 2 ? FontWeight.w600 : null)),
+                          color: current
+                              ? theme.accentColor
+                              : theme.primaryTextColor,
+                          fontWeight: current || entry.level <= 2
+                              ? FontWeight.w600
+                              : null)),
                 );
               },
             ),
