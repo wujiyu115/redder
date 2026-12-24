@@ -76,18 +76,12 @@ class MainActivity: AudioServiceActivity() {
         if (Build.VERSION.SDK_INT < 25) return
         val manager = getSystemService(ShortcutManager::class.java) ?: return
         val icon = Icon.createWithResource(this, R.mipmap.ic_launcher)
-        fun shortcut(id: String, label: String, intentAction: String) =
-            ShortcutInfo.Builder(this, id)
-                .setShortLabel(label)
-                .setLongLabel(label)
-                .setIcon(icon)
-                .setIntent(Intent(intentAction).setClass(this, MainActivity::class.java))
-                .build()
-        manager.setDynamicShortcuts(listOf(
-            shortcut("later", "Later", ACTION_OPEN_LATER),
-            shortcut("continueReading", "Continue Reading", ACTION_OPEN_CONTINUE_READING),
-            shortcut("unread", "Unread ($unreadCount)", ACTION_OPEN_UNREAD),
-        ))
+        val unread = ShortcutInfo.Builder(this, "unread")
+            .setShortLabel(getString(R.string.shortcut_unread, unreadCount))
+            .setIcon(icon)
+            .setIntent(Intent(ACTION_OPEN_UNREAD).setClass(this, MainActivity::class.java))
+            .build()
+        manager.setDynamicShortcuts(listOf(unread))
     }
 }
 

@@ -1,6 +1,27 @@
 import Flutter
 import UIKit
 
+class SceneDelegate: FlutterSceneDelegate {
+  override func scene(_ scene: UIScene, willConnectTo session: UISceneSession,
+                      options connectionOptions: UIScene.ConnectionOptions) {
+    if let item = connectionOptions.shortcutItem {
+      (UIApplication.shared.delegate as? AppDelegate)?.storeShortcut(item)
+    }
+    super.scene(scene, willConnectTo: session, options: connectionOptions)
+  }
+
+  override func windowScene(_ windowScene: UIWindowScene,
+                            performActionFor shortcutItem: UIApplicationShortcutItem,
+                            completionHandler: @escaping (Bool) -> Void) {
+    guard let delegate = UIApplication.shared.delegate as? AppDelegate else {
+      completionHandler(false)
+      return
+    }
+    delegate.application(UIApplication.shared, performActionFor: shortcutItem,
+                         completionHandler: completionHandler)
+  }
+}
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private let channelName = "reeder/incoming_share"
@@ -14,13 +35,16 @@ import UIKit
     "com.reeder.reeder.openUnread": "openUnread",
   ]
 
+  fileprivate func storeShortcut(_ item: UIApplicationShortcutItem) {
+    if let kind = shortcutKinds[item.type] { pendingAction = ["kind": kind] }
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    if let shortcut = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem,
-       let kind = shortcutKinds[shortcut.type] {
-      pendingAction = ["kind": kind]
+    if let shortcut = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem {
+      storeShortcut(shortcut)
     }
     if let count = UserDefaults.standard.object(forKey: unreadShortcutCountKey) as? Int {
       applyShortcuts(unreadCount: count)
@@ -82,18 +106,6 @@ import UIKit
 
   private func applyShortcuts(unreadCount: Int) {
     UIApplication.shared.shortcutItems = [
-      UIApplicationShortcutItem(
-        type: "com.reeder.reeder.openLater",
-        localizedTitle: "Later",
-        localizedSubtitle: nil,
-        icon: UIApplicationShortcutIcon(type: .bookmark),
-        userInfo: nil),
-      UIApplicationShortcutItem(
-        type: "com.reeder.reeder.openContinueReading",
-        localizedTitle: "Continue Reading",
-        localizedSubtitle: nil,
-        icon: UIApplicationShortcutIcon(type: .play),
-        userInfo: nil),
       UIApplicationShortcutItem(
         type: "com.reeder.reeder.openUnread",
         localizedTitle: "Unread (\(unreadCount))",

@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_later">稍后阅读</string>
+    <string name="shortcut_continue">继续阅读</string>
+    <string name="shortcut_unread">未读 (%1$d)</string>
+</resources>

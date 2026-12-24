@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_later">Later</string>
+    <string name="shortcut_continue">Continue Reading</string>
+    <string name="shortcut_unread">Unread (%1$d)</string>
+</resources>

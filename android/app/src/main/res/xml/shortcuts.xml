@@ -4,8 +4,7 @@
         android:shortcutId="later"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="Later"
-        android:shortcutLongLabel="Open Later">
+        android:shortcutShortLabel="@string/shortcut_later">
         <intent
             android:action="com.reeder.reeder.OPEN_LATER"
             android:targetPackage="com.reeder.reeder"
@@ -15,21 +14,9 @@
         android:shortcutId="continueReading"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="Continue Reading"
-        android:shortcutLongLabel="Continue Reading">
+        android:shortcutShortLabel="@string/shortcut_continue">
         <intent
             android:action="com.reeder.reeder.OPEN_CONTINUE_READING"
-            android:targetPackage="com.reeder.reeder"
-            android:targetClass="com.reeder.reeder.MainActivity" />
-    </shortcut>
-    <shortcut
-        android:shortcutId="unread"
-        android:enabled="true"
-        android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="Unread"
-        android:shortcutLongLabel="Open Unread">
-        <intent
-            android:action="com.reeder.reeder.OPEN_UNREAD"
             android:targetPackage="com.reeder.reeder"
             android:targetClass="com.reeder.reeder.MainActivity" />
     </shortcut>
