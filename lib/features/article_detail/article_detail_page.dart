@@ -833,22 +833,42 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 : null,
             onReadingStats:
                 article ? () => context.push('/usage?reading=1') : null,
+            offlineLabel: switch (state.offlineStatus) {
+              OfflineStatus.available => l10n.offlineAvailable,
+              OfflineStatus.missingImages => l10n.offlineRetryImages,
+              OfflineStatus.imagesDisabled => l10n.offlineTextOnly,
+              null => l10n.saveOffline,
+            },
             onSaveOffline: article
-                ? () async {
-                    final text = AppLocalizations.of(context)!;
-                    try {
-                      await ref
-                          .read(articleDetailControllerProvider(
-                              (widget.articleId, widget.timelineId)).notifier)
-                          .saveOffline();
-                      if (context.mounted)
-                        ReederToast.show(context, text.saveOffline);
-                    } catch (_) {
-                      if (context.mounted) {
-                        ReederToast.show(context, text.failedToLoadSettings,
-                            isError: true);
+                ? () {
+                    Future<void> save() async {
+                      if (!context.mounted) return;
+                      try {
+                        final controller = ref.read(articleDetailControllerProvider(
+                            (widget.articleId, widget.timelineId)).notifier);
+                        final result = await ReederToast.whileSlow(
+                            context, l10n.saveOffline, controller.saveOffline());
+                        if (!context.mounted) return;
+                        final retry = result == OfflineStatus.missingImages;
+                        ReederToast.show(
+                          context,
+                          switch (result) {
+                            OfflineStatus.available => l10n.offlineAvailable,
+                            OfflineStatus.missingImages => l10n.offlinePartial,
+                            OfflineStatus.imagesDisabled => l10n.offlineImagesDisabled,
+                          },
+                          actionLabel: retry ? l10n.retry : null,
+                          onAction: retry ? save : null,
+                        );
+                      } catch (_) {
+                        if (context.mounted) {
+                          ReederToast.show(context, l10n.offlineSaveFailed,
+                              isError: true, actionLabel: l10n.retry, onAction: save);
+                        }
                       }
                     }
+
+                    save();
                   }
                 : null,
             onLayout: article && _compactTools ? _showLayout : null,
