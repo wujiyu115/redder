@@ -32,6 +32,7 @@ import '../podcast_player/podcast_controller.dart';
 import 'reading_layout.dart';
 import 'widgets/reading_layout_panel.dart';
 import 'narration.dart';
+import 'narration_queue_page.dart';
 import 'narration_document.dart';
 import 'article_detail_controller.dart';
 import 'article_outline.dart';
@@ -67,6 +68,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
   final bool forceReader;
   final String? findText;
   final int? excerptId;
+  final int? queueScope;
 
   const ArticleDetailPage({
     super.key,
@@ -75,6 +77,7 @@ class ArticleDetailPage extends ConsumerStatefulWidget {
     this.forceReader = false,
     this.findText,
     this.excerptId,
+    this.queueScope,
   });
 
   @override
@@ -175,6 +178,33 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   Narration? _narration;
+  bool _queueStarted = false;
+
+  bool get _queueActive => mounted &&
+      widget.queueScope == (ref.read(accountSwitchProvider) ?? 0) &&
+      ModalRoute.of(context)?.isCurrent == true;
+
+  Future<void> _advanceQueue() async {
+    if (!_queueActive || _openingNext) return;
+    _openingNext = true;
+    try {
+      await _narration?.stopArticle(widget.articleId);
+      if (!_queueActive) return;
+      final items = await ref.refresh(narrationQueueItemsProvider.future);
+      if (!mounted || !_queueActive || ref.read(narrationProvider) != null) return;
+      final index = items.indexWhere((item) => item.id == widget.articleId);
+      if (index < 0 || index + 1 == items.length) {
+        context.pop();
+        return;
+      }
+      context.pushReplacement('/timeline/all/article/${items[index + 1].id}',
+          extra: {'queueScope': widget.queueScope});
+    } catch (_) {
+      if (mounted) ReederToast.show(context, AppLocalizations.of(context)!.queueFailed);
+    } finally {
+      _openingNext = false;
+    }
+  }
 
   Future<void> _readAloud(String content, {int startIndex = 0}) async {
     _progress.currentState?.stopAutoScroll();
@@ -196,6 +226,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         },
         scope: ref.read(accountSwitchProvider) ?? 0,
         startIndex: startIndex,
+        onCompleted: widget.queueScope == null ? null : _advanceQueue,
         onFallback: () {
           if (mounted)
             ReederToast.show(
@@ -544,6 +575,18 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
       if (canLocate) _target = null;
     }
+    if (widget.queueScope != null && !_queueStarted && !state.isReaderLoading &&
+        widget.queueScope == (state.article.accountId ?? 0)) {
+      _queueStarted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_queueActive) return;
+        if (canRead) {
+          unawaited(_readAloud(_marked!.$1));
+        } else {
+          unawaited(_advanceQueue());
+        }
+      });
+    }
     final outlineSource = matches?.content ?? _marked!.$1;
     if (_outlineSource != outlineSource) {
       _outlineSource = outlineSource;
@@ -761,7 +804,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         ),
 
         // Bottom action bar (hidden in fullscreen reading)
-        if (!_isFullscreen && speech != null) NarrationControls(speech),
+        if (!_isFullscreen && speech != null)
+          NarrationControls(speech,
+              onSkip: widget.queueScope == null ? null : _advanceQueue),
         if (!_isFullscreen && matches == null)
           ArticleActionBar(
             onOpenOriginal: openOriginal,
@@ -801,6 +846,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         .read(articleDetailControllerProvider(
                             (widget.articleId, widget.timelineId)).notifier)
                         .addToNarrationQueue();
+                    if (mounted) ref.invalidate(narrationQueueItemsProvider);
                     if (context.mounted) {
                       ReederToast.show(
                           context, AppLocalizations.of(context)!.addNarrationQueue);

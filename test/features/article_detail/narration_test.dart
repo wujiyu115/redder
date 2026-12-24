@@ -63,11 +63,13 @@ void main() {
     });
     final player = Narration();
     addTearDown(player.dispose);
+    var completed = 0;
     expect(
         await player.read(1, '<p>one</p><p>two</p><p>three</p>', () async {},
-            startIndex: 2),
+            startIndex: 2, onCompleted: () => completed++),
         isTrue);
     expect(spoken.single, contains('three'));
+    expect(completed, 1);
   });
   testWidgets(
       'uses Mandarin after four English sections, switching back for English',
@@ -173,7 +175,9 @@ void main() {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final player = container.read(narrationProvider.notifier);
-    final read = player.read(1, '<p>今天是晴天。</p>', () async {});
+    var completed = false;
+    final read = player.read(1, '<p>今天是晴天。</p>', () async {},
+        onCompleted: () => completed = true);
     await tester.pump();
     expect(spoken, ['今天是晴天。']);
     await messenger.handlePlatformMessage(
@@ -190,6 +194,7 @@ void main() {
     expect(spoken.last, '晴天。');
     await player.stop();
     expect(await read, isTrue);
+    expect(completed, isFalse);
     expect(container.read(narrationProvider), isNull);
   });
 }

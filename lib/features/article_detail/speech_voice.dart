@@ -83,13 +83,15 @@ class VoicePreferences {
   final favorites = <String>{};
   final _choices = <String, String>{};
   static const _prefix = 'narration:';
+  // Older versions store numeric queue IDs under the same prefix.
+  static const _preferences = '$_prefix{%';
 
   static Future<VoicePreferences> load(int scope) async {
     final prefs = VoicePreferences(scope);
     if (!AppDatabase.isInitialized) return prefs;
     final db = AppDatabase.instance;
     final row = await (db.select(db.homeEntries)
-          ..where((e) => e.scope.equals(scope) & e.name.like('$_prefix%')))
+          ..where((e) => e.scope.equals(scope) & e.name.like(_preferences)))
         .getSingleOrNull();
     if (row == null) return prefs;
     final data = jsonDecode(row.name.substring(_prefix.length)) as Map;
@@ -111,7 +113,7 @@ class VoicePreferences {
     });
     await db.transaction(() async {
       await (db.delete(db.homeEntries)
-            ..where((e) => e.scope.equals(scope) & e.name.like('$_prefix%')))
+            ..where((e) => e.scope.equals(scope) & e.name.like(_preferences)))
           .go();
       await db.into(db.homeEntries).insert(
           HomeEntriesCompanion.insert(scope: scope, name: '$_prefix$value'));

@@ -12,14 +12,18 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import 'narration_queue.dart';
 
-final narrationQueueItemsProvider = FutureProvider<List<FeedItem>>((ref) async {
+final narrationQueueItemsProvider =
+    FutureProvider.autoDispose<List<FeedItem>>((ref) async {
   final account = await ref.watch(activeAccountIdProvider.future);
   final ids = await NarrationQueue.list(account);
   if (ids.isEmpty) return const [];
   final db = AppDatabase.instance;
   final rows =
       await (db.select(db.feedItems)..where((row) => row.id.isIn(ids))).get();
-  final byId = {for (final row in rows) row.id: row};
+  final byId = {
+    for (final row in rows)
+      if (row.accountId == account) row.id: row
+  };
   return [
     for (final id in ids)
       if (byId[id] case final row?) row
@@ -77,16 +81,25 @@ class NarrationQueuePage extends ConsumerWidget {
                       index: index,
                       child: const Icon(CupertinoIcons.line_horizontal_3),
                     ),
-                    trailing: ReederButton.icon(
-                      label: text.removeQueued,
-                      icon: const Icon(CupertinoIcons.minus_circle),
-                      onPressed: () async {
-                        final account =
-                            await ref.read(activeAccountIdProvider.future);
-                        await NarrationQueue.remove(account, item.id);
-                        ref.invalidate(narrationQueueItemsProvider);
-                      },
-                    ),
+                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                      ReederButton.icon(
+                        label: text.readAloud,
+                        icon: const Icon(CupertinoIcons.play_fill),
+                        onPressed: () => context.push(
+                            '/timeline/all/article/${item.id}',
+                            extra: {'queueScope': item.accountId ?? 0}),
+                      ),
+                      ReederButton.icon(
+                        label: text.removeQueued,
+                        icon: const Icon(CupertinoIcons.minus_circle),
+                        onPressed: () async {
+                          final account =
+                              await ref.read(activeAccountIdProvider.future);
+                          await NarrationQueue.remove(account, item.id);
+                          ref.invalidate(narrationQueueItemsProvider);
+                        },
+                      ),
+                    ]),
                     onTap: () =>
                         context.push('/timeline/all/article/${item.id}'),
                   );

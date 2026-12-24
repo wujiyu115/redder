@@ -9,7 +9,8 @@ import '../narration.dart';
 import 'voice_picker.dart';
 
 class NarrationControls extends ConsumerWidget {
-  const NarrationControls(this.playback, {super.key});
+  const NarrationControls(this.playback, {super.key, this.onSkip});
+  final VoidCallback? onSkip;
   final NarrationState playback;
 
   @override
@@ -71,6 +72,12 @@ class NarrationControls extends ConsumerWidget {
         disabled: current.paragraph == lines.last.paragraph,
         onPressed: () => player.moveParagraph(1),
       ),
+      if (onSkip != null)
+        ReederButton.icon(
+          label: text.nextArticle,
+          icon: const Icon(CupertinoIcons.forward_fill),
+          onPressed: onSkip!,
+        ),
       Expanded(child: Center(child: Builder(builder: (button) {
         final rate =
             playback.speed.toString().replaceFirst(RegExp(r'\.0$'), '');

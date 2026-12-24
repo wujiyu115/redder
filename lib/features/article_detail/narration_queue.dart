@@ -52,7 +52,9 @@ class NarrationQueue {
   static Future<void> clear(int? accountId) async {
     await (AppDatabase.instance.delete(AppDatabase.instance.homeEntries)
           ..where((row) =>
-              row.scope.equals(accountId ?? 0) & row.name.like('$_prefix%')))
+              row.scope.equals(accountId ?? 0) &
+              row.name.like('$_prefix%') &
+              row.name.like('$_prefix{%').not()))
         .go();
   }
 }
