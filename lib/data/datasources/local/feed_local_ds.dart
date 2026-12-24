@@ -3,6 +3,17 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../models/feed.dart';
 
+/// Creates the fetch-failure table lazily so existing databases pick it up
+/// without a schema migration and rows are removed when their feed is deleted.
+Future<void> ensureFeedFetchFailuresTable(AppDatabase db) async {
+  await db.customStatement('''CREATE TABLE IF NOT EXISTS feed_fetch_failures(
+    feed_id INTEGER PRIMARY KEY,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0)''');
+  await db
+      .customStatement('''CREATE TRIGGER IF NOT EXISTS clear_feed_fetch_failures
+    AFTER DELETE ON feeds BEGIN DELETE FROM feed_fetch_failures WHERE feed_id=OLD.id; END''');
+}
+
 /// Local data source for Feed operations using Drift.
 ///
 /// Provides CRUD operations and queries for the Feeds table.
@@ -180,14 +191,31 @@ class FeedLocalDataSource {
         .go();
   }
 
-  /// Updates the last fetched timestamp for a feed.
+  /// Records a successful fetch and clears the consecutive failure streak.
   Future<void> updateLastFetched(int id, {int? durationMs}) async {
-    await (_db.update(_db.feeds)..where((t) => t.id.equals(id))).write(
-      FeedsCompanion(
-        lastFetched: Value(DateTime.now()),
-        fetchDurationMs: Value(durationMs),
-        updatedAt: Value(DateTime.now()),
-      ),
+    await ensureFeedFetchFailuresTable(_db);
+    await _db.transaction(() async {
+      await (_db.update(_db.feeds)..where((t) => t.id.equals(id))).write(
+        FeedsCompanion(
+          lastFetched: Value(DateTime.now()),
+          fetchDurationMs: Value(durationMs),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      await _db.customUpdate(
+        'DELETE FROM feed_fetch_failures WHERE feed_id = ?',
+        variables: [Variable<int>(id)],
+      );
+    });
+  }
+
+  /// Records a real fetch failure by incrementing the consecutive streak.
+  Future<void> recordFetchFailure(int id) async {
+    await ensureFeedFetchFailuresTable(_db);
+    await _db.customUpdate(
+      'INSERT INTO feed_fetch_failures(feed_id, consecutive_failures) VALUES (?, 1) '
+      'ON CONFLICT(feed_id) DO UPDATE SET consecutive_failures = consecutive_failures + 1',
+      variables: [Variable<int>(id)],
     );
   }
 

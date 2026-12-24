@@ -866,6 +866,47 @@ void main() {
       expect(anyOf(all, (f) => f.defaultViewer == ViewerType.browser), isTrue);
     });
   });
+
+  group('FeedLocalDataSource - fetch failures', () {
+    Future<int> failureCount(int feedId) async {
+      final row = await testDb.customSelect(
+        'SELECT consecutive_failures FROM feed_fetch_failures WHERE feed_id = ?',
+        variables: [Variable<int>(feedId)],
+      ).getSingleOrNull();
+      return row?.read<int>('consecutive_failures') ?? 0;
+    }
+
+    Future<int> insertFeed() => dataSource.upsert(FeedsCompanion.insert(
+          title: 'Health Feed',
+          feedUrl: 'https://example.com/health',
+          createdAt: DateTime(2025, 1, 1),
+          updatedAt: DateTime(2025, 1, 1),
+        ));
+
+    test('increments consecutive failures and clears them on success',
+        () async {
+      final id = await insertFeed();
+
+      await dataSource.recordFetchFailure(id);
+      await dataSource.recordFetchFailure(id);
+      expect(await failureCount(id), 2);
+
+      await dataSource.updateLastFetched(id, durationMs: 12);
+      expect(await failureCount(id), 0);
+      final feed = await dataSource.getById(id);
+      expect(feed!.lastFetched, isNotNull);
+      expect(feed.fetchDurationMs, 12);
+    });
+
+    test('removes stored failures when the feed is deleted', () async {
+      final id = await insertFeed();
+      await dataSource.recordFetchFailure(id);
+      expect(await failureCount(id), 1);
+
+      await dataSource.delete(id);
+      expect(await failureCount(id), 0);
+    });
+  });
 }
 
 bool anyOf<T>(List<T> list, bool Function(T) predicate) {

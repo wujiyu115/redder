@@ -96,6 +96,13 @@ class FeedRefreshService {
       } catch (e) {
         failedFeeds++;
         errors[feed.title] = e.toString();
+        try {
+          await _feedDs.recordFetchFailure(feed.id);
+        } catch (recordError) {
+          _log.warning(
+            '_refreshFeeds: could not record failure for ${feed.title} ($recordError)',
+          );
+        }
       } finally {
         semaphore.release();
       }

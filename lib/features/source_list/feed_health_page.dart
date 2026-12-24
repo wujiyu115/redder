@@ -34,13 +34,19 @@ class FeedHealthPage extends ConsumerWidget {
                   final status = switch (feed.status) {
                     FeedHealthStatus.healthy => text.feedHealthHealthy,
                     FeedHealthStatus.stale => text.feedHealthStale,
+                    FeedHealthStatus.lowReading => text.feedHealthLowReading,
+                    FeedHealthStatus.fetchFailed => text.feedHealthFailing,
                     FeedHealthStatus.noData => text.feedHealthNoData,
                   };
                   final detail = [
                     status,
+                    if (feed.consecutiveFailures > 0)
+                      text.feedHealthFailureCount(feed.consecutiveFailures),
                     if (feed.lastFetched != null)
                       '${text.feedHealthFetched} ${feed.lastFetched!.toLocal()}',
                     '${feed.articleCount} ${text.articles}',
+                    if (feed.status == FeedHealthStatus.lowReading)
+                      text.feedHealthReadRate((feed.readRatio * 100).round()),
                   ].join(' · ');
                   return ReederListTile(
                     key: ValueKey(feed.id),

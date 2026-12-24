@@ -8,8 +8,17 @@ import 'package:reeder/data/services/feed_refresh_service.dart';
 
 import '../../test_mocks.mocks.dart';
 
+class _RecordingFeedLocalDataSource extends MockFeedLocalDataSource {
+  final failures = <int>[];
+
+  @override
+  Future<void> recordFetchFailure(int? id) async {
+    if (id != null) failures.add(id);
+  }
+}
+
 void main() {
-  late MockFeedLocalDataSource mockFeedDs;
+  late _RecordingFeedLocalDataSource mockFeedDs;
   late MockArticleLocalDataSource mockArticleDs;
   late MockRssRemoteDataSource mockRemoteDs;
   late FeedRefreshService service;
@@ -48,7 +57,7 @@ void main() {
   }
 
   setUp(() {
-    mockFeedDs = MockFeedLocalDataSource();
+    mockFeedDs = _RecordingFeedLocalDataSource();
     mockArticleDs = MockArticleLocalDataSource();
     mockRemoteDs = MockRssRemoteDataSource();
     service = FeedRefreshService(
@@ -146,6 +155,7 @@ void main() {
       expect(result.failedFeeds, equals(1));
       expect(result.hasErrors, isTrue);
       expect(result.errors.containsKey('Bad Feed'), isTrue);
+      expect(mockFeedDs.failures, [feed2.id]);
     });
   });
 
