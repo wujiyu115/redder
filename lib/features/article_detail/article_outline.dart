@@ -137,8 +137,13 @@ class ArticleOutline {
   }
 
   static bool _isLeafBlock(dom.Element element) {
-    for (final child in element.querySelectorAll('*')) {
+    // Stop at the first nested block instead of rescanning every container's
+    // full subtree for each of its ancestors.
+    final pending = <dom.Element>[...element.children];
+    while (pending.isNotEmpty) {
+      final child = pending.removeLast();
       if (_blockTags.contains(child.localName)) return false;
+      pending.addAll(child.children);
     }
     return true;
   }
