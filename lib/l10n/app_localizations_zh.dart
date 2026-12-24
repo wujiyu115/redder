@@ -377,6 +377,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get swipeRightAction => '向右滑动';
 
   @override
+  String get swipeLeftLongAction => '向左长滑';
+
+  @override
+  String get swipeRightLongAction => '向右长滑';
+
+  @override
   String get swipeActionNone => '关闭';
 
   @override
@@ -398,6 +404,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get saveOffline => '保存离线';
 
   @override
+  String get offlineRetryImages => '重试缺失图片';
+
+  @override
+  String get offlinePartial => '正文已保存，部分图片未缓存';
+
+  @override
+  String get offlineTextOnly => '正文离线可用';
+
+  @override
+  String get offlineImagesDisabled => '正文已保存，图片缓存已关闭';
+
+  @override
+  String get offlineSaveFailed => '保存离线文章失败';
+
+  @override
   String get addNarrationQueue => '加入朗读队列';
 
   @override
@@ -413,6 +434,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reportCompleted => '完成文章';
 
   @override
+  String get reportCompletionRate => '完成率';
+
+  @override
   String get reportWords => '阅读字数';
 
   @override
@@ -420,6 +444,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reportTopFeed => '主要订阅源';
+
+  @override
+  String get reportFeedRanking => '订阅源排行';
+
+  @override
+  String get reportByHour => '阅读时段分布';
 
   @override
   String get hideReadArticles => '隐藏已读文章';
@@ -465,6 +495,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get feedHealthFetched => '最近抓取';
+
+  @override
+  String get feedHealthFailing => '连续抓取失败';
+
+  @override
+  String get feedHealthLowReading => '更新量高且阅读率低';
+
+  @override
+  String feedHealthFailureCount(int count) {
+    return '连续失败 $count 次';
+  }
+
+  @override
+  String feedHealthReadRate(int percent) {
+    return '阅读率 $percent%';
+  }
 
   @override
   String get dailyReview => '每日回顾';
@@ -1957,4 +2003,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get readSyncPending => '已标为已读，待同步';
+
+  @override
+  String get narrationStartNotFound => '无法从当前位置开始朗读，请选择正文句子';
 }

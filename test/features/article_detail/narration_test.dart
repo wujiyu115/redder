@@ -16,6 +16,13 @@ void main() {
     {'name': 'Mandarin', 'locale': 'zh-CN', 'identifier': 'cn'},
   ];
 
+  test('locates selected or visible text in sentence offsets', () {
+    final document = NarrationDocument('<p>第一句。第二句，带<strong>重点</strong>。</p>');
+    expect(document.indexOfText('第二句，带重点。'), 1);
+    expect(document.indexOfText('第一句。第二句，带重点。'), 0);
+    expect(document.indexOfText('code only'), isNull);
+    expect(document.indexOfText('  '), isNull);
+  });
   test('markup matches sentence offsets across inline tags and long runs', () {
     final source =
         '<p>今天<strong>天气好</strong>。第二句！</p><p hidden>private</p><p>${'🌤' * 1300}</p>';

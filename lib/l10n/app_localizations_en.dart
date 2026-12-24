@@ -394,6 +394,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swipeRightAction => 'Swipe right';
 
   @override
+  String get swipeLeftLongAction => 'Long swipe left';
+
+  @override
+  String get swipeRightLongAction => 'Long swipe right';
+
+  @override
   String get swipeActionNone => 'Off';
 
   @override
@@ -415,6 +421,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get saveOffline => 'Save offline';
 
   @override
+  String get offlineRetryImages => 'Retry missing images';
+
+  @override
+  String get offlinePartial => 'Text saved. Some images are missing.';
+
+  @override
+  String get offlineTextOnly => 'Text saved offline';
+
+  @override
+  String get offlineImagesDisabled => 'Text saved. Image caching is off.';
+
+  @override
+  String get offlineSaveFailed => 'Couldn’t save article offline';
+
+  @override
   String get addNarrationQueue => 'Add to narration queue';
 
   @override
@@ -430,13 +451,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCompleted => 'Completed articles';
 
   @override
+  String get reportCompletionRate => 'Completion rate';
+
+  @override
   String get reportWords => 'Words read';
 
   @override
-  String get reportActiveDays => 'Active reading days';
+  String get reportActiveDays => 'Consecutive reading days';
 
   @override
   String get reportTopFeed => 'Top source';
+
+  @override
+  String get reportFeedRanking => 'Feed ranking';
+
+  @override
+  String get reportByHour => 'Reading by time of day';
 
   @override
   String get hideReadArticles => 'Hide Read Articles';
@@ -483,6 +513,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get feedHealthFetched => 'Last fetched';
+
+  @override
+  String get feedHealthFailing => 'Repeated fetch failures';
+
+  @override
+  String get feedHealthLowReading => 'High volume, low read rate';
+
+  @override
+  String feedHealthFailureCount(int count) {
+    return '$count consecutive failures';
+  }
+
+  @override
+  String feedHealthReadRate(int percent) {
+    return 'Read rate $percent%';
+  }
 
   @override
   String get dailyReview => 'Daily review';
@@ -2006,4 +2052,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get readSyncPending => 'Marked as read. Sync pending.';
+
+  @override
+  String get narrationStartNotFound =>
+      'Could not start narration here. Select a sentence in the article body.';
 }

@@ -99,6 +99,22 @@ class NarrationDocument {
   final sentences = <({String text, int paragraph, bool chinese})>[];
   late final String markup;
   static String anchor(int index) => 'reeder-speech-$index';
+
+  int? indexOfText(String part) {
+    String normalize(String value) =>
+        value.replaceAll('\uFFFC', '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final target = normalize(part);
+    if (target.isEmpty) return null;
+    for (var i = 0; i < sentences.length; i++) {
+      final line = normalize(sentences[i].text);
+      if (line.isNotEmpty &&
+          (line.contains(target) || target.contains(line))) {
+        return i;
+      }
+    }
+    return null;
+  }
+
   static final _hidden = RegExp(
       r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)',
       caseSensitive: false);

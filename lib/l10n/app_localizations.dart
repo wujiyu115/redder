@@ -800,6 +800,18 @@ abstract class AppLocalizations {
   /// **'Swipe right'**
   String get swipeRightAction;
 
+  /// No description provided for @swipeLeftLongAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe left'**
+  String get swipeLeftLongAction;
+
+  /// No description provided for @swipeRightLongAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Long swipe right'**
+  String get swipeRightLongAction;
+
   /// No description provided for @swipeActionNone.
   ///
   /// In en, this message translates to:
@@ -842,6 +854,36 @@ abstract class AppLocalizations {
   /// **'Save offline'**
   String get saveOffline;
 
+  /// No description provided for @offlineRetryImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry missing images'**
+  String get offlineRetryImages;
+
+  /// No description provided for @offlinePartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Text saved. Some images are missing.'**
+  String get offlinePartial;
+
+  /// No description provided for @offlineTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Text saved offline'**
+  String get offlineTextOnly;
+
+  /// No description provided for @offlineImagesDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Text saved. Image caching is off.'**
+  String get offlineImagesDisabled;
+
+  /// No description provided for @offlineSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save article offline'**
+  String get offlineSaveFailed;
+
   /// No description provided for @addNarrationQueue.
   ///
   /// In en, this message translates to:
@@ -872,6 +914,12 @@ abstract class AppLocalizations {
   /// **'Completed articles'**
   String get reportCompleted;
 
+  /// No description provided for @reportCompletionRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Completion rate'**
+  String get reportCompletionRate;
+
   /// No description provided for @reportWords.
   ///
   /// In en, this message translates to:
@@ -881,7 +929,7 @@ abstract class AppLocalizations {
   /// No description provided for @reportActiveDays.
   ///
   /// In en, this message translates to:
-  /// **'Active reading days'**
+  /// **'Consecutive reading days'**
   String get reportActiveDays;
 
   /// No description provided for @reportTopFeed.
@@ -889,6 +937,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Top source'**
   String get reportTopFeed;
+
+  /// No description provided for @reportFeedRanking.
+  ///
+  /// In en, this message translates to:
+  /// **'Feed ranking'**
+  String get reportFeedRanking;
+
+  /// No description provided for @reportByHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading by time of day'**
+  String get reportByHour;
 
   /// No description provided for @hideReadArticles.
   ///
@@ -979,6 +1039,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last fetched'**
   String get feedHealthFetched;
+
+  /// No description provided for @feedHealthFailing.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeated fetch failures'**
+  String get feedHealthFailing;
+
+  /// No description provided for @feedHealthLowReading.
+  ///
+  /// In en, this message translates to:
+  /// **'High volume, low read rate'**
+  String get feedHealthLowReading;
+
+  /// No description provided for @feedHealthFailureCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} consecutive failures'**
+  String feedHealthFailureCount(int count);
+
+  /// No description provided for @feedHealthReadRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Read rate {percent}%'**
+  String feedHealthReadRate(int percent);
 
   /// No description provided for @dailyReview.
   ///
@@ -3757,6 +3841,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Marked as read. Sync pending.'**
   String get readSyncPending;
+
+  /// No description provided for @narrationStartNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start narration here. Select a sentence in the article body.'**
+  String get narrationStartNotFound;
 }
 
 class _AppLocalizationsDelegate

@@ -180,7 +180,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   Narration? _narration;
   bool _queueStarted = false;
 
-  bool get _queueActive => mounted &&
+  bool get _queueActive =>
+      mounted &&
       widget.queueScope == (ref.read(accountSwitchProvider) ?? 0) &&
       ModalRoute.of(context)?.isCurrent == true;
 
@@ -191,7 +192,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       await _narration?.stopArticle(widget.articleId);
       if (!_queueActive) return;
       final items = await ref.refresh(narrationQueueItemsProvider.future);
-      if (!mounted || !_queueActive || ref.read(narrationProvider) != null) return;
+      if (!mounted || !_queueActive || ref.read(narrationProvider) != null)
+        return;
       final index = items.indexWhere((item) => item.id == widget.articleId);
       if (index < 0 || index + 1 == items.length) {
         context.pop();
@@ -200,19 +202,21 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       context.pushReplacement('/timeline/all/article/${items[index + 1].id}',
           extra: {'queueScope': widget.queueScope});
     } catch (_) {
-      if (mounted) ReederToast.show(context, AppLocalizations.of(context)!.queueFailed);
+      if (mounted)
+        ReederToast.show(context, AppLocalizations.of(context)!.queueFailed);
     } finally {
       _openingNext = false;
     }
   }
 
-  Future<void> _readAloud(String content, {int startIndex = 0}) async {
+  Future<void> _readAloud(String content,
+      {int startIndex = 0, bool restart = false}) async {
     _progress.currentState?.stopAutoScroll();
     final speech = ref.read(narrationProvider.notifier);
     _narration = speech;
     if (ref.read(narrationProvider)?.id == widget.articleId) {
       await speech.stop();
-      return;
+      if (!restart) return;
     }
     final ok = await speech.read(
         widget.articleId,
@@ -242,18 +246,19 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     }
   }
 
-  Future<void> _readFromCurrent(String content) async {
-    final visible = _progress.currentState?.visibleParagraphText;
-    var start = 0;
-    if (visible != null && visible.isNotEmpty) {
-      final probe = visible.replaceAll(RegExp(r'\s+'), ' ').trim();
-      final sentences = NarrationDocument(content).sentences;
-      final prefix = probe.substring(0, math.min(24, probe.length));
-      start = sentences.indexWhere((line) =>
-          line.text.replaceAll(RegExp(r'\s+'), ' ').contains(prefix));
-      if (start < 0) start = 0;
+  Future<void> _readFromText(String content, String? anchor) async {
+    final visible = anchor ?? _progress.currentState?.visibleParagraphText;
+    final start = visible == null
+        ? null
+        : NarrationDocument(content).indexOfText(visible);
+    if (start == null) {
+      if (mounted) {
+        ReederToast.show(
+            context, AppLocalizations.of(context)!.narrationStartNotFound);
+      }
+      return;
     }
-    await _readAloud(content, startIndex: start);
+    await _readAloud(content, startIndex: start, restart: true);
   }
 
   @override
@@ -575,7 +580,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       }
       if (canLocate) _target = null;
     }
-    if (widget.queueScope != null && !_queueStarted && !state.isReaderLoading &&
+    if (widget.queueScope != null &&
+        !_queueStarted &&
+        !state.isReaderLoading &&
         widget.queueScope == (state.article.accountId ?? 0)) {
       _queueStarted = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -782,6 +789,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             item: state.article,
                             reader: state.isReaderView,
                             bodyKey: _bodyKey,
+                            onReadFromSelection: canRead
+                                ? (quote) => _readFromText(content, quote)
+                                : null,
                             child: interactive),
                       ),
                       if (_readingFocus) const ReadingFocusOverlay(),
@@ -829,17 +839,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           .read(articleDetailControllerProvider(
                               (widget.articleId, widget.timelineId)).notifier)
                           .saveOffline();
-                      if (context.mounted) ReederToast.show(context, text.saveOffline);
+                      if (context.mounted)
+                        ReederToast.show(context, text.saveOffline);
                     } catch (_) {
                       if (context.mounted) {
-                        ReederToast.show(context, text.failedToLoadSettings, isError: true);
+                        ReederToast.show(context, text.failedToLoadSettings,
+                            isError: true);
                       }
                     }
                   }
                 : null,
             onLayout: article && _compactTools ? _showLayout : null,
-            onReadFromCurrent: canRead ? () => _readFromCurrent(content) : null,
-          onChooseVoice: canRead ? () => showVoices(context, ref) : null,
+            onReadFromCurrent:
+                canRead ? () => _readFromText(content, null) : null,
+            onChooseVoice: canRead ? () => showVoices(context, ref) : null,
             onAddNarrationQueue: article
                 ? () async {
                     await ref
@@ -848,8 +861,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         .addToNarrationQueue();
                     if (mounted) ref.invalidate(narrationQueueItemsProvider);
                     if (context.mounted) {
-                      ReederToast.show(
-                          context, AppLocalizations.of(context)!.addNarrationQueue);
+                      ReederToast.show(context,
+                          AppLocalizations.of(context)!.addNarrationQueue);
                     }
                   }
                 : null,
