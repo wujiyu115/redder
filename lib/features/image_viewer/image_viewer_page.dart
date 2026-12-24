@@ -41,13 +41,19 @@ class ImageViewerPage extends ConsumerStatefulWidget {
   ConsumerState<ImageViewerPage> createState() => _ImageViewerPageState();
 }
 
+enum _ViewerMode { paged, grid, continuous }
+
 class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
     with SingleTickerProviderStateMixin {
   late PageController _pageController;
+  late ScrollController _continuousController;
   late int _currentIndex;
   bool _showUI = true;
   bool _isZoomed = false;
-  bool _gridMode = false;
+  _ViewerMode _mode = _ViewerMode.paged;
+  _ViewerMode _modeBeforeGrid = _ViewerMode.paged;
+  bool _restoringPaged = false;
+  bool _restoringContinuous = false;
   late AnimationController _uiAnimController;
   late Animation<double> _uiOpacity;
 
@@ -60,6 +66,8 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
     super.initState();
     _currentIndex = widget.initialIndex;
     _pageController = PageController(initialPage: widget.initialIndex);
+    _continuousController = ScrollController();
+    _continuousController.addListener(_onContinuousScroll);
 
     _uiAnimController = AnimationController(
       duration: const Duration(milliseconds: 200),
@@ -75,6 +83,7 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   @override
   void dispose() {
     _pageController.dispose();
+    _continuousController.dispose();
     _uiAnimController.dispose();
     super.dispose();
   }
@@ -91,10 +100,26 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   }
 
   void _onPageChanged(int index) {
+    if (_restoringPaged) return;
     setState(() {
       _currentIndex = index;
       _isZoomed = false;
     });
+  }
+
+  void _onContinuousScroll() {
+    if (_restoringContinuous || !_continuousController.hasClients) return;
+    final viewport = _continuousController.position.viewportDimension;
+    if (viewport <= 0 || widget.imageUrls.isEmpty) return;
+    var index = (_continuousController.offset / viewport).round();
+    if (index < 0) index = 0;
+    if (index >= widget.imageUrls.length) index = widget.imageUrls.length - 1;
+    if (index != _currentIndex) {
+      setState(() {
+        _currentIndex = index;
+        _isZoomed = false;
+      });
+    }
   }
 
   void _onZoomChanged(int index, bool isZoomed) {
@@ -103,13 +128,96 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
     }
   }
 
-  String _captionAt(int index) =>
-      index < widget.imageCaptions.length ? widget.imageCaptions[index] ?? '' : '';
+  String _captionAt(int index) => index < widget.imageCaptions.length
+      ? widget.imageCaptions[index] ?? ''
+      : '';
 
-  void _toggleGrid() => setState(() => _gridMode = !_gridMode);
+  void _switchMode(_ViewerMode next) {
+    if (_mode == next) return;
+    _prepareMode(next);
+    setState(() {
+      _mode = next;
+      _dragOffset = 0;
+      _dragScale = 1.0;
+    });
+    _restorePosition(next);
+  }
+
+  void _toggleGrid() {
+    if (_mode == _ViewerMode.grid) {
+      _switchMode(_modeBeforeGrid);
+    } else {
+      _modeBeforeGrid = _mode;
+      _switchMode(_ViewerMode.grid);
+    }
+  }
+
+  void _toggleContinuous() {
+    _switchMode(_mode == _ViewerMode.continuous
+        ? _ViewerMode.paged
+        : _ViewerMode.continuous);
+  }
+
+  void _selectFromGrid(int index) {
+    _currentIndex = index;
+    _prepareMode(_modeBeforeGrid);
+    setState(() {
+      _isZoomed = false;
+      _mode = _modeBeforeGrid;
+    });
+    _restorePosition(_mode);
+  }
+
+  void _prepareMode(_ViewerMode mode) {
+    if (mode == _ViewerMode.paged) {
+      _pageController.dispose();
+      _pageController = PageController(initialPage: _currentIndex);
+    } else if (mode == _ViewerMode.continuous) {
+      _continuousController.dispose();
+      _continuousController = ScrollController(
+        initialScrollOffset: _currentIndex * MediaQuery.sizeOf(context).height,
+      )..addListener(_onContinuousScroll);
+    }
+  }
+
+  void _restorePosition(_ViewerMode mode) {
+    if (mode == _ViewerMode.grid) return;
+    if (mode == _ViewerMode.paged) _restoringPaged = true;
+    if (mode == _ViewerMode.continuous) _restoringContinuous = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_mode != mode) {
+        _restoringPaged = false;
+        _restoringContinuous = false;
+        return;
+      }
+      if (mode == _ViewerMode.paged) {
+        if (_pageController.hasClients) {
+          _pageController.jumpToPage(_currentIndex);
+        }
+        _restoringPaged = false;
+      } else if (mode == _ViewerMode.continuous) {
+        if (_continuousController.hasClients) {
+          _continuousController.jumpTo(
+            _currentIndex * _continuousController.position.viewportDimension,
+          );
+        }
+        _restoringContinuous = false;
+      }
+    });
+  }
 
   void _showPage(int index) {
     if (index < 0 || index >= widget.imageUrls.length) return;
+    if (_mode == _ViewerMode.continuous && _continuousController.hasClients) {
+      _continuousController.animateTo(
+        index * _continuousController.position.viewportDimension,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+      return;
+    }
+    if (!_pageController.hasClients) return;
     _pageController.animateToPage(
       index,
       duration: const Duration(milliseconds: 250),
@@ -120,6 +228,8 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
+    final cacheImages = ref.watch(cacheImagesProvider);
+    final cacheManager = ref.read(reederImageCacheManagerProvider);
 
     return ColoredBox(
       color: const Color(0xFF000000),
@@ -128,30 +238,35 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
           // Image page view with swipe-to-dismiss
           GestureDetector(
             onTap: _toggleUI,
-            onVerticalDragUpdate: (details) {
-              setState(() {
-                _dragOffset += details.delta.dy;
-                _dragScale = (1 - (_dragOffset.abs() / 500)).clamp(0.5, 1.0);
-              });
-            },
-            onVerticalDragEnd: (details) {
-              if (_dragOffset.abs() > 100) {
-                // Dismiss
-                if (context.canPop()) {
-                  context.pop();
-                }
-              } else {
-                setState(() {
-                  _dragOffset = 0;
-                  _dragScale = 1.0;
-                });
-              }
-            },
+            onVerticalDragUpdate: _mode == _ViewerMode.paged
+                ? (details) {
+                    setState(() {
+                      _dragOffset += details.delta.dy;
+                      _dragScale =
+                          (1 - (_dragOffset.abs() / 500)).clamp(0.5, 1.0);
+                    });
+                  }
+                : null,
+            onVerticalDragEnd: _mode == _ViewerMode.paged
+                ? (details) {
+                    if (_dragOffset.abs() > 100) {
+                      // Dismiss
+                      if (context.canPop()) {
+                        context.pop();
+                      }
+                    } else {
+                      setState(() {
+                        _dragOffset = 0;
+                        _dragScale = 1.0;
+                      });
+                    }
+                  }
+                : null,
             child: Transform.translate(
               offset: Offset(0, _dragOffset),
               child: Transform.scale(
                 scale: _dragScale,
-                child: _gridMode
+                child: _mode == _ViewerMode.grid
                     ? GridView.builder(
                         padding: EdgeInsets.fromLTRB(
                             8,
@@ -165,43 +280,54 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
                                 mainAxisSpacing: 6),
                         itemCount: widget.imageUrls.length,
                         itemBuilder: (context, index) => GestureDetector(
-                          onTap: () {
-                            setState(() => _gridMode = false);
-                            _showPage(index);
-                          },
+                          onTap: () => _selectFromGrid(index),
+                          behavior: HitTestBehavior.opaque,
                           child: CachedNetworkImage(
                             imageUrl: widget.imageUrls[index],
                             fit: BoxFit.cover,
-                            cacheManager:
-                                ref.read(reederImageCacheManagerProvider),
+                            cacheManager: cacheManager,
                             errorWidget: (_, __, ___) =>
                                 const ColoredBox(color: Color(0xFF333333)),
                           ),
                         ),
                       )
-                    : PageView.builder(
-                        controller: _pageController,
-                        physics: _isZoomed
-                            ? const NeverScrollableScrollPhysics()
-                            : null,
-                        onPageChanged: _onPageChanged,
-                        itemCount: widget.imageUrls.length,
-                        itemBuilder: (context, index) {
-                          return _ZoomableImage(
-                            imageUrl: widget.imageUrls[index],
-                            heroTag: index == widget.initialIndex
-                                ? widget.heroTag
+                    : _mode == _ViewerMode.continuous
+                        ? LayoutBuilder(
+                            builder: (context, constraints) => ListView.builder(
+                              controller: _continuousController,
+                              itemExtent: constraints.maxHeight,
+                              itemCount: widget.imageUrls.length,
+                              itemBuilder: (context, index) => Center(
+                                child: _buildViewerImage(
+                                  imageUrl: widget.imageUrls[index],
+                                  cacheImages: cacheImages,
+                                  cacheManager: cacheManager,
+                                ),
+                              ),
+                            ),
+                          )
+                        : PageView.builder(
+                            controller: _pageController,
+                            physics: _isZoomed
+                                ? const NeverScrollableScrollPhysics()
                                 : null,
-                            cacheImages: ref.watch(cacheImagesProvider),
-                            cacheManager:
-                                ref.read(reederImageCacheManagerProvider),
-                            onSwipe: (direction) =>
-                                _showPage(index + direction),
-                            onZoomChanged: (isZoomed) =>
-                                _onZoomChanged(index, isZoomed),
-                          );
-                        },
-                      ),
+                            onPageChanged: _onPageChanged,
+                            itemCount: widget.imageUrls.length,
+                            itemBuilder: (context, index) {
+                              return _ZoomableImage(
+                                imageUrl: widget.imageUrls[index],
+                                heroTag: index == widget.initialIndex
+                                    ? widget.heroTag
+                                    : null,
+                                cacheImages: cacheImages,
+                                cacheManager: cacheManager,
+                                onSwipe: (direction) =>
+                                    _showPage(index + direction),
+                                onZoomChanged: (isZoomed) =>
+                                    _onZoomChanged(index, isZoomed),
+                              );
+                            },
+                          ),
               ),
             ),
           ),
@@ -262,6 +388,18 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
                           color: Color(0xFFFFFFFF),
                         ),
                       ),
+
+                    // Continuous mode
+                    GestureDetector(
+                      onTap: _toggleContinuous,
+                      behavior: HitTestBehavior.opaque,
+                      child: const Padding(
+                        padding: EdgeInsets.all(AppDimensions.spacingS),
+                        child: Text('↕',
+                            style: TextStyle(
+                                fontSize: 21, color: Color(0xFFFFFFFF))),
+                      ),
+                    ),
 
                     // Grid mode
                     GestureDetector(
@@ -403,7 +541,11 @@ class _ZoomableImageState extends State<_ZoomableImage> {
             widget.onSwipe(_swipeDelta.dx < 0 ? 1 : -1);
           }
         },
-        child: _buildImage(),
+        child: _buildViewerImage(
+          imageUrl: widget.imageUrl,
+          cacheImages: widget.cacheImages,
+          cacheManager: widget.cacheManager,
+        ),
       ),
     );
 
@@ -423,49 +565,25 @@ class _ZoomableImageState extends State<_ZoomableImage> {
 
     return imageWidget;
   }
+}
 
-  Widget _buildImage() {
-    if (widget.cacheImages) {
-      return CachedNetworkImage(
-        imageUrl: widget.imageUrl,
-        cacheManager: widget.cacheManager,
-        fit: BoxFit.contain,
-        placeholder: (_, __) => const Center(
-          child: Text(
-            '⏳',
-            style: TextStyle(fontSize: 32),
-          ),
-        ),
-        errorWidget: (_, __, ___) => const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('❌', style: TextStyle(fontSize: 32)),
-              SizedBox(height: 8),
-              Text(
-                'Failed to load image',
-                style: TextStyle(
-                  color: Color(0x80FFFFFF),
-                  fontSize: 14,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return Image.network(
-      widget.imageUrl,
+Widget _buildViewerImage({
+  required String imageUrl,
+  required bool cacheImages,
+  required CacheManager? cacheManager,
+}) {
+  if (cacheImages) {
+    return CachedNetworkImage(
+      imageUrl: imageUrl,
+      cacheManager: cacheManager,
       fit: BoxFit.contain,
-      loadingBuilder: (context, child, progress) => progress == null
-          ? child
-          : const Center(
-              child: Text(
-                '⏳',
-                style: TextStyle(fontSize: 32),
-              ),
-            ),
-      errorBuilder: (_, __, ___) => const Center(
+      placeholder: (_, __) => const Center(
+        child: Text(
+          '⏳',
+          style: TextStyle(fontSize: 32),
+        ),
+      ),
+      errorWidget: (_, __, ___) => const Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -483,4 +601,32 @@ class _ZoomableImageState extends State<_ZoomableImage> {
       ),
     );
   }
+  return Image.network(
+    imageUrl,
+    fit: BoxFit.contain,
+    loadingBuilder: (context, child, progress) => progress == null
+        ? child
+        : const Center(
+            child: Text(
+              '⏳',
+              style: TextStyle(fontSize: 32),
+            ),
+          ),
+    errorBuilder: (_, __, ___) => const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('❌', style: TextStyle(fontSize: 32)),
+          SizedBox(height: 8),
+          Text(
+            'Failed to load image',
+            style: TextStyle(
+              color: Color(0x80FFFFFF),
+              fontSize: 14,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
