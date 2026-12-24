@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/app_database.dart';
-import '../../core/utils/html_parser.dart';
-import '../../data/services/image_cache_manager.dart';
 import '../../data/models/app_settings_helpers.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
@@ -13,7 +11,9 @@ import '../../data/repositories/tag_repository.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/services/article_prefetch.dart';
+import '../../data/services/image_cache_manager.dart';
 import '../../data/services/reader_view_service.dart';
+import '../../data/services/storage_cleanup.dart';
 import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -31,6 +31,8 @@ final articleDetailControllerProvider = StateNotifierProvider.autoDispose
         (int, String)>(
   (ref, key) => ArticleDetailController(ref, key.$1, key.$2),
 );
+
+enum OfflineStatus { available, missingImages, imagesDisabled }
 
 /// Controller for the article detail page.
 ///
@@ -94,12 +96,19 @@ class ArticleDetailController
       final bionicReading = settings?.bionicReading ?? false;
 
       // Check if auto reader view is enabled for this feed
-      final saved = await cachedArticle(article);
+      var saved = await cachedArticle(article);
+      if (!mounted) return;
+      if (saved != null &&
+          await _ref.read(accountSwitchProvider.notifier).resolve() !=
+              article.accountId) {
+        saved = null;
+      }
       var isAutoReader = (feed?.autoReaderView ?? false) ||
           (saved != null && timelineId == 'smart_offline');
       if (saved != null && !isAutoReader) {
         try {
-          isAutoReader = (await Connectivity().checkConnectivity()).contains(ConnectivityResult.none);
+          isAutoReader = (await Connectivity().checkConnectivity())
+              .contains(ConnectivityResult.none);
         } catch (_) {
           // The Reader button still opens the cached copy on unsupported platforms.
         }
@@ -120,6 +129,22 @@ class ArticleDetailController
         lineHeight: lineHeight,
         bionicReading: bionicReading,
       ));
+
+      if (saved != null && _active(article)) {
+        OfflineStatus status;
+        try {
+          status = await _offlineImages(article, saved, download: false);
+        } catch (_) {
+          // A cache inspection failure must not hide the saved article.
+          status = OfflineStatus.missingImages;
+        }
+        if (_active(article) &&
+            state.valueOrNull?.offlineStatus == null &&
+            state.valueOrNull?.readerContent == saved) {
+          state = AsyncValue.data(
+              state.requireValue.copyWith(offlineStatus: status));
+        }
+      }
 
       // If auto reader view, load reader content
       if (isAutoReader && saved == null) {
@@ -271,41 +296,92 @@ class ArticleDetailController
     ));
   }
 
-  /// Saves the current article body and images for offline reading.
-  Future<void> saveOffline() async {
-    final currentState = state.valueOrNull;
-    if (currentState == null) return;
-    final article = currentState.article;
-    var body = await cachedArticle(article);
-    if (body == null) {
-      body = await _readerViewService.extractContent(
-        article.url,
-        articleTitle: article.title,
-        fallbackContent: article.content ?? article.summary ?? '',
-      );
-      final account = article.accountId;
-      await AppDatabase.instance.customStatement(
-        '''INSERT OR REPLACE INTO article_cache(article_id, html)
-           SELECT id, ? FROM feed_items WHERE id = ? AND account_id IS ?''',
-        [body, article.id, account],
-      );
+  bool _active(FeedItem item) =>
+      mounted &&
+      !_ref.read(resettingDataProvider) &&
+      _ref.read(accountSwitchProvider) == item.accountId;
+
+  Future<OfflineStatus>? _savingOffline;
+
+  Future<OfflineStatus> saveOffline() => _savingOffline ??=
+      _saveOffline().whenComplete(() => _savingOffline = null);
+
+  Future<OfflineStatus> _saveOffline() async {
+    final current = state.requireValue;
+    final article = current.article;
+    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
+    if (account != article.accountId || !_active(article)) {
+      throw StateError('Inactive account');
     }
-    final urls = {
-      if (article.imageUrl != null) article.imageUrl!,
-      ...HtmlParser.extractImageUrls(body),
-    };
-    for (final url in urls) {
-      final uri = Uri.tryParse(url);
-      if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) continue;
+    var body = await cachedArticle(article);
+    if (body == null && _active(article)) {
+      final raw = current.readerContent ??
+          await _readerViewService.extractContent(
+            article.url,
+            articleTitle: article.title,
+            fallbackContent: current.displayContent,
+          );
+      if (_active(article)) body = await cacheArticleBody(article, raw);
+    }
+    if (body == null || !_active(article)) {
+      throw StateError('Article unavailable');
+    }
+    _ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
+    final status = await _offlineImages(article, body, download: true);
+    if (!_active(article) ||
+        await cachedArticle(article) != body ||
+        !_active(article)) {
+      throw StateError('Offline copy unavailable');
+    }
+    state = AsyncValue.data(state.requireValue.copyWith(
+      readerContent: body,
+      offlineStatus: status,
+    ));
+    return status;
+  }
+
+  Future<OfflineStatus> _offlineImages(FeedItem item, String body,
+      {required bool download}) async {
+    final urls = articleImageUrls(item, body);
+    if (urls.isEmpty) return OfflineStatus.available;
+    final settings = _ref.read(settingsProvider).valueOrNull ??
+        await _ref.read(settingsRepositoryProvider).getSettings();
+    if (!settings.cacheImages || !_active(item)) {
+      return OfflineStatus.imagesDisabled;
+    }
+    final cache = _ref.read(reederImageCacheManagerProvider);
+    if (download) {
       try {
-        await ReederImageCacheManager.instance.downloadFile(url);
-      } catch (_) {
-        // Keep the offline article usable when one image cannot be cached.
+        for (final url in urls) {
+          if (!_active(item) || !_ref.read(cacheImagesProvider)) break;
+          try {
+            if (await cache.getFileFromCache(url) != null) continue;
+            if (!_active(item) || !_ref.read(cacheImagesProvider)) break;
+            await cache.downloadFile(url);
+          } catch (_) {
+            // One failed image must not block the rest of the article.
+          }
+        }
+      } finally {
+        final latest = mounted ? _ref.read(settingsProvider).valueOrNull : null;
+        await cache
+            .enforceSizeCap((latest ?? settings).maxCacheSizeMB * 1024 * 1024);
       }
     }
-    if (mounted) {
-      _ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
+    // A successful download may itself have evicted an earlier image.
+    for (final url in urls) {
+      if (!_active(item) || !_ref.read(cacheImagesProvider)) {
+        return OfflineStatus.imagesDisabled;
+      }
+      try {
+        if (await cache.getFileFromCache(url) == null) {
+          return OfflineStatus.missingImages;
+        }
+      } catch (_) {
+        return OfflineStatus.missingImages;
+      }
     }
+    return OfflineStatus.available;
   }
 
   Future<void> addToNarrationQueue() async {
@@ -393,6 +469,7 @@ class ArticleDetailState {
   final bool isReaderView;
   final bool isReaderLoading;
   final String? readerContent;
+  final OfflineStatus? offlineStatus;
   final double fontSize;
   final double lineHeight;
   final bool bionicReading;
@@ -408,6 +485,7 @@ class ArticleDetailState {
     this.isReaderView = false,
     this.isReaderLoading = false,
     this.readerContent,
+    this.offlineStatus,
     this.fontSize = 16.0,
     this.lineHeight = 1.5,
     this.bionicReading = false,
@@ -434,6 +512,7 @@ class ArticleDetailState {
     bool? isReaderView,
     bool? isReaderLoading,
     String? readerContent,
+    OfflineStatus? offlineStatus,
     double? fontSize,
     double? lineHeight,
     bool? bionicReading,
@@ -449,6 +528,7 @@ class ArticleDetailState {
       isReaderView: isReaderView ?? this.isReaderView,
       isReaderLoading: isReaderLoading ?? this.isReaderLoading,
       readerContent: readerContent ?? this.readerContent,
+      offlineStatus: offlineStatus ?? this.offlineStatus,
       fontSize: fontSize ?? this.fontSize,
       lineHeight: lineHeight ?? this.lineHeight,
       bionicReading: bionicReading ?? this.bionicReading,

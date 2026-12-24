@@ -3,18 +3,58 @@ import 'dart:async';
 import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/data/services/article_prefetch.dart';
+import 'package:reeder/data/services/image_cache_manager.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
+import 'package:reeder/shared/providers/account_provider.dart';
+import 'package:reeder/shared/providers/settings_provider.dart';
+
+class _Hit extends Fake implements FileInfo {}
+
+class _Images extends Fake implements ReederImageCacheManager {
+  final cached = <String>{};
+  final downloads = <String>[];
+  final limits = <int>[];
+  String? failUrl;
+  String? evictUrl;
+
+  @override
+  Future<FileInfo?> getFileFromCache(String key,
+          {bool ignoreMemCache = false}) async =>
+      cached.contains(key) ? _Hit() : null;
+
+  @override
+  Future<FileInfo> downloadFile(String url,
+      {String? key,
+      Map<String, String>? authHeaders,
+      bool force = false}) async {
+    downloads.add(url);
+    if (url == failUrl) throw Exception('offline');
+    cached.add(url);
+    return _Hit();
+  }
+
+  @override
+  Future<void> enforceSizeCap(int maxBytes) async {
+    limits.add(maxBytes);
+    cached.remove(evictUrl);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late AppDatabase db;
   late FeedItem item;
   late ProviderContainer container;
+  late _Images images;
+  Future<void> Function()? beforeResponse;
+  const image = 'https://example.com/a.jpg';
+  const cover = 'https://example.com/cover.jpg';
   final requests = <String>[];
   var active = true;
   var network = 'wifi';
@@ -22,9 +62,10 @@ void main() {
   const channel = MethodChannel('dev.fluttercommunity.plus/connectivity');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
+  final interceptor = InterceptorsWrapper(onRequest: (options, handler) async {
     requests.add(options.uri.path);
     if (stopOnRequest) active = false;
+    await beforeResponse?.call();
     handler.resolve(Response<String>(
         requestOptions: options,
         statusCode: 200,
@@ -42,7 +83,11 @@ void main() {
     DioClient.instance.dio.interceptors.add(interceptor);
     await AppDatabase.initializeForTesting();
     db = AppDatabase.instance;
-    container = ProviderContainer();
+    beforeResponse = null;
+    images = _Images();
+    container = ProviderContainer(overrides: [
+      reederImageCacheManagerProvider.overrideWithValue(images),
+    ]);
     final now = DateTime.now();
     for (var i = 1; i <= 5; i++) {
       await db.into(db.feeds).insert(FeedsCompanion.insert(
@@ -136,5 +181,104 @@ void main() {
     expect(state.readerContent, contains('Saved /1'));
     expect(state.displayContent, 'Original');
     expect(requests, ['/1']);
+  });
+
+  Future<ArticleDetailController> open(int id, {bool offline = false}) async {
+    final provider = articleDetailControllerProvider(
+        (id, offline ? 'smart_offline' : 'all'));
+    final loaded = Completer<void>();
+    container.listen(provider, (_, value) {
+      if (loaded.isCompleted || value.isLoading) return;
+      if (value.hasError) {
+        loaded.completeError(value.error!);
+      } else if (!offline || value.requireValue.offlineStatus != null) {
+        loaded.complete();
+      }
+    });
+    await loaded.future;
+    return container.read(provider.notifier);
+  }
+
+  test(
+      'manual save retries only missing images and reopens offline without requests',
+      () async {
+    await db.customStatement(
+        'UPDATE feed_items SET image_url = ? WHERE id = 1', [cover]);
+    final controller = await open(1);
+    images.failUrl = cover;
+    final saving = controller.saveOffline();
+    expect(controller.saveOffline(), same(saving));
+    expect(await saving, OfflineStatus.missingImages);
+    expect(controller.state.requireValue.offlineStatus,
+        OfflineStatus.missingImages);
+    expect(images.downloads, [cover, image]);
+    expect(await cachedArticle(item), contains('src="$image"'));
+    expect(controller.state.requireValue.displayContent, 'Original');
+    images.failUrl = null;
+    expect(await controller.saveOffline(), OfflineStatus.available);
+    expect(images.downloads, [cover, image, cover]);
+    network = 'none';
+    final reopened = await open(1, offline: true);
+    expect(reopened.state.requireValue.isReaderView, isTrue);
+    expect(reopened.state.requireValue.readerContent, contains('Saved /1'));
+    expect(reopened.state.requireValue.offlineStatus, OfflineStatus.available);
+    images.cached.remove(image);
+    await reopened.reload();
+    expect(
+        reopened.state.requireValue.offlineStatus, OfflineStatus.missingImages);
+    expect(await reopened.saveOffline(), OfflineStatus.available);
+    expect(images.downloads, [cover, image, cover, image]);
+    expect(requests, ['/1']);
+  });
+
+  test('quota eviction cannot report a complete image set', () async {
+    final controller = await open(1);
+    await container.read(settingsProvider.notifier).setMaxCacheSizeMB(64);
+    images.evictUrl = image;
+    expect(await controller.saveOffline(), OfflineStatus.missingImages);
+    expect(images.limits, [64 * 1024 * 1024]);
+    expect(images.cached, isEmpty);
+    expect(await cachedArticle(item), contains('Saved /1'));
+  });
+
+  test('disabling image caching still saves text and skips image downloads',
+      () async {
+    final controller = await open(1);
+    await container.read(settingsProvider.notifier).toggleCacheImages();
+    expect(await controller.saveOffline(), OfflineStatus.imagesDisabled);
+    expect(images.downloads, isEmpty);
+    expect(images.limits, isEmpty);
+    expect(await cachedArticle(item), contains('Saved /1'));
+    expect((await open(1, offline: true)).state.requireValue.offlineStatus,
+        OfflineStatus.imagesDisabled);
+  });
+
+  test('manual save rejects another account and an in-flight account switch',
+      () async {
+    await expectLater((await open(5)).saveOffline(), throwsStateError);
+    expect(requests, isEmpty);
+    final controller = await open(1);
+    beforeResponse =
+        () => container.read(accountSwitchProvider.notifier).switchAccount(7);
+    await expectLater(controller.saveOffline(), throwsStateError);
+    expect(requests, ['/1']);
+    expect(images.downloads, isEmpty);
+    expect(await cachedArticle(item), isNull);
+  });
+
+  test('body and image keys use article identity and safe absolute URLs',
+      () async {
+    const raw = '<img src="/a.jpg"><img src="//example.com/a.jpg">'
+        '<img src="https://user:pass@example.com/secret">'
+        '<img src="file:///local"><img src="ftp://example.com/file">';
+    final body = await cacheArticleBody(item, raw);
+    expect(articleImageUrls(item, body!), {image});
+    expect(
+        await cachedArticle(item.copyWith(accountId: const Value(7))), isNull);
+    expect(await cachedArticle(item.copyWith(url: 'https://other.example/')),
+        isNull);
+    await db.customStatement('DELETE FROM feed_items WHERE id=1');
+    expect(await cacheArticleBody(item, raw), isNull);
+    expect(await db.customSelect('SELECT * FROM article_cache').get(), isEmpty);
   });
 }

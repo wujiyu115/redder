@@ -38,10 +38,53 @@ Future<void> setPrefetchLimit(int? account, int limit) async {
 }
 
 Future<String?> cachedArticle(FeedItem item) async {
-  final row = await AppDatabase.instance.customSelect(
-      'SELECT html FROM article_cache WHERE article_id=?',
-      variables: [Variable(item.id)]).getSingleOrNull();
+  final row = await AppDatabase.instance
+      .customSelect('''SELECT html FROM article_cache JOIN feed_items ON article_id = feed_items.id
+         WHERE article_id = ? AND account_id IS ? AND url = ?''', variables: [
+    Variable(item.id),
+    Variable<int>(item.accountId),
+    Variable(item.url)
+  ]).getSingleOrNull();
   return row?.read<String>('html');
+}
+
+String? _imageUrl(Uri? base, String src) {
+  if (src.trim().isEmpty) return null;
+  final uri = Uri.tryParse(src.trim());
+  if (uri == null) return null;
+  final url = base?.resolveUri(uri) ?? uri;
+  if (url.host.isEmpty ||
+      url.userInfo.isNotEmpty ||
+      !(url.isScheme('http') || url.isScheme('https'))) {
+    return null;
+  }
+  return url.toString();
+}
+
+Set<String> articleImageUrls(FeedItem item, String body) {
+  final base = Uri.tryParse(item.url);
+  return [item.imageUrl, ...HtmlParser.extractImageUrls(body)]
+      .whereType<String>()
+      .map((src) => _imageUrl(base, src))
+      .whereType<String>()
+      .toSet();
+}
+
+/// A manual save and Wi-Fi prefetch can finish in either order. Both use the
+/// winning copy so the cache keys match the HTML the reader will open.
+Future<String?> cacheArticleBody(FeedItem item, String raw) async {
+  if (raw.trim().isEmpty) return null;
+  final base = Uri.tryParse(item.url);
+  final document = html.parseFragment(raw);
+  for (final image in document.querySelectorAll('img[src]')) {
+    final url = _imageUrl(base, image.attributes['src']!);
+    if (url != null) image.attributes['src'] = url;
+  }
+  await AppDatabase.instance.customStatement(
+      '''INSERT OR IGNORE INTO article_cache(article_id,html)
+         SELECT id,? FROM feed_items WHERE id=? AND account_id IS ? AND url=?''',
+      [document.outerHtml, item.id, item.accountId, item.url]);
+  return cachedArticle(item);
 }
 
 Future<bool> onWifi() async {
@@ -76,7 +119,9 @@ final articlePrefetchProvider = FutureProvider<void>((ref) async {
               }
             }
           : null);
-  if (!stopped) ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
+  if (!stopped) {
+    ref.invalidate(articleListControllerProvider(SmartList.offline.timeline));
+  }
   if (!stopped && settings.$1!) {
     await ReederImageCacheManager.instance
         .enforceSizeCap(settings.$2! * 1024 * 1024);
@@ -117,33 +162,16 @@ Future<void> prefetchArticles(int? account, int limit,
         final raw =
             await reader.extractContent(item.url, articleTitle: item.title);
         if (!active()) return;
-        final document = html.parseFragment(raw);
-        for (final image in document.querySelectorAll('img[src]')) {
-          image.attributes['src'] =
-              uri.resolve(image.attributes['src']!).toString();
-        }
-        body = document.outerHtml;
-        await db.customStatement(
-            '''INSERT OR IGNORE INTO article_cache(article_id,html)
-          SELECT id,? FROM feed_items WHERE id=? AND account_id IS ? AND url=?''',
-            [body, item.id, account, item.url]);
+        body = await cacheArticleBody(item, raw);
+        if (body == null) continue;
       } catch (_) {
         // The feed copy and its images remain usable after an extraction failure.
       }
     }
     if (cacheImage == null) continue;
-    final images = {
-      if (item.imageUrl != null) item.imageUrl!,
-      ...HtmlParser.extractImageUrls(body ?? item.content ?? item.summary ?? '')
-    };
+    final images =
+        articleImageUrls(item, body ?? item.content ?? item.summary ?? '');
     for (final url in images) {
-      final image = Uri.tryParse(url);
-      if (image == null ||
-          image.host.isEmpty ||
-          image.userInfo.isNotEmpty ||
-          !(image.isScheme('http') || image.isScheme('https'))) {
-        continue;
-      }
       if (!active() || !await wifi() || !active()) return;
       try {
         await cacheImage(url);

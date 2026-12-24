@@ -17,6 +17,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onReadingFocus,
     this.onReadingStats,
     this.onSaveOffline,
+    this.offlineLabel,
     this.onAddNarrationQueue,
     this.onOpenNarrationQueue,
     required this.readingAloud,
@@ -41,6 +42,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onReadingFocus;
   final VoidCallback? onReadingStats;
   final VoidCallback? onSaveOffline;
+  final String? offlineLabel;
   final VoidCallback? onAddNarrationQueue;
   final VoidCallback? onOpenNarrationQueue;
   final bool readingAloud;
@@ -156,7 +158,7 @@ class ArticleActionBar extends StatelessWidget {
           ReederPopupMenuItem(id: 'reading_focus', label: l10n.readingFocus),
         if (onSaveOffline != null)
           ReederPopupMenuItem(
-              id: 'save_offline', label: l10n.saveOffline),
+              id: 'save_offline', label: offlineLabel ?? l10n.saveOffline),
         if (onAddNarrationQueue != null)
           ReederPopupMenuItem(
               id: 'add_narration_queue', label: l10n.addNarrationQueue),
