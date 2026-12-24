@@ -15,8 +15,27 @@ class IncomingShareResult {
 
 class IncomingShareService {
   static const channel = MethodChannel('reeder/incoming_share');
+  static const openLater = 'openLater';
+  static const openContinueReading = 'openContinueReading';
+  static const openUnread = 'openUnread';
+  static const share = 'share';
   static const _feedUrl = 'reeder://shared-links';
   static const _feedTitle = 'Shared links';
+
+  /// Publishes the active account's real unread count to the launcher
+  /// shortcuts. Missing channels (tests, unsupported platforms) are ignored.
+  static Future<void> updateShortcuts(int unreadCount) async {
+    try {
+      await channel.invokeMethod<void>(
+        'updateShortcuts',
+        {'unreadCount': unreadCount},
+      );
+    } on MissingPluginException {
+      // Widget tests and unsupported platforms have no native share channel.
+    } on PlatformException {
+      // A shortcut update failure must not interrupt reading or syncing.
+    }
+  }
 
   static String? extractUrl(String? text) {
     if (text == null || text.trim().isEmpty) return null;

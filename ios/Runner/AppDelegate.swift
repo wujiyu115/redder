@@ -7,14 +7,23 @@ import UIKit
   private let groupName = "group.com.reeder.reeder"
   private var channel: FlutterMethodChannel?
   private var pendingAction: [String: String]?
+  private let unreadShortcutCountKey = "shortcutUnreadCount"
+  private let shortcutKinds = [
+    "com.reeder.reeder.openLater": "openLater",
+    "com.reeder.reeder.openContinueReading": "openContinueReading",
+    "com.reeder.reeder.openUnread": "openUnread",
+  ]
 
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     if let shortcut = launchOptions?[.shortcutItem] as? UIApplicationShortcutItem,
-       shortcut.type == "com.reeder.reeder.openLater" {
-      pendingAction = ["kind": "openLater"]
+       let kind = shortcutKinds[shortcut.type] {
+      pendingAction = ["kind": kind]
+    }
+    if let count = UserDefaults.standard.object(forKey: unreadShortcutCountKey) as? Int {
+      applyShortcuts(unreadCount: count)
     }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
@@ -27,6 +36,12 @@ import UIKit
         guard let self else { return }
         if call.method == "getInitial" {
           result(self.takePendingAction())
+        } else if call.method == "updateShortcuts" {
+          let arguments = call.arguments as? [String: Any]
+          let count = max(0, arguments?["unreadCount"] as? Int ?? 0)
+          UserDefaults.standard.set(count, forKey: self.unreadShortcutCountKey)
+          self.applyShortcuts(unreadCount: count)
+          result(nil)
         } else {
           result(FlutterMethodNotImplemented)
         }
@@ -39,11 +54,11 @@ import UIKit
     performActionFor shortcutItem: UIApplicationShortcutItem,
     completionHandler: @escaping (Bool) -> Void
   ) {
-    guard shortcutItem.type == "com.reeder.reeder.openLater" else {
+    guard let kind = shortcutKinds[shortcutItem.type] else {
       completionHandler(false)
       return
     }
-    sendOrStore(["kind": "openLater"])
+    sendOrStore(["kind": kind])
     completionHandler(true)
   }
 
@@ -59,10 +74,33 @@ import UIKit
 
   private func sendOrStore(_ action: [String: String]) {
     if let channel {
-      channel.invokeMethod(action["kind"] == "share" ? "share" : "openLater", arguments: action)
+      channel.invokeMethod(action["kind"] ?? "openLater", arguments: action)
     } else {
       pendingAction = action
     }
+  }
+
+  private func applyShortcuts(unreadCount: Int) {
+    UIApplication.shared.shortcutItems = [
+      UIApplicationShortcutItem(
+        type: "com.reeder.reeder.openLater",
+        localizedTitle: "Later",
+        localizedSubtitle: nil,
+        icon: UIApplicationShortcutIcon(type: .bookmark),
+        userInfo: nil),
+      UIApplicationShortcutItem(
+        type: "com.reeder.reeder.openContinueReading",
+        localizedTitle: "Continue Reading",
+        localizedSubtitle: nil,
+        icon: UIApplicationShortcutIcon(type: .play),
+        userInfo: nil),
+      UIApplicationShortcutItem(
+        type: "com.reeder.reeder.openUnread",
+        localizedTitle: "Unread (\(unreadCount))",
+        localizedSubtitle: nil,
+        icon: UIApplicationShortcutIcon(type: .mail),
+        userInfo: nil),
+    ]
   }
 
   private func takePendingAction() -> [String: String]? {

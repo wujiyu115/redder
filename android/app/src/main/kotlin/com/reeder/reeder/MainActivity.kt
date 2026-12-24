@@ -1,6 +1,9 @@
 package com.reeder.reeder
 
 import android.content.Intent
+import android.content.pm.ShortcutInfo
+import android.content.pm.ShortcutManager
+import android.graphics.drawable.Icon
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
@@ -8,6 +11,10 @@ import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
+
+private const val ACTION_OPEN_LATER = "com.reeder.reeder.OPEN_LATER"
+private const val ACTION_OPEN_CONTINUE_READING = "com.reeder.reeder.OPEN_CONTINUE_READING"
+private const val ACTION_OPEN_UNREAD = "com.reeder.reeder.OPEN_UNREAD"
 
 class MainActivity: AudioServiceActivity() {
     private var incomingChannel: MethodChannel? = null
@@ -25,6 +32,9 @@ class MainActivity: AudioServiceActivity() {
             if (call.method == "getInitial") {
                 result.success(initialPayload())
                 pendingIntent = null
+            } else if (call.method == "updateShortcuts") {
+                updateShortcuts(call.argument<Int>("unreadCount") ?: 0)
+                result.success(null)
             } else {
                 result.notImplemented()
             }
@@ -44,19 +54,40 @@ class MainActivity: AudioServiceActivity() {
 
     private fun initialPayload(): Map<String, String>? {
         val current = pendingIntent ?: return null
-        if (current.action == "com.reeder.reeder.OPEN_LATER") {
-            return mapOf("kind" to "openLater")
-        }
+        shortcutKind(current.action)?.let { return mapOf("kind" to it) }
         return payload(current)?.second
     }
 
     private fun payload(intent: Intent): Pair<String, Map<String, String>>? {
-        if (intent.action == "com.reeder.reeder.OPEN_LATER") {
-            return "openLater" to mapOf("kind" to "openLater")
-        }
+        shortcutKind(intent.action)?.let { return it to mapOf("kind" to it) }
         if (intent.action != Intent.ACTION_SEND) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
         return "share" to mapOf("kind" to "share", "text" to text)
+    }
+
+    private fun shortcutKind(action: String?): String? = when (action) {
+        ACTION_OPEN_LATER -> "openLater"
+        ACTION_OPEN_CONTINUE_READING -> "openContinueReading"
+        ACTION_OPEN_UNREAD -> "openUnread"
+        else -> null
+    }
+
+    private fun updateShortcuts(unreadCount: Int) {
+        if (Build.VERSION.SDK_INT < 25) return
+        val manager = getSystemService(ShortcutManager::class.java) ?: return
+        val icon = Icon.createWithResource(this, R.mipmap.ic_launcher)
+        fun shortcut(id: String, label: String, intentAction: String) =
+            ShortcutInfo.Builder(this, id)
+                .setShortLabel(label)
+                .setLongLabel(label)
+                .setIcon(icon)
+                .setIntent(Intent(intentAction).setClass(this, MainActivity::class.java))
+                .build()
+        manager.setDynamicShortcuts(listOf(
+            shortcut("later", "Later", ACTION_OPEN_LATER),
+            shortcut("continueReading", "Continue Reading", ACTION_OPEN_CONTINUE_READING),
+            shortcut("unread", "Unread ($unreadCount)", ACTION_OPEN_UNREAD),
+        ))
     }
 }
 

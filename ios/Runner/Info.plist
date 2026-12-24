@@ -79,6 +79,22 @@
 			<key>UIApplicationShortcutItemIconType</key>
 			<string>UIApplicationShortcutIconTypeBookmark</string>
 		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.reeder.reeder.openContinueReading</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Continue Reading</string>
+			<key>UIApplicationShortcutItemIconType</key>
+			<string>UIApplicationShortcutIconTypePlay</string>
+		</dict>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>com.reeder.reeder.openUnread</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Unread</string>
+			<key>UIApplicationShortcutItemIconType</key>
+			<string>UIApplicationShortcutIconTypeMail</string>
+		</dict>
 	</array>
 
 	<key>UIBackgroundModes</key>

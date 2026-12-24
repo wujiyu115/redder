@@ -11,4 +11,26 @@
             android:targetPackage="com.reeder.reeder"
             android:targetClass="com.reeder.reeder.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="continueReading"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="Continue Reading"
+        android:shortcutLongLabel="Continue Reading">
+        <intent
+            android:action="com.reeder.reeder.OPEN_CONTINUE_READING"
+            android:targetPackage="com.reeder.reeder"
+            android:targetClass="com.reeder.reeder.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="unread"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="Unread"
+        android:shortcutLongLabel="Open Unread">
+        <intent
+            android:action="com.reeder.reeder.OPEN_UNREAD"
+            android:targetPackage="com.reeder.reeder"
+            android:targetClass="com.reeder.reeder.MainActivity" />
+    </shortcut>
 </shortcuts>

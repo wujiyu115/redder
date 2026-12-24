@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +12,7 @@ import 'core/router/app_router.dart';
 import 'shared/providers/theme_provider.dart';
 import 'shared/providers/settings_provider.dart';
 import 'shared/widgets/sync_lifecycle_bridge.dart';
+import 'features/article_detail/reading_store.dart';
 import 'features/podcast_player/mini_player.dart';
 import 'features/podcast_player/system_playback.dart';
 import 'features/podcast_player/podcast_controller.dart';
@@ -172,6 +175,16 @@ class _AppShellState extends ConsumerState<_AppShell>
       parent: _miniPlayerAnimController,
       curve: Curves.easeInOut,
     ));
+    ref.listenManual<int?>(
+      sourceListControllerProvider
+          .select((state) => state.valueOrNull?.totalUnreadCount),
+      (_, count) {
+        if (count != null) {
+          unawaited(IncomingShareService.updateShortcuts(count));
+        }
+      },
+      fireImmediately: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _startIncomingShare());
   }
 
@@ -179,10 +192,10 @@ class _AppShellState extends ConsumerState<_AppShell>
     if (_incomingShareStarted) return;
     _incomingShareStarted = true;
     IncomingShareService.channel.setMethodCallHandler((call) async {
-      if (call.method == 'openLater') {
-        await _openLater();
-      } else if (call.method == 'share') {
+      if (call.method == IncomingShareService.share) {
         await _saveIncomingShare(call.arguments);
+      } else {
+        await _openShortcut(call.method);
       }
     });
     try {
@@ -197,10 +210,25 @@ class _AppShellState extends ConsumerState<_AppShell>
   }
 
   Future<void> _handleIncoming(Object arguments) async {
-    if (arguments is Map && arguments['kind'] == 'openLater') {
-      await _openLater();
+    final kind = arguments is Map && arguments['kind'] is String
+        ? arguments['kind'] as String
+        : null;
+    if (kind == IncomingShareService.openLater ||
+        kind == IncomingShareService.openContinueReading ||
+        kind == IncomingShareService.openUnread) {
+      await _openShortcut(kind!);
     } else {
       await _saveIncomingShare(arguments);
+    }
+  }
+
+  Future<void> _openShortcut(String kind) async {
+    if (kind == IncomingShareService.openLater) {
+      await _openLater();
+    } else if (kind == IncomingShareService.openContinueReading) {
+      await _openContinueReading();
+    } else if (kind == IncomingShareService.openUnread) {
+      await _openUnread();
     }
   }
 
@@ -221,6 +249,27 @@ class _AppShellState extends ConsumerState<_AppShell>
           accountId: account,
         );
     if (tag != null) ref.read(appRouterProvider).go('/timeline/tag_${tag.id}');
+  }
+
+  Future<void> _openContinueReading() async {
+    final account = await ref.read(accountSwitchProvider.notifier).resolve();
+    final positions = await ref.read(continueReadingProvider(account).future);
+    if (!mounted ||
+        positions.isEmpty ||
+        ref.read(accountSwitchProvider) != account) {
+      return;
+    }
+    final position = positions.first;
+    ref.read(appRouterProvider).go(
+      '/timeline/feed_${position.feedId}/article/${position.id}',
+      extra: {'forceReader': position.readerView},
+    );
+  }
+
+  Future<void> _openUnread() async {
+    final account = await ref.read(accountSwitchProvider.notifier).resolve();
+    if (!mounted || ref.read(accountSwitchProvider) != account) return;
+    ref.read(appRouterProvider).go('/timeline/unread');
   }
 
   @override
