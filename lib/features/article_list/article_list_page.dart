@@ -129,13 +129,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   void _startWindow() {
     final controller = _listController;
     if (_window == controller.window) return;
-    final start = _window == null && widget.startAtTop;
+    final key = '${controller.accountId ?? 0}/${widget.timelineId}/'
+        '${ref.read(sortOrderProvider).name}/${ref.read(hideReadArticlesProvider)}/'
+        '${controller.readingLength?.name ?? 'any'}/${ref.read(groupByFeedProvider)}';
+    // A cached manual refresh belongs to the previous visit, not this one.
+    final start = (_window == null ? widget.startAtTop : controller.refreshedWindow) ||
+        (controller.unreadOnly && key != _positionKey);
     _readHeights.clear();
     _headerHeights.clear();
     _window = controller.window;
-    _positionKey = '${controller.accountId ?? 0}/${widget.timelineId}/'
-        '${ref.read(sortOrderProvider).name}/${ref.read(hideReadArticlesProvider)}/'
-        '${controller.readingLength?.name ?? 'any'}/${ref.read(groupByFeedProvider)}';
+    _positionKey = key;
     unawaited(_restore(start: start));
   }
 
@@ -180,6 +183,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         await WidgetsBinding.instance.endOfFrame;
         if (!active() || !_scrollController.hasClients) return;
         final pos = _scrollController.position;
+        if (!pos.hasContentDimensions) continue;
         final index = _rowIndices[target.id];
         if (index == null || _rowCount == 0) return;
         final top = _scrollPast.topOf(target.id);
@@ -371,6 +375,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final provider = articleListControllerProvider(widget.timelineId);
+    ref.listen(timelineSyncProvider, (_, __) {
+      if (_isRefreshing || _window == null) return;
+      _saveAnchor();
+      unawaited(_listController.reload());
+    });
     ref.listen(provider, (previous, next) {
       if (next.asData?.value.layout != null && _listController.pendingRemoval.isNotEmpty) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _removeOffscreen());

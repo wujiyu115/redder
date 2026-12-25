@@ -127,6 +127,28 @@ void main() {
         isTrue);
   });
 
+  test('reopening a feed immediately hides rows marked read by scrolling',
+      () async {
+    final feed = await db.select(db.feeds).getSingle();
+    final key = 'feed_${feed.id}';
+    final provider = articleListControllerProvider(key);
+    final visit = container.listen(provider, (_, __) {});
+    final first = await settle(key);
+    final ids = first.items.take(3).map((item) => item.id).toList();
+    container.read(provider.notifier).markReadOnScroll(ids);
+    expect(
+        read(key).requireValue.items.take(3).every((row) => row.isRead), isTrue);
+
+    // Leave before the scroll batch timer fires and reuse the same container.
+    visit.close();
+    container.listen(provider, (_, __) {});
+    final reopened = await settle(key);
+    expect(reopened.items.first.id, first.items[3].id);
+    expect(reopened.items.any((row) => ids.contains(row.id)), isFalse);
+    expect(reopened.items.every((row) => !row.isRead), isTrue);
+    expect(reopened.items, hasLength(30));
+  });
+
   test('reading the first page does not skip unread rows on the next page',
       () async {
     final first = await settle('unread');

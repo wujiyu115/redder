@@ -26,6 +26,7 @@ class BackgroundRefreshService {
   /// URL directly (that used to bypass the account entirely: no remote
   /// read/star state, and articles imported without remote id mappings).
   static Future<bool> Function()? _syncHandler;
+  static void Function()? _onFeedsUpdated;
 
   /// Default refresh interval: 30 minutes.
   static const Duration defaultInterval = Duration(minutes: 30);
@@ -58,8 +59,10 @@ class BackgroundRefreshService {
   /// periodic tick. The handler returns `true` when it handled the tick;
   /// returning `false` (e.g. no sync account) falls back to the plain RSS
   /// refresh.
-  static void setSyncHandler(Future<bool> Function()? handler) {
+  static void setSyncHandler(Future<bool> Function()? handler,
+      {void Function()? onFeedsUpdated}) {
     _syncHandler = handler;
+    _onFeedsUpdated = onFeedsUpdated;
   }
 
   /// Whether the periodic tick is currently routed through remote sync.
@@ -123,6 +126,7 @@ class BackgroundRefreshService {
 
       final service = FeedRefreshService();
       final result = await service.refreshAll();
+      if (result.newItems > 0) _onFeedsUpdated?.call();
 
       stopwatch.stop();
       developer.log(
@@ -170,7 +174,7 @@ class BackgroundRefreshService {
   static void dispose() {
     _periodicTimer?.cancel();
     _periodicTimer = null;
-    _syncHandler = null;
+    setSyncHandler(null);
     _isInitialized = false;
   }
 }

@@ -7,6 +7,7 @@ import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/data/models/feed_item.dart';
+import 'package:reeder/data/repositories/settings_repository.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
@@ -16,6 +17,8 @@ import 'package:reeder/features/source_list/source_list_page.dart';
 import 'package:reeder/features/source_list/widgets/source_item.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
+import 'package:reeder/shared/providers/sync_provider.dart';
+import 'package:reeder/shared/widgets/pull_to_refresh.dart';
 
 Widget _wrap(Widget page) => ProviderScope(
       child: ReederTheme(
@@ -264,7 +267,67 @@ void main() {
     expect(saved.scrollOffset, closeTo(position.pixels, 0.01));
   });
 
-  testWidgets('third-page anchor survives 23 updates, reopening and deletion', (tester) async {
+  testWidgets('unread stays anchored during sync but reopens at the top',
+      (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final db = AppDatabase.instance;
+    final now = DateTime(2026);
+    final feed = await db.into(db.feeds).insert(FeedsCompanion.insert(
+          title: 'Test RSS',
+          feedUrl: 'https://example.com/rss',
+          createdAt: now,
+          updatedAt: now,
+        ));
+    Future<int> insert(int i) => db.into(db.feedItems).insert(
+          FeedItemsCompanion.insert(
+            feedId: feed,
+            title: 'Story $i',
+            url: 'https://example.org/$i',
+            publishedAt: now.add(Duration(minutes: i)),
+            fetchedAt: now,
+            createdAt: now,
+          ),
+        );
+    for (var i = 0; i < 40; i++) {
+      await insert(i);
+    }
+    await tester.pumpWidget(const ProviderScope(child: ReederApp()));
+    await tester.pumpAndSettle();
+    final home = tester.element(find.byType(SourceListPage));
+    final container = ProviderScope.containerOf(home, listen: false);
+    final l10n = AppLocalizations.of(home)!;
+    final row = find.widgetWithText(SourceItem, 'Test RSS');
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    final scroll = find.byType(Scrollable).first;
+    tester.state<ScrollableState>(scroll).position.jumpTo(850);
+    await tester.pumpAndSettle();
+    final saved = await db.select(db.scrollPositions).getSingle();
+    final anchor = find.byKey(ValueKey<int>(saved.lastItemId!));
+    double offset() => tester.getTopLeft(anchor).dy - tester.getTopLeft(scroll).dy;
+    final before = offset();
+    await insert(40);
+    container.read(syncEngineProvider).onSyncCompleted!();
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.timelineUpdates(1)), findsOneWidget);
+    expect(offset(), closeTo(before, 1));
+    await tester.tap(find.text(l10n.timelineUpdates(1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.keepPosition));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await insert(41);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(scroll).position.pixels, 0);
+    expect(find.text('Story 41'), findsOneWidget);
+    expect(find.text(l10n.timelineUpdates(1)), findsNothing);
+  });
+
+  testWidgets('all articles restores its anchor until a manual refresh', (tester) async {
     await AppDatabase.initializeForTesting();
     addTearDown(AppDatabase.shutdown);
     final db = AppDatabase.instance;
@@ -277,6 +340,7 @@ void main() {
       ]);
     });
     await insert(0, 120);
+    await SettingsRepository().toggleHideReadArticles();
     const page = ArticleListPage(timelineId: 'feed_1');
     await tester.pumpWidget(_wrap(page));
     await tester.pumpAndSettle();
@@ -326,11 +390,20 @@ void main() {
     await insert(147, 149);
     await reopened.read(provider.notifier).reload();
     await tester.pumpAndSettle();
+    await insert(149, 150);
+    await tester.widget<PullToRefresh>(find.byType(PullToRefresh)).onRefresh();
+    await tester.pumpAndSettle();
+    expect(offset(150), closeTo(0, 1));
+    expect(reopened.read(provider.notifier).updateCount, 0);
+
+    await insert(150, 152);
+    await reopened.read(provider.notifier).reload();
+    await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.timelineUpdates(2)));
     await tester.pumpAndSettle();
     await tester.tap(find.text(l10n.jumpToLatest));
     await tester.pumpAndSettle();
-    expect(offset(149), closeTo(0, 1));
+    expect(offset(152), closeTo(0, 1));
   });
 
   testWidgets('Long articles lay out nearby blocks and scroll to later blocks',

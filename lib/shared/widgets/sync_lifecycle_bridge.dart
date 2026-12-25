@@ -73,7 +73,8 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     _engine.onSyncCompleted = _onSyncCompleted;
 
     WidgetsBinding.instance.addObserver(this);
-    BackgroundRefreshService.setSyncHandler(_onPeriodicTick);
+    BackgroundRefreshService.setSyncHandler(_onPeriodicTick,
+        onFeedsUpdated: _onSyncCompleted);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -289,7 +290,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     ref.invalidate(sourceListControllerProvider);
     // Keep a timeline opened during import anchored to the reader's position.
     if (_previewAccount == null || _previewAccount != _engine.statusAccountId) {
-      ref.invalidate(articleListControllerProvider);
+      ref.read(timelineSyncProvider.notifier).state++;
     }
   }
 }

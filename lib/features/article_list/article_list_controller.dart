@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdateQuery, Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
@@ -27,6 +27,9 @@ final readingLengthProvider = StateProvider.family<ReadingLength?, String>((ref,
   return null;
 });
 
+/// Open pages reload in place so their anchor and last known article ID survive.
+final timelineSyncProvider = StateProvider<int>((ref) => 0);
+
 /// Provider family for article list controllers, keyed by timeline ID.
 final articleListControllerProvider = StateNotifierProvider.family<
     ArticleListController, AsyncValue<ArticleListState>, String>(
@@ -47,8 +50,19 @@ final articleListControllerProvider = StateNotifierProvider.family<
         }
       });
     }
+    // Keep the warm page only while the local articles are unchanged.
+    StreamSubscription<void>? changes;
+    ref.onResume(() => changes?.cancel());
+    ref.onDispose(() => changes?.cancel());
     ref.onCancel(() {
-      if (importing || controller.pendingRemoval.isNotEmpty) ref.invalidateSelf();
+      unawaited(controller._flushScrollReads());
+      if (importing || controller._hasHiddenReads || controller.updateCount > 0) {
+        ref.invalidateSelf();
+      } else if (AppDatabase.isInitialized) {
+        final db = AppDatabase.instance;
+        changes = db.tableUpdates(TableUpdateQuery.onTable(db.feedItems))
+            .listen((_) => ref.invalidateSelf());
+      }
     });
     return controller;
   },
@@ -79,6 +93,7 @@ class ArticleListController
   bool get hasItems => state.valueOrNull?.items.isNotEmpty == true;
   int updateCount = 0;
   Object window = Object();
+  bool refreshedWindow = false;
   int? get accountId => _accountId;
   // Anchor the cursor to the same window until the next reload.
   DateTime? _recentAsOf;
@@ -155,6 +170,15 @@ class ArticleListController
     return (tag?.isBuiltIn ?? false) ? null : accountId;
   }
 
+  late final bool unreadOnly = timelineId == 'unread' ||
+      (_ref.read(hideReadArticlesProvider) &&
+          !timelineId.startsWith('tag_') &&
+          !timelineId.startsWith('filter_') &&
+          SmartList.from(timelineId) == null);
+
+  bool get _hasHiddenReads =>
+      unreadOnly && (state.valueOrNull?.items.any((row) => row.isRead) ?? false);
+
   final _opened = <int>{};
   final pendingRemoval = <int>{};
 
@@ -172,8 +196,6 @@ class ArticleListController
     final generation = _loadGeneration;
     final tag = timelineId.startsWith('tag_') ? int.tryParse(timelineId.substring(4)) : null;
     final smart = SmartList.from(timelineId);
-    final hideRead = tag == null && smart == null &&
-        (timelineId == 'unread' || _ref.read(hideReadArticlesProvider));
     final ids = [for (final row in state.requireValue.items) if (visited.contains(row.id)) row.id];
     if (ids.isEmpty) return;
     try {
@@ -197,7 +219,7 @@ class ArticleListController
       }
       final current = state.requireValue;
       pendingRemoval.removeAll(ids);
-      if (hideRead) {
+      if (unreadOnly) {
         pendingRemoval.addAll(updated.values.where((row) => row.isRead).map((row) => row.id));
       }
       final missing = ids.toSet().difference(updated.keys.toSet());
@@ -270,6 +292,7 @@ class ArticleListController
     final batch = _scrollReadBuffer.takePending();
     if (batch.isEmpty) return;
 
+    final sources = _ref.read(sourceListControllerProvider.notifier);
     _log.info('markReadOnScroll: persisting ${batch.length} articles');
     try {
       await _syncBridge.markAsReadWithSync(batch, accountId: _activeAccountId);
@@ -279,9 +302,7 @@ class ArticleListController
     }
 
     // Badge refresh only — coalesced so scrolling doesn't reload the sources.
-    if (mounted) {
-      _ref.read(sourceListControllerProvider.notifier).scheduleReload();
-    }
+    sources.scheduleReload();
   }
 
   @override
@@ -301,17 +322,21 @@ class ArticleListController
   }
 
   /// Loads the initial page of articles.
-  Future<void> _loadInitial() async {
+  Future<void> _loadInitial({bool manualRefresh = false}) async {
     _log.info('_loadInitial: timelineId=$timelineId');
     final generation = ++_loadGeneration;
     _isLoadingInitial = true;
     if (timelineId == 'recent') _recentAsOf = _ref.read(timelineClockProvider)();
     _resetFilterCache();
     try {
+      if (_scrollReadBuffer.hasPending) {
+        await _flushScrollReads();
+        if (!mounted || generation != _loadGeneration) return;
+      }
       final accountId =
           await _ref.read(accountSwitchProvider.notifier).resolve();
       if (!mounted || generation != _loadGeneration) return;
-      final previous = _lastId;
+      final previous = manualRefresh ? null : _lastId;
       final newest = AppDatabase.isInitialized
           ? (await AppDatabase.instance.customSelect('SELECT max(id) AS id FROM feed_items').getSingle()).readNullable<int>('id') ?? 0
           : null;
@@ -340,7 +365,8 @@ class ArticleListController
       if (!mounted || generation != _loadGeneration) return;
       _accountId = accountId;
       _lastId = newest;
-      updateCount += updates;
+      refreshedWindow = manualRefresh;
+      updateCount = manualRefresh ? 0 : updateCount + updates;
       _groupOrder.clear();
       pendingRemoval.clear();
       window = Object();
@@ -421,8 +447,7 @@ class ArticleListController
 
     if (!mounted) return;
 
-    // Then reload the list
-    await _loadInitial();
+    await _loadInitial(manualRefresh: true);
   }
 
   /// Snapshot the visible order, including rows beyond the loaded pages.
@@ -551,7 +576,6 @@ class ArticleListController
     if (readSince != null && (since == null || readSince.isAfter(since))) {
       since = readSince;
     }
-    final hideRead = _ref.read(hideReadArticlesProvider);
     final contentType = _contentType;
     List<int>? feedIds;
     if (timelineId.startsWith('feed_')) {
@@ -588,7 +612,7 @@ class ArticleListController
       limit: limit,
       offset: offset,
       oldestFirst: oldestFirst,
-      unreadOnly: timelineId == 'unread' || (hideRead && tagId == null),
+      unreadOnly: unreadOnly,
       accountId: tagId == null ? accountId : await _tagScope(tagId, accountId),
       feedIds: feedIds,
       contentType: contentType,
