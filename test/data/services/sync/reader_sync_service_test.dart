@@ -191,9 +191,9 @@ void main() {
     await db.customStatement('UPDATE feed_items SET fetched_at=1');
     final queue = SyncQueue(SyncLocalDataSource());
     await queue.enqueue(1, SyncQueueAction.markRead, ['1']);
-    expect(await pruneReadArticles(1, 7), 0);
+    expect(await pruneArticles(1, 7), 0);
     await db.delete(db.syncQueueItems).go();
-    expect(await pruneReadArticles(1, 7), 1);
+    expect(await pruneArticles(1, 7), 1);
     expect((await reader.fullSync()).hasErrors, isFalse);
     expect(await db.select(db.feedItems).get(), isEmpty);
     reader.unread = ['1'];

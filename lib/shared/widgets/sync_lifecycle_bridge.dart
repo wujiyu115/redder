@@ -95,7 +95,7 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
             ref.read(retentionProvider(account)).valueOrNull != days) {
           return 0;
         }
-        return pruneReadArticles(account, days);
+        return pruneArticles(account, days);
       });
       if (mounted && count > 0) {
         ref.invalidate(articleListControllerProvider);

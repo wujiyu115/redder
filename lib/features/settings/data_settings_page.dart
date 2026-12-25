@@ -137,14 +137,6 @@ class DataSettingsPage extends ConsumerWidget {
                   case AsyncData(value: final account))
                 SettingsSection(title: l10n.historyCleanup, children: [
                   SettingsPicker<int>(
-                      title: l10n.cleanupNow,
-                      subtitle: l10n.historyProtection,
-                      value: 0,
-                      options: retentionDays,
-                      label: (days) => days == 0 ? '' : l10n.dayCount(days),
-                      onChanged: (days) => _history(context, ref, account, days,
-                          automatic: false)),
-                  SettingsPicker<int>(
                       title: l10n.autoRetention,
                       subtitle: l10n.retentionHint,
                       value:
@@ -154,8 +146,8 @@ class DataSettingsPage extends ConsumerWidget {
                       last: true,
                       label: (days) =>
                           days == 0 ? l10n.keepForever : l10n.dayCount(days),
-                      onChanged: (days) => _history(context, ref, account, days,
-                          automatic: true)),
+                      onChanged: (days) =>
+                          _retentionAuto(context, ref, account, days)),
                 ]),
               if (accountInfo != null &&
                   accountInfo.serviceType == SyncServiceType.reader)
@@ -179,7 +171,7 @@ class DataSettingsPage extends ConsumerWidget {
                   title: l10n.webDavBackup,
                   subtitle: l10n.webDavBackupDesc,
                   showDisclosure: true,
-                  onTap: () => context.push('/settings/data/webdav'),
+                  onTap: () => context.pushNamed('webDavBackup'),
                 ),
                 ReederListTile(
                   title: l10n.exportOpml,
@@ -204,32 +196,21 @@ class DataSettingsPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _history(
-      BuildContext context, WidgetRef ref, int? account, int days,
-      {required bool automatic}) async {
+  Future<void> _retentionAuto(
+      BuildContext context, WidgetRef ref, int? account, int days) async {
     final t = AppLocalizations.of(context)!;
     try {
-      final ids = await oldReadArticles(account, days);
-      if (!context.mounted || ref.read(accountSwitchProvider) != account) {
-        return;
-      }
-      if (!automatic && ids.isEmpty) {
-        ReederToast.show(context, t.noOldArticles);
-        return;
-      }
       if (days > 0) {
         final ok = await ReederDialog.show<bool>(
             context: context,
             builder: (_) => ReederDialog(
-                    title: automatic ? t.autoRetention : t.cleanupNow,
+                    title: t.autoRetention,
                     message:
-                        '${automatic ? t.retentionConfirm(days) : t.pruneCount(ids.length)}\n\n${account == null ? t.localRetentionWarning : t.serverRetentionWarning}',
+                        '${t.retentionConfirm(days)}\n\n${account == null ? t.localRetentionWarning : t.serverRetentionWarning}',
                     actions: [
                       ReederDialogAction(label: t.cancel),
                       ReederDialogAction(
-                          label: automatic ? t.save : t.clear,
-                          isDestructive: true,
-                          value: true)
+                          label: t.save, isDestructive: true, value: true)
                     ]));
         if (ok != true ||
             !context.mounted ||
@@ -237,23 +218,8 @@ class DataSettingsPage extends ConsumerWidget {
           return;
         }
       }
-      if (automatic) {
-        await setRetention(account, days);
-        if (context.mounted) ref.invalidate(retentionProvider(account));
-        return;
-      }
-      final count = await ref.read(syncEngineProvider).runExclusive(() async {
-        if (!context.mounted || ref.read(accountSwitchProvider) != account) {
-          return 0;
-        }
-        return pruneReadArticles(account, days, confirmed: ids);
-      });
-      if (!context.mounted) return;
-      ref.invalidate(storageBytesProvider);
-      ref.invalidate(articleListControllerProvider);
-      ref.invalidate(sourceListControllerProvider);
-      ref.invalidate(searchControllerProvider);
-      ReederToast.show(context, t.prunedCount(count));
+      await setRetention(account, days);
+      if (context.mounted) ref.invalidate(retentionProvider(account));
     } catch (_) {
       if (context.mounted) {
         ReederToast.show(context, t.pruneFailed, isError: true);

@@ -6,18 +6,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/feed_item.dart';
+import '../../data/services/article_retention.dart';
 import '../../data/services/episode_downloads.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../data/services/speech_cache.dart';
 import '../../data/services/storage_cleanup.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/providers/account_provider.dart';
+import '../../shared/providers/sync_provider.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../../shared/widgets/reeder_option_tile.dart';
 import '../../shared/widgets/reeder_toast.dart';
+import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
+import '../history/reading_history.dart';
+import '../history/usage_meter.dart';
 import '../podcast_player/podcast_controller.dart';
+import '../search/search_controller.dart' show searchControllerProvider;
+import '../source_list/source_list_controller.dart';
+import 'database_cleanup_dialog.dart';
 import 'settings_list.dart';
 
 enum StorageKind {
@@ -92,8 +100,7 @@ class _StorageState extends ConsumerState<StorageSection> {
   bool get active =>
       mounted && ref.read(accountSwitchProvider) == widget.account;
 
-  Future<bool> _confirm(String title, String message,
-      {bool compact = false}) async {
+  Future<bool> _confirm(String title, String message) async {
     final t = AppLocalizations.of(context)!;
     return await ReederDialog.show<bool>(
             context: context,
@@ -101,11 +108,71 @@ class _StorageState extends ConsumerState<StorageSection> {
                 ReederDialog(title: title, message: message, actions: [
                   ReederDialogAction(label: t.cancel),
                   ReederDialogAction(
-                      label: compact ? t.compactDatabase : t.clear,
-                      value: true,
-                      isDestructive: !compact),
+                      label: t.clear, value: true, isDestructive: true),
                 ])) ==
         true;
+  }
+
+  Future<void> _manageDatabase() async {
+    if (busy || !active) return;
+    final t = AppLocalizations.of(context)!;
+    final choice =
+        await showDatabaseCleanupDialog(context, account: widget.account);
+    if (choice == null || !active) return;
+    setState(() => busy = true);
+    try {
+      final outcome = await ref.read(syncEngineProvider).runExclusive(() async {
+        if (!active) return (removed: null, compactError: null);
+        int? removed;
+        if (choice.action == DatabaseCleanupAction.cleanup) {
+          final ids = await articlesForCleanup(widget.account, choice.days,
+              includeUnread: choice.includeUnread);
+          removed = ids.isEmpty
+              ? 0
+              : await pruneArticles(widget.account, choice.days,
+                  includeUnread: choice.includeUnread, confirmed: ids);
+        }
+        Object? compactError;
+        if (choice.compact) {
+          try {
+            await compactAfterCleanup();
+          } catch (error) {
+            compactError = error;
+          }
+        }
+        return (removed: removed, compactError: compactError);
+      });
+      if (!mounted || !active) return;
+      if (outcome.removed != null) {
+        ref.invalidate(articleListControllerProvider);
+        ref.invalidate(sourceListControllerProvider);
+        ref.invalidate(searchControllerProvider);
+        ref.invalidate(historyProvider);
+        ref.invalidate(continueReadingProvider);
+        ref.invalidate(usageProvider);
+        ref.invalidate(readingReportProvider);
+        ReederToast.show(
+          context,
+          outcome.removed == 0
+              ? t.noOldArticles
+              : t.prunedCount(outcome.removed!),
+        );
+      }
+      final compactError = outcome.compactError;
+      if (compactError != null) {
+        ReederToast.show(context, t.errorWithMessage(compactError.toString()),
+            isError: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        ReederToast.show(context, t.pruneFailed, isError: true);
+      }
+    } finally {
+      if (mounted) {
+        ref.invalidate(storageBytesProvider);
+        setState(() => busy = false);
+      }
+    }
   }
 
   Future<void> _choose() async {
@@ -221,7 +288,7 @@ class _StorageState extends ConsumerState<StorageSection> {
           case StorageKind.temporary:
             await ref.read(clearExportsProvider)(false);
           case StorageKind.database:
-            await db.customStatement('VACUUM');
+            await compactAfterCleanup();
         }
       }
       if (mounted && active && !kinds.contains(StorageKind.database)) {
@@ -278,15 +345,17 @@ class _StorageState extends ConsumerState<StorageSection> {
               Icon(CupertinoIcons.circle_fill, size: 10, color: colors[kind]),
           trailing: Text(size.when(
               data: _size, error: (_, __) => '—', loading: () => '…')),
-          disabled: busy || size.valueOrNull == 0,
-          onTap: prompt == null
-              ? _choose
-              : () async {
-                  if (await _confirm(title, prompt,
-                      compact: kind == StorageKind.database)) {
-                    await _clear({kind});
-                  }
-                });
+          disabled:
+              busy || (kind != StorageKind.database && size.valueOrNull == 0),
+          onTap: kind == StorageKind.database
+              ? _manageDatabase
+              : prompt == null
+                  ? _choose
+                  : () async {
+                      if (await _confirm(title, prompt)) {
+                        await _clear({kind});
+                      }
+                    });
     }
 
     return SettingsSection(title: t.storageUsage, children: [

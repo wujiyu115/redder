@@ -6,7 +6,17 @@ import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/database/app_database.dart';
 import 'image_cache_manager.dart';
+
+/// Run after the delete commits. A failed VACUUM does not undo the cleanup.
+Future<void> compactAfterCleanup() async {
+  final db = AppDatabase.instance;
+  final pages = await db.customSelect('PRAGMA freelist_count').getSingle();
+  if (pages.read<int>('freelist_count') > 0) {
+    await db.customStatement('VACUUM');
+  }
+}
 
 final resettingDataProvider = StateProvider<bool>((_) => false);
 final clearExportsProvider =

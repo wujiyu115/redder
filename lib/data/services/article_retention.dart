@@ -32,16 +32,20 @@ Future<void> setRetention(int? account, int days) async {
   });
 }
 
-/// Require both publication and import to be old. A newly imported archive
-/// should survive at least one full retention period on this device.
-Future<Set<int>> oldReadArticles(int? account, int days) async {
-  if (!retentionDays.contains(days)) return {};
-  final before = DateTime.now().subtract(Duration(days: days));
+/// A null age means all dates. With a cutoff, protect newly imported archives.
+Future<Set<int>> articlesForCleanup(int? account, int? days,
+    {bool includeUnread = false}) async {
+  if (days != null && !retentionDays.contains(days)) return {};
+  final before =
+      days == null ? null : DateTime.now().subtract(Duration(days: days));
   final db = AppDatabase.instance;
   final rows = await db.customSelect('''SELECT id FROM feed_items a
-    WHERE a.account_id IS ? AND a.published_at < ? AND a.fetched_at < ?
+    WHERE a.account_id IS ?
+      ${before == null ? '' : 'AND a.published_at < ? AND a.fetched_at < ?'}
       AND a.content_type=? AND a.audio_url IS NULL AND a.video_url IS NULL
-      AND a.is_read=1 AND a.is_starred=0
+      ${includeUnread ? '' : 'AND a.is_read=1'} AND a.is_starred=0
+      AND NOT EXISTS (SELECT 1 FROM home_entries
+        WHERE scope=COALESCE(a.account_id,0) AND name='narration:' || a.id)
       AND NOT EXISTS (SELECT 1 FROM sync_queue_items WHERE account_id=?)
       AND a.id NOT IN (SELECT article_id FROM reading_positions
         UNION ALL SELECT article_id FROM excerpts
@@ -50,19 +54,21 @@ Future<Set<int>> oldReadArticles(int? account, int days) async {
         UNION ALL SELECT article_id FROM queued_episodes
         UNION ALL SELECT article_id FROM listening_positions)''', variables: [
     Variable<int>(account),
-    Variable(before),
-    Variable(before),
+    if (before != null) ...[Variable(before), Variable(before)],
     Variable(ContentType.article.index),
     Variable<int>(account),
   ]).get();
   return rows.map((r) => r.read<int>('id')).toSet();
 }
 
-Future<int> pruneReadArticles(int? account, int days,
-    {Set<int>? confirmed}) async {
+Future<int> pruneArticles(int? account, int? days,
+    {bool includeUnread = false, Set<int>? confirmed}) async {
+  // Unattended retention can only remove old, read articles.
+  if (confirmed == null && (days == null || includeUnread)) return 0;
   final db = AppDatabase.instance;
   return db.transaction(() async {
-    final ids = await oldReadArticles(account, days);
+    final ids =
+        await articlesForCleanup(account, days, includeUnread: includeUnread);
     if (confirmed != null) ids.retainAll(confirmed);
     final list = ids.toList();
     for (var i = 0; i < list.length; i += 400) {

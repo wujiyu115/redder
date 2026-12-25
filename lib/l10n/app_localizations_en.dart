@@ -729,7 +729,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compactDatabaseHint =>
-      'Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.';
+      'Clean up old articles or compact the shared database. Cleanup keeps favorites, tags, notes, later reading, progress and the narration queue by default; choose a time range and whether to include unread. Compaction only reclaims free space.';
 
   @override
   String get cacheImages => 'Cache Images';
@@ -1660,11 +1660,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyCleanup => 'Article History';
 
   @override
-  String get cleanupNow => 'Remove Read Articles';
+  String get cleanupNow => 'Clean Up Articles';
+
+  @override
+  String get allTime => 'All time';
+
+  @override
+  String get includeUnread => 'Include unread articles';
+
+  @override
+  String get compactAfterCleanup => 'Compact database after cleanup';
 
   @override
   String get historyProtection =>
-      'Both publication and import must be older than the selected age. Keeps unread, starred, tagged and annotated items, reading progress and media. Skips accounts with pending changes.';
+      'Read articles are cleaned by default; choose a time range and whether to include unread. Keeps favorites, tags, notes and highlights, later reading, progress, media and the narration queue. Skips accounts with pending changes.';
 
   @override
   String get autoRetention => 'Keep Read Articles';
@@ -1683,7 +1692,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pruneCount(int count) {
-    return 'Remove $count read articles and their history from this device?';
+    return 'Remove $count articles and their reading history from this device?';
   }
 
   @override

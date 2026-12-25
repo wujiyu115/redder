@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
@@ -22,6 +23,7 @@ import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/features/settings/data_settings_page.dart';
 import 'package:reeder/features/settings/settings_page.dart';
+import 'package:reeder/features/settings/webdav_backup_page.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:reeder/shared/widgets/reeder_dialog.dart';
@@ -223,6 +225,7 @@ void main() {
     final t = await showSettings(tester);
     await tap(tester, t.dataAndStorage);
     await tester.scrollUntilVisible(find.text(t.autoRetention), 180);
+    expect(find.text(t.cleanupNow), findsNothing);
     await tap(tester, t.autoRetention);
     await tap(tester, t.dayCount(30));
     expect(find.textContaining(t.localRetentionWarning), findsOneWidget);
@@ -268,6 +271,56 @@ void main() {
     final first = (await db.select(db.feedItems).get()).first;
     expect(first.content, 'original');
     expect(first.isStarred, isTrue);
+  });
+
+  testWidgets(
+      'database cleanup combines age, unread option and protected articles',
+      (tester) async {
+    final t = await showSettings(tester);
+    final db = AppDatabase.instance;
+    final old = DateTime.now()
+            .subtract(const Duration(days: 400))
+            .millisecondsSinceEpoch ~/
+        1000;
+    final recent = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await db.customStatement(
+        "INSERT INTO feeds(id,title,feed_url,created_at,updated_at) VALUES(1,'feed','rss',1,1)");
+    await db.customStatement('''
+      INSERT INTO feed_items(id,feed_id,title,url,is_read,is_starred,published_at,fetched_at,created_at)
+      VALUES(1,1,'read old','u1',1,0,$old,$old,1),
+            (2,1,'unread old','u2',0,0,$old,$old,1),
+            (3,1,'starred','u3',1,1,$old,$old,1),
+            (4,1,'noted','u4',1,0,$old,$old,1),
+            (5,1,'recent fetch','u5',1,0,$old,$recent,1),
+            (6,1,'queued','u6',1,0,$old,$old,1)
+    ''');
+    await db.customStatement(
+        "INSERT INTO excerpts(scope,article_id,title,source,url,quote,second,context,note,reader,saved_ms) VALUES(0,4,'t','f','u4','q',0,'','',0,1)");
+    await db.customStatement(
+        "INSERT INTO home_entries(scope,name) VALUES(0,'narration:6')");
+
+    await tap(tester, t.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(t.databaseStorage), 250);
+    await tap(tester, t.databaseStorage);
+    expect(find.text(t.allTime), findsOneWidget);
+    expect(find.text(t.compactAfterCleanup), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text(t.pruneCount(1)), findsOneWidget);
+
+    await tap(tester, t.includeUnread);
+    await tester.pumpAndSettle();
+    expect(find.text(t.pruneCount(2)), findsOneWidget);
+    await tap(tester, t.allTime);
+    await tester.pumpAndSettle();
+    expect(find.text(t.pruneCount(3)), findsOneWidget);
+
+    await tap(tester, t.cleanupNow);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    final left = await db
+        .customSelect('SELECT id FROM feed_items ORDER BY id')
+        .get();
+    expect(left.map((row) => row.read<int>('id')), [3, 4, 6]);
   });
 
   testWidgets(
@@ -422,6 +475,21 @@ void main() {
     await tester.tap(find.textContaining('second'));
     await tester.pumpAndSettle();
     expect((await repo.getActiveAccount())?.username, 'second');
+  });
+
+  testWidgets('WebDAV opens from data settings and returns to the same page',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final l10n = await showSettings(tester);
+    await tap(tester, l10n.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(l10n.webDavBackup), 300);
+    await tap(tester, l10n.webDavBackup);
+    expect(find.byType(WebDavBackupPage), findsOneWidget);
+    expect(find.text(l10n.webDavBackupNow), findsOneWidget);
+
+    container.read(appRouterProvider).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DataSettingsPage), findsOneWidget);
   });
 
   testWidgets(

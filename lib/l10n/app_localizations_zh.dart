@@ -706,7 +706,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compactDatabaseHint =>
-      '回收本机所有账户共用数据库中的空闲空间，保留全部记录。压缩过程中可能临时占用额外空间。';
+      '清理历史文章或仅压缩本机共用数据库。清理默认保留收藏、标签、笔记、稍后阅读、阅读进度和朗读队列，可另行选择时间范围和未读；压缩只回收空闲空间。';
 
   @override
   String get cacheImages => '缓存图片';
@@ -1616,11 +1616,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyCleanup => '历史文章';
 
   @override
-  String get cleanupNow => '清理已读文章';
+  String get cleanupNow => '清理历史文章';
+
+  @override
+  String get allTime => '全部时间';
+
+  @override
+  String get includeUnread => '同时清理未读文章';
+
+  @override
+  String get compactAfterCleanup => '清理后压缩数据库';
 
   @override
   String get historyProtection =>
-      '仅处理发布时间和入库时间都超过所选天数的文章。保留未读、收藏、标签、笔记、阅读进度和音视频。有待同步操作时跳过。';
+      '默认只清理已读文章，可选择时间范围和是否包含未读。保留收藏、标签、笔记与划线、稍后阅读、阅读进度、音视频和朗读队列；有待同步操作时跳过。';
 
   @override
   String get autoRetention => '自动保留期限';
@@ -1638,7 +1647,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pruneCount(int count) {
-    return '清理本机 $count 篇已读文章和对应阅读历史？';
+    return '将清理本机 $count 篇文章及其阅读历史。';
   }
 
   @override

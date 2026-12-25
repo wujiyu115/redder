@@ -1421,7 +1421,7 @@ abstract class AppLocalizations {
   /// No description provided for @compactDatabaseHint.
   ///
   /// In en, this message translates to:
-  /// **'Reclaim free space in the local database for all accounts. All records are kept. This may temporarily require extra space.'**
+  /// **'Clean up old articles or compact the shared database. Cleanup keeps favorites, tags, notes, later reading, progress and the narration queue by default; choose a time range and whether to include unread. Compaction only reclaims free space.'**
   String get compactDatabaseHint;
 
   /// No description provided for @cacheImages.
@@ -3113,13 +3113,31 @@ abstract class AppLocalizations {
   /// No description provided for @cleanupNow.
   ///
   /// In en, this message translates to:
-  /// **'Remove Read Articles'**
+  /// **'Clean Up Articles'**
   String get cleanupNow;
+
+  /// No description provided for @allTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get allTime;
+
+  /// No description provided for @includeUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Include unread articles'**
+  String get includeUnread;
+
+  /// No description provided for @compactAfterCleanup.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact database after cleanup'**
+  String get compactAfterCleanup;
 
   /// No description provided for @historyProtection.
   ///
   /// In en, this message translates to:
-  /// **'Both publication and import must be older than the selected age. Keeps unread, starred, tagged and annotated items, reading progress and media. Skips accounts with pending changes.'**
+  /// **'Read articles are cleaned by default; choose a time range and whether to include unread. Keeps favorites, tags, notes and highlights, later reading, progress, media and the narration queue. Skips accounts with pending changes.'**
   String get historyProtection;
 
   /// No description provided for @autoRetention.
@@ -3149,7 +3167,7 @@ abstract class AppLocalizations {
   /// No description provided for @pruneCount.
   ///
   /// In en, this message translates to:
-  /// **'Remove {count} read articles and their history from this device?'**
+  /// **'Remove {count} articles and their reading history from this device?'**
   String pruneCount(int count);
 
   /// No description provided for @localRetentionWarning.
