@@ -109,4 +109,20 @@ void main() {
         .toList();
     expect(ids.toSet().length, ids.length);
   });
+
+  test('matches visible paragraphs even when headings have scrolled away', () {
+    final long = 'Long article paragraph ' * 8;
+    final outline = ArticleOutline.parse('<p>Intro</p>'
+        '<h2 id="one">First</h2><p>Repeated</p><p>$long</p>'
+        '<p><b>Second</b></p><p>Some <a href="/">link</a></p><p>Repeated</p>');
+    final second = outline.entries.last.anchor;
+    expect(outline.anchorForParagraph('Intro'), isNull);
+    expect(outline.anchorForParagraph(null), isNull);
+    expect(outline.anchorForParagraph('First'), 'one');
+    expect(outline.anchorForParagraph(long.substring(0, 100)), 'one');
+    expect(outline.anchorForParagraph('Second'), second);
+    expect(outline.anchorForParagraph('Some link', progress: 0), second);
+    expect(outline.anchorForParagraph('Repeated', progress: 0), 'one');
+    expect(outline.anchorForParagraph('Repeated', progress: 1), second);
+  });
 }

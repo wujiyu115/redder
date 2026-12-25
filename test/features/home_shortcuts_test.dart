@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:reeder/data/services/incoming_share.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/article_detail_page.dart';
 import 'package:reeder/features/article_list/article_list_page.dart';
+import 'package:reeder/shared/providers/account_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -48,8 +50,33 @@ void main() {
     expect(calls.single.arguments, {'unreadCount': 7});
   });
 
+  List<Object?> unreadUpdates() => calls
+      .where((call) => call.method == 'updateShortcuts')
+      .map((call) => call.arguments)
+      .toList();
+
+  test('iOS clears the previous account count before publishing zero', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await IncomingShareService.updateShortcuts(null);
+    await IncomingShareService.updateShortcuts(0);
+    expect(unreadUpdates(), [
+      {'unreadCount': null},
+      {'unreadCount': 0},
+    ]);
+  });
+
+  testWidgets('Android distinguishes an unloaded count from zero',
+      (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: ReederApp()));
+    await settle(tester);
+
+    expect(unreadUpdates().first, {'unreadCount': null});
+    expect(unreadUpdates().last, {'unreadCount': 0});
+  });
+
   testWidgets(
-      'cold unread shortcut opens unread and publishes active account count',
+      'cold unread shortcut opens unread and clears count on account switch',
       (tester) async {
     final now = DateTime(2026);
     final active = await db.into(db.syncAccounts).insert(
@@ -109,10 +136,17 @@ void main() {
 
     final page = tester.widget<ArticleListPage>(find.byType(ArticleListPage));
     expect(page.timelineId, 'unread');
-    final updates =
-        calls.where((call) => call.method == 'updateShortcuts').toList();
-    expect(updates, isNotEmpty);
-    expect(updates.last.arguments, {'unreadCount': 3});
+    expect(unreadUpdates().last, {'unreadCount': 3});
+
+    calls.clear();
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(ReederApp)),
+        listen: false);
+    await container.read(accountSwitchProvider.notifier).switchAccount(other);
+    await settle(tester);
+
+    expect(unreadUpdates().first, {'unreadCount': null});
+    expect(unreadUpdates().last, {'unreadCount': 5});
   });
 
   testWidgets(

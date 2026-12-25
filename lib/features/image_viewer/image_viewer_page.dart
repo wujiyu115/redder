@@ -137,6 +137,7 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
     _prepareMode(next);
     setState(() {
       _mode = next;
+      _isZoomed = false;
       _dragOffset = 0;
       _dragScale = 1.0;
     });
@@ -496,9 +497,12 @@ class _ZoomableImage extends StatefulWidget {
 }
 
 class _ZoomableImageState extends State<_ZoomableImage> {
+  static const double _doubleTapScale = 2.5;
+
   final _transformation = TransformationController();
   bool _canSwipe = false;
   Offset _swipeDelta = Offset.zero;
+  Offset _doubleTapPosition = Offset.zero;
 
   bool get _isZoomed => _transformation.value.getMaxScaleOnAxis() > 1.01;
 
@@ -510,6 +514,22 @@ class _ZoomableImageState extends State<_ZoomableImage> {
 
   void _reportZoom() => widget.onZoomChanged(_isZoomed);
 
+  void _onDoubleTap() {
+    if (_isZoomed) {
+      _transformation.value = Matrix4.identity();
+      return;
+    }
+    // Keep the tapped scene point under the finger while scaling.
+    final scenePoint = _transformation.toScene(_doubleTapPosition);
+    _transformation.value = Matrix4.translationValues(
+      _doubleTapPosition.dx,
+      _doubleTapPosition.dy,
+      0,
+    )
+      ..multiply(Matrix4.diagonal3Values(_doubleTapScale, _doubleTapScale, 1))
+      ..multiply(Matrix4.translationValues(-scenePoint.dx, -scenePoint.dy, 0));
+  }
+
   @override
   void dispose() {
     _transformation.dispose();
@@ -519,32 +539,38 @@ class _ZoomableImageState extends State<_ZoomableImage> {
   @override
   Widget build(BuildContext context) {
     Widget imageWidget = Center(
-      child: InteractiveViewer(
-        transformationController: _transformation,
-        minScale: 0.5,
-        maxScale: 4.0,
-        onInteractionStart: (details) {
-          _canSwipe = details.pointerCount == 1 && !_isZoomed;
-          _swipeDelta = Offset.zero;
-        },
-        onInteractionUpdate: (details) {
-          if (details.pointerCount != 1 || details.scale != 1) {
-            _canSwipe = false;
-          }
-          if (_canSwipe) _swipeDelta += details.focalPointDelta;
-        },
-        onInteractionEnd: (_) {
-          // InteractiveViewer may win the horizontal gesture even at fit size.
-          if (_canSwipe &&
-              _swipeDelta.dx.abs() >= 48 &&
-              _swipeDelta.dx.abs() > _swipeDelta.dy.abs()) {
-            widget.onSwipe(_swipeDelta.dx < 0 ? 1 : -1);
-          }
-        },
-        child: _buildViewerImage(
-          imageUrl: widget.imageUrl,
-          cacheImages: widget.cacheImages,
-          cacheManager: widget.cacheManager,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onDoubleTapDown: (details) =>
+            _doubleTapPosition = details.localPosition,
+        onDoubleTap: _onDoubleTap,
+        child: InteractiveViewer(
+          transformationController: _transformation,
+          minScale: 0.5,
+          maxScale: 4.0,
+          onInteractionStart: (details) {
+            _canSwipe = details.pointerCount == 1 && !_isZoomed;
+            _swipeDelta = Offset.zero;
+          },
+          onInteractionUpdate: (details) {
+            if (details.pointerCount != 1 || details.scale != 1) {
+              _canSwipe = false;
+            }
+            if (_canSwipe) _swipeDelta += details.focalPointDelta;
+          },
+          onInteractionEnd: (_) {
+            // InteractiveViewer may win the horizontal gesture even at fit size.
+            if (_canSwipe &&
+                _swipeDelta.dx.abs() >= 48 &&
+                _swipeDelta.dx.abs() > _swipeDelta.dy.abs()) {
+              widget.onSwipe(_swipeDelta.dx < 0 ? 1 : -1);
+            }
+          },
+          child: _buildViewerImage(
+            imageUrl: widget.imageUrl,
+            cacheImages: widget.cacheImages,
+            cacheManager: widget.cacheManager,
+          ),
         ),
       ),
     );

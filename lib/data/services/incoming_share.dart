@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/database/app_database.dart';
@@ -22,9 +23,13 @@ class IncomingShareService {
   static const _feedUrl = 'reeder://shared-links';
   static const _feedTitle = 'Shared links';
 
-  /// Publishes the active account's real unread count to the launcher
-  /// shortcuts. Missing channels (tests, unsupported platforms) are ignored.
-  static Future<void> updateShortcuts(int unreadCount) async {
+  /// Null clears the old account's count on both mobile widgets.
+  static Future<void> updateShortcuts(int? unreadCount) async {
+    if (unreadCount == null &&
+        defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return;
+    }
     try {
       await channel.invokeMethod<void>(
         'updateShortcuts',

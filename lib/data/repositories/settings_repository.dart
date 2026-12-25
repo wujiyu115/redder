@@ -140,6 +140,14 @@ class SettingsRepository {
     return settings.showAvatars;
   }
 
+  /// Sets the feed avatar style ('rounded', 'circle', or 'square').
+  Future<String> setAvatarStyle(String style) async {
+    final settings = await _localDs.updateSettings(
+      (s) => AppSettingsTableCompanion(avatarStyle: Value(style)),
+    );
+    return settings.avatarStyle;
+  }
+
   /// Saves the configured short and long article swipe actions.
   Future<void> setSwipeActions({
     required String left,

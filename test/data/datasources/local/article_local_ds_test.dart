@@ -262,6 +262,48 @@ void main() {
     expect(oldest.single.id, 1);
   });
 
+  test('timeline projection flags only rows with multiple distinct images',
+      () async {
+    final now = DateTime(2026);
+    final imageUrls = <int, String?>{
+      1: '["https://example.com/1.jpg","https://example.com/2.jpg"]',
+      2: '["https://example.com/1.jpg"]',
+      3: '[]',
+      4: 'bad-json',
+      5: '["https://example.com/1.jpg","https://example.com/1.jpg"]',
+      6: '["","https://example.com/1.jpg"]',
+      7: null,
+    };
+    await testDb.batch((batch) {
+      batch.insertAll(testDb.feedItems, [
+        for (final entry in imageUrls.entries)
+          FeedItemsCompanion.insert(
+            id: Value(entry.key),
+            feedId: 1,
+            title: 'Article ${entry.key}',
+            url: 'https://example.com/${entry.key}',
+            imageUrls: Value(entry.value),
+            publishedAt: now,
+            fetchedAt: now,
+            createdAt: now,
+          ),
+      ]);
+    });
+
+    final rows = await dataSource.getTimelinePage(
+      offset: 0,
+      limit: 20,
+      oldestFirst: false,
+      unreadOnly: false,
+    );
+    final byId = {for (final row in rows) row.id: row};
+    expect(byId[1]!.imageUrls, multiImageMarker);
+    for (final id in [2, 3, 4, 5, 6, 7]) {
+      expect(byId[id]!.imageUrls, isNull, reason: 'item $id');
+    }
+    expect((await dataSource.getById(1))!.imageUrls, imageUrls[1]);
+  });
+
   group('getById', () {
     test('should retrieve item by ID', () async {
       final item = FeedItemsCompanion.insert(

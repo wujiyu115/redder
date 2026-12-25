@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:html/dom.dart' as dom;
-import 'package:html/parser.dart' as html;
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
@@ -36,6 +35,7 @@ import 'narration_queue_page.dart';
 import 'narration_document.dart';
 import 'article_detail_controller.dart';
 import 'article_outline.dart';
+import 'article_photos.dart';
 import 'widgets/article_find.dart';
 import 'widgets/article_outline_sheet.dart';
 import 'widgets/article_header.dart';
@@ -44,6 +44,8 @@ import 'widgets/reading_progress.dart';
 import 'widgets/reading_focus_overlay.dart';
 import 'widgets/article_content_view.dart';
 import 'widgets/article_action_bar.dart';
+import 'article_paging_preference.dart';
+import 'widgets/article_paging.dart';
 import 'widgets/narration_controls.dart';
 import 'widgets/voice_picker.dart';
 
@@ -141,12 +143,24 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   final ScrollController _scrollController = ScrollController();
   double _dragStartX = 0.0;
-  bool _isDraggingFromEdge = false;
+  final _paging = GlobalKey<ArticlePagingState>();
   bool _isFullscreen = false;
   bool _readingFocus = false;
   ArticleOutline? _outline;
   String? _outlineSource;
   String? _outlineAnchor;
+
+  Future<void> _loadOutline(String source) async {
+    // Paint the lead before scanning the full document for headings.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || source != _outlineSource) return;
+    final outline = source.length >= 20000
+        ? await compute(ArticleOutline.parse, source)
+        : ArticleOutline.parse(source);
+    if (mounted && source == _outlineSource && outline.entries.isNotEmpty) {
+      setState(() => _outline = outline);
+    }
+  }
   final _exitVisible = ValueNotifier(false);
   Timer? _hideExit;
   bool _openingNext = false;
@@ -314,6 +328,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final l10n = AppLocalizations.of(context)!;
     final detailState = ref.watch(
         articleDetailControllerProvider((widget.articleId, widget.timelineId)));
+    final preference = articlePagingProvider(
+        detailState.valueOrNull?.article.accountId ?? 0);
+    final pagedReading = ref.watch(preference).valueOrNull ?? false;
+    ref.listen(preference, (_, value) {
+      if (value.valueOrNull == true) _progress.currentState?.stopAutoScroll();
+    });
     final readerActive = detailState.valueOrNull?.isReaderView ?? false;
     final narrating =
         ref.watch(narrationProvider.select((s) => s?.id == widget.articleId));
@@ -352,8 +372,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         }
       },
       child: GestureDetector(
-        onHorizontalDragStart: _onHorizontalDragStart,
-        onHorizontalDragCancel: _onHorizontalDragCancel,
+        onHorizontalDragDown: _onHorizontalDragDown,
         onHorizontalDragEnd: _onHorizontalDragEnd,
         child: ReederScaffold(
           useSafeAreaTop: !_isFullscreen,
@@ -373,6 +392,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             child:
                                 Row(mainAxisSize: MainAxisSize.min, children: [
                               if (!narrating &&
+                                  !pagedReading &&
                                   _query == null &&
                                   !readerLoading &&
                                   detailState.valueOrNull != null &&
@@ -397,15 +417,29 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   showBackButton: true,
                   onBack: () => context.pop(),
                   actions: [
-                    if (_outline?.entries.isNotEmpty == true)
+                    if (_outline != null && !narrating)
                       ReederButton.icon(
                         label: l10n.articleOutline,
                         icon: Icon(CupertinoIcons.list_bullet,
                             color: theme.iconColor),
-                        onPressed: () =>
-                            showArticleOutline(context, _outline!, (anchor) {
-                          if (mounted) setState(() => _outlineAnchor = anchor);
-                        }),
+                        onPressed: () {
+                          final outline = _outline!;
+                          final position = _scrollController.hasClients
+                              ? _scrollController.position
+                              : null;
+                          final current = outline.anchorForParagraph(
+                            _progress.currentState?.visibleOutlineText,
+                            progress: position != null &&
+                                    position.maxScrollExtent > 0
+                                ? position.pixels / position.maxScrollExtent
+                                : 0,
+                          );
+                          showArticleOutline(context, outline, (anchor) {
+                            if (mounted && outline == _outline) {
+                              setState(() => _outlineAnchor = anchor);
+                            }
+                          }, currentAnchor: current ?? _outlineAnchor);
+                        },
                       ),
                     if ((!_compactTools || narrating) &&
                         detailState.valueOrNull != null &&
@@ -507,7 +541,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   });
                 }
               }
-              return _buildContent(context, state, theme);
+              return _buildContent(context, state, theme, pagedReading);
             },
             loading: () => const ShimmerLoading(itemCount: 1),
             error: (e, _) => ErrorState(
@@ -528,6 +562,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     BuildContext context,
     ArticleDetailState state,
     ReederThemeData theme,
+    bool pagedReading,
   ) {
     final article = resolveMediaKind(state.article) == MediaKind.article;
     final layout =
@@ -565,6 +600,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final readingAloud = speech != null;
     final canRead = resolveMediaKind(state.article) == MediaKind.article &&
         content.isNotEmpty;
+    final paging = pagedReading &&
+        canRead &&
+        !state.isReaderLoading &&
+        matches == null &&
+        !readingAloud;
     final highlights = resolveMediaKind(state.article) == MediaKind.article
         ? ref
                 .watch(excerptsProvider(
@@ -607,8 +647,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     final outlineSource = matches?.content ?? _marked!.$1;
     if (_outlineSource != outlineSource) {
       _outlineSource = outlineSource;
-      _outline = ArticleOutline.parse(outlineSource);
+      _outline = null;
       _outlineAnchor = null;
+      unawaited(_loadOutline(outlineSource));
     }
     return Column(
       children: [
@@ -700,9 +741,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                         child: ArticleContentView(
                           key: _bodyKey,
                           content: speech?.document.markup ??
-                              matches?.content ??
-                              _outline?.markup ??
-                              _marked!.$1,
+                              (_outlineAnchor == null
+                                  ? outlineSource
+                                  : _outline!.markup),
                           spokenSentence: speech?.index,
                           followSpeech: speech?.follow ?? false,
                           findAnchor: speech != null
@@ -772,13 +813,25 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _isFullscreen ? _revealExit : null,
+                    onHorizontalDragDown: paging ? _onHorizontalDragDown : null,
+                    onHorizontalDragEnd: paging
+                        ? (details) => _onHorizontalDragEnd(details, paging: true)
+                        : null,
                     child: view,
                   ),
                 );
                 if (resolveMediaKind(state.article) != MediaKind.article)
                   return interactive;
                 return ReederTheme(
-                    data: contentTheme,
+                  data: contentTheme,
+                  child: ArticlePaging(
+                    key: _paging,
+                    bodyKey: _bodyKey,
+                    controller: _scrollController,
+                    onExit: paging && !_isFullscreen
+                        ? () => setArticlePaging(
+                            ref, state.article.accountId ?? 0, false)
+                        : null,
                     child: Stack(fit: StackFit.expand, children: [
                       ReadingProgress(
                         key: _progress,
@@ -820,7 +873,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                             onPressed: () => _narration?.follow(true),
                           ),
                         ),
-                    ]));
+                    ]),
+                  ),
+                );
               },
             ),
           ),
@@ -836,8 +891,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             readingAloud: readingAloud,
             onReadAloud:
                 canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
-            onAutoScroll: canRead && !state.isReaderLoading
+            onAutoScroll: canRead && !state.isReaderLoading && !pagedReading
                 ? () => _progress.currentState?.startAutoScroll()
+                : null,
+            onEnablePaging: canRead && !state.isReaderLoading && !pagedReading
+                ? () => setArticlePaging(
+                    ref, state.article.accountId ?? 0, true)
                 : null,
             onReadingFocus: canRead
                 ? () => setState(() => _readingFocus = !_readingFocus)
@@ -947,19 +1006,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         ? (state.readerContent ?? state.displayContent)
         : state.displayContent;
 
-    final imageUrls = _extractImageUrls(content);
-    final imageCaptions = _extractImageCaptions(content);
-
-    // If tapped image is not in the list, add it
-    if (!imageUrls.contains(tappedImageUrl)) {
-      imageUrls.insert(0, tappedImageUrl);
-      imageCaptions.insert(0, '');
-    }
-    while (imageCaptions.length < imageUrls.length) {
-      imageCaptions.add('');
-    }
-
-    final initialIndex = imageUrls.indexOf(tappedImageUrl);
+    final gallery = extractArticleGallery(content,
+        articleUrl: state.article.url, selectedUrl: tappedImageUrl);
+    if (gallery.urls.isEmpty) return;
 
     Navigator.of(context).push(
       PageRouteBuilder(
@@ -968,9 +1017,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           return FadeTransition(
             opacity: animation,
             child: ImageViewerPage(
-              imageUrls: imageUrls,
-              imageCaptions: imageCaptions,
-              initialIndex: initialIndex >= 0 ? initialIndex : 0,
+              imageUrls: gallery.urls,
+              imageCaptions: gallery.captions,
+              initialIndex: gallery.initialIndex,
               heroTag: 'image_$tappedImageUrl',
             ),
           );
@@ -981,52 +1030,26 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     );
   }
 
-  List<String> _extractImageCaptions(String htmlContent) {
-    final fragment = html.parseFragment(htmlContent);
-    return fragment.querySelectorAll('img').map<String>((image) {
-      dom.Element? figure;
-      dom.Node? node = image.parentNode;
-      while (node != null) {
-        if (node is dom.Element && node.localName == 'figure') {
-          figure = node;
-          break;
-        }
-        node = node.parentNode;
-      }
-      return figure?.querySelector('figcaption')?.text.trim() ?? '';
-    }).toList();
-  }
-
-  /// Extracts all image URLs from HTML content.
-  List<String> _extractImageUrls(String htmlContent) {
-    final regex = RegExp(r'<img[^>]+src="([^"]+)"', caseSensitive: false);
-    final matches = regex.allMatches(htmlContent);
-    return matches
-        .map((m) => m.group(1))
-        .where((url) => url != null && url.isNotEmpty)
-        .cast<String>()
-        .toList();
-  }
-
   // ─── Swipe Gesture Handling ─────────────────────────────
   //
   // Back navigation is handled by the route itself (`EdgeSwipeBack` in
   // `ReederPage`), which follows the finger and wins the gesture arena for
-  // drags that start at the screen edge. Only "swipe in from the right edge to
-  // open the next article" is page-specific.
+  // drags that start at the screen edge. Reserve the right edge for next article.
 
-  void _onHorizontalDragStart(DragStartDetails details) {
-    final screenWidth = MediaQuery.of(context).size.width;
+  void _onHorizontalDragDown(DragDownDetails details) {
     _dragStartX = details.globalPosition.dx;
-    _isDraggingFromEdge = _dragStartX > screenWidth - 40;
   }
 
-  void _onHorizontalDragCancel() => _isDraggingFromEdge = false;
-
-  void _onHorizontalDragEnd(DragEndDetails details) {
-    final fromEdge = _isDraggingFromEdge;
-    _isDraggingFromEdge = false;
-    if (fromEdge && (details.primaryVelocity ?? 0) < -300) _openNextArticle();
+  void _onHorizontalDragEnd(DragEndDetails details, {bool paging = false}) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (_dragStartX > MediaQuery.sizeOf(context).width - 40) {
+      if (velocity < -300) _openNextArticle();
+      return;
+    }
+    if (!paging || _dragStartX < 40) return;
+    final dx = details.globalPosition.dx - _dragStartX;
+    if (dx.abs() < 48 && velocity.abs() < 300) return;
+    _paging.currentState?.turn(dx < 0 ? 1 : -1);
   }
 
   Future<void> _openNextArticle() async {

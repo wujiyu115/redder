@@ -18,7 +18,12 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		A11111111111111111111111 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20111111111111111111111 /* ShareViewController.swift */; };
+		B11111111111111111111111 /* ReadingWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20111111111111111111111 /* ReadingWidget.swift */; };
 		A11222222222222222222222 /* ShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A20333333333333333333333 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B11222222222222222222222 /* ReadingWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B20333333333333333333333 /* ReadingWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B11311111111111111111111 /* ReadingWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20411111111111111111111 /* ReadingWidgetData.swift */; };
+		B11411111111111111111111 /* ReadingWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20411111111111111111111 /* ReadingWidgetData.swift */; };
+		B11511111111111111111111 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = B20611111111111111111111 /* Localizable.strings */; };
 
 
 /* Begin PBXContainerItemProxy section */
@@ -35,6 +40,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A40111111111111111111111;
 			remoteInfo = ShareExtension;
+		};
+		B40311111111111111111111 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B40111111111111111111111;
+			remoteInfo = ReadingWidget;
 		};
 
 
@@ -56,6 +68,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				A11222222222222222222222 /* ShareExtension.appex in Embed App Extensions */,
+				B11222222222222222222222 /* ReadingWidget.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -88,8 +101,15 @@
 		DF812AA4387AD8FB11D69CD5 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		A20111111111111111111111 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		B20111111111111111111111 /* ReadingWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWidget.swift; sourceTree = "<group>"; };
 		A20222222222222222222222 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B20222222222222222222222 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20333333333333333333333 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20333333333333333333333 /* ReadingWidget.appex */ = {isa = PBXFileReference; explicitFileType = wrapper.app-extension; includeInIndex = 0; path = ReadingWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20411111111111111111111 /* ReadingWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingWidgetData.swift; sourceTree = "<group>"; };
+		B20511111111111111111111 /* ReadingWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ReadingWidget.entitlements; sourceTree = "<group>"; };
+		B20711111111111111111111 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		B20811111111111111111111 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -150,6 +170,7 @@
 				97C146EF1CF9000F007C117D /* Products */,
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				A30111111111111111111111 /* ShareExtension */,
+				B30111111111111111111111 /* ReadingWidget */,
 				F58FF5EB2486EA37BA3E8D70 /* Pods */,
 				62EAC46E25BBEACA7073C910 /* Frameworks */,
 			);
@@ -160,6 +181,7 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				A20333333333333333333333 /* ShareExtension.appex */,
+				B20333333333333333333333 /* ReadingWidget.appex */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
 			name = Products;
@@ -201,6 +223,18 @@
 				A20222222222222222222222 /* Info.plist */,
 			);
 			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		B30111111111111111111111 /* ReadingWidget */ = {
+			isa = PBXGroup;
+			children = (
+				B20111111111111111111111 /* ReadingWidget.swift */,
+				B20222222222222222222222 /* Info.plist */,
+				B20411111111111111111111 /* ReadingWidgetData.swift */,
+				B20511111111111111111111 /* ReadingWidget.entitlements */,
+				B20611111111111111111111 /* Localizable.strings */,
+			);
+			path = ReadingWidget;
 			sourceTree = "<group>";
 		};
 
@@ -245,6 +279,8 @@
 			buildRules = (
 			);
 			dependencies = (
+				A40411111111111111111111 /* PBXTargetDependency */,
+				B40411111111111111111111 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			productName = Runner;
@@ -265,6 +301,22 @@
 			name = ShareExtension;
 			productName = ShareExtension;
 			productReference = A20333333333333333333333 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		B40111111111111111111111 /* ReadingWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B40211111111111111111111 /* Build configuration list for PBXNativeTarget "ReadingWidget" */;
+			buildPhases = (
+				B50111111111111111111111 /* Sources */,
+				B50211111111111111111111 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ReadingWidget;
+			productName = ReadingWidget;
+			productReference = B20333333333333333333333 /* ReadingWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 
@@ -296,6 +348,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
@@ -306,6 +359,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				A40111111111111111111111 /* ShareExtension */,
+				B40111111111111111111111 /* ReadingWidget */,
 
 			);
 		};
@@ -334,6 +388,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50211111111111111111111 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B11511111111111111111111 /* Localizable.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -448,6 +510,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				B11411111111111111111111 /* ReadingWidgetData.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -457,6 +520,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				A11111111111111111111111 /* ShareViewController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B50111111111111111111111 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B11111111111111111111111 /* ReadingWidget.swift in Sources */,
+				B11311111111111111111111 /* ReadingWidgetData.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -473,9 +545,23 @@
 			target = A40111111111111111111111 /* ShareExtension */;
 			targetProxy = A40311111111111111111111 /* PBXContainerItemProxy */;
 		};
+		B40411111111111111111111 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B40111111111111111111111 /* ReadingWidget */;
+			targetProxy = B40311111111111111111111 /* PBXContainerItemProxy */;
+		};
 
 
 /* Begin PBXVariantGroup section */
+		B20611111111111111111111 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B20711111111111111111111 /* en */,
+				B20811111111111111111111 /* zh-Hans */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
 		97C146FA1CF9000F007C117D /* Main.storyboard */ = {
 			isa = PBXVariantGroup;
 			children = (
@@ -552,6 +638,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
@@ -735,6 +822,7 @@
 			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
@@ -758,6 +846,7 @@
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
@@ -789,6 +878,22 @@
 			};
 			name = Debug;
 		};
+		B60111111111111111111111 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ReadingWidget/ReadingWidget.entitlements;
+				INFOPLIST_FILE = ReadingWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.reeder.reeder.ReadingWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		A60211111111111111111111 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -803,6 +908,22 @@
 			};
 			name = Release;
 		};
+		B60211111111111111111111 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ReadingWidget/ReadingWidget.entitlements;
+				INFOPLIST_FILE = ReadingWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.reeder.reeder.ReadingWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		A60311111111111111111111 /* Profile */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -812,6 +933,22 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.reeder.reeder.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+		B60311111111111111111111 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ReadingWidget/ReadingWidget.entitlements;
+				INFOPLIST_FILE = ReadingWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.reeder.reeder.ReadingWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -856,6 +993,16 @@
 				A60111111111111111111111 /* Debug */,
 				A60211111111111111111111 /* Release */,
 				A60311111111111111111111 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B40211111111111111111111 /* Build configuration list for PBXNativeTarget "ReadingWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B60111111111111111111111 /* Debug */,
+				B60211111111111111111111 /* Release */,
+				B60311111111111111111111 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

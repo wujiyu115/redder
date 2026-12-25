@@ -1,0 +1,4 @@
+<resources>
+    <string name="reading_widget_name">阅读快捷入口</string>
+    <string name="widget_unread">未读</string>
+</resources>

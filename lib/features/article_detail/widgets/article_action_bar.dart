@@ -14,6 +14,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onChooseVoice,
     this.onLayout,
     this.onAutoScroll,
+    this.onEnablePaging,
     this.onReadingFocus,
     this.onReadingStats,
     this.onSaveOffline,
@@ -39,6 +40,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onChooseVoice;
   final VoidCallback? onLayout;
   final VoidCallback? onAutoScroll;
+  final VoidCallback? onEnablePaging;
   final VoidCallback? onReadingFocus;
   final VoidCallback? onReadingStats;
   final VoidCallback? onSaveOffline;
@@ -82,6 +84,12 @@ class ArticleActionBar extends StatelessWidget {
         (CupertinoIcons.chart_bar, l10n.readingStats, onReadingStats!),
       if (onChooseVoice != null)
         (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
+      if (onEnablePaging != null)
+        (
+          CupertinoIcons.arrow_left_right,
+          l10n.localeName.startsWith('zh') ? '左右翻页' : 'Swipe to turn pages',
+          onEnablePaging!
+        ),
     ];
     return DecoratedBox(
       decoration: BoxDecoration(

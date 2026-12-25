@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:reeder/features/image_viewer/image_viewer_page.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 
@@ -123,5 +124,107 @@ void main() {
 
     expect(find.byType(ListView), findsOneWidget);
     expect(find.text('3 / 30'), findsOneWidget);
+  });
+
+  testWidgets('double tap zooms at the tapped point and restores on double tap',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      overrides: [cacheImagesProvider.overrideWithValue(false)],
+      child: const MaterialApp(
+        home: ImageViewerPage(
+          imageUrls: ['https://example.invalid/first.jpg'],
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final viewer = find.byType(InteractiveViewer);
+    final rect = tester.getRect(viewer);
+    final tapPoint = rect.center + const Offset(80, 60);
+    final local = tapPoint - rect.topLeft;
+    final controller =
+        tester.widget<InteractiveViewer>(viewer).transformationController!;
+
+    await tester.tapAt(tapPoint);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(tapPoint);
+    await tester.pumpAndSettle();
+
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(2.5, 0.01));
+    final translation = controller.value.getTranslation();
+    expect(translation.x, closeTo(local.dx * (1 - 2.5), 0.5));
+    expect(translation.y, closeTo(local.dy * (1 - 2.5), 0.5));
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).physics,
+      isA<NeverScrollableScrollPhysics>(),
+    );
+
+    await tester.tapAt(rect.center);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(rect.center);
+    await tester.pumpAndSettle();
+
+    expect(controller.value.getMaxScaleOnAxis(), closeTo(1, 0.01));
+    expect(controller.value.getTranslation().x, closeTo(0, 0.01));
+    expect(controller.value.getTranslation().y, closeTo(0, 0.01));
+    expect(tester.widget<PageView>(find.byType(PageView)).physics, isNull);
+  });
+
+  testWidgets('swipe navigation and close still work after double tap zoom',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: TextButton(
+              onPressed: () => context.push('/viewer'),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/viewer',
+          builder: (_, __) => const ImageViewerPage(
+            imageUrls: [
+              'https://example.invalid/first.jpg',
+              'https://example.invalid/second.jpg',
+            ],
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [cacheImagesProvider.overrideWithValue(false)],
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    final viewer = find.byType(InteractiveViewer).hitTestable();
+    final center = tester.getCenter(viewer);
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(center);
+    await tester.pumpAndSettle();
+    await tester.tapAt(center);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(center);
+    await tester.pumpAndSettle();
+
+    await tester.timedDrag(
+      find.byType(InteractiveViewer).hitTestable(),
+      const Offset(-300, 0),
+      const Duration(milliseconds: 300),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 2'), findsOneWidget);
+
+    await tester.tap(find.text('✕'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ImageViewerPage), findsNothing);
+    expect(find.text('open'), findsOneWidget);
   });
 }

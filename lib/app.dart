@@ -12,6 +12,7 @@ import 'core/router/app_router.dart';
 import 'shared/providers/theme_provider.dart';
 import 'shared/providers/settings_provider.dart';
 import 'shared/widgets/sync_lifecycle_bridge.dart';
+import 'shared/widgets/json_feed_auto_publish_bridge.dart';
 import 'features/article_detail/reading_store.dart';
 import 'features/podcast_player/mini_player.dart';
 import 'features/podcast_player/system_playback.dart';
@@ -38,6 +39,7 @@ class ReederApp extends ConsumerWidget {
     ref.watch(imageCacheSizeCapEnforcerProvider);
     final theme = ref.watch(currentThemeProvider);
     ref.watch(systemPlaybackProvider);
+    ref.watch(readingPositionLifecycleProvider);
     final showMiniPlayer = ref
         .watch(podcastControllerProvider.select((state) => state.hasEpisode));
 
@@ -76,7 +78,9 @@ class ReederApp extends ConsumerWidget {
             child: _AppShell(
               showMiniPlayer: showMiniPlayer,
               child: SyncLifecycleBridge(
-                child: child ?? const SizedBox.shrink(),
+                child: JsonFeedAutoPublishBridge(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           );
@@ -177,12 +181,8 @@ class _AppShellState extends ConsumerState<_AppShell>
     ));
     ref.listenManual<int?>(
       sourceListControllerProvider
-          .select((state) => state.valueOrNull?.totalUnreadCount),
-      (_, count) {
-        if (count != null) {
-          unawaited(IncomingShareService.updateShortcuts(count));
-        }
-      },
+          .select((state) => state.asData?.value.totalUnreadCount),
+      (_, count) => unawaited(IncomingShareService.updateShortcuts(count)),
       fireImmediately: true,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => _startIncomingShare());

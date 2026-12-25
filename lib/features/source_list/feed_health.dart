@@ -12,6 +12,7 @@ class FeedHealth {
   static const consecutiveFailureThreshold = 3;
   static const lowReadingMinArticles = 20;
   static const lowReadingRatioThreshold = 0.2;
+  static const slowFetchThresholdMs = 5000;
 
   final int id;
   final String title;
@@ -21,6 +22,7 @@ class FeedHealth {
   final int recentCount;
   final int unreadCount;
   final int consecutiveFailures;
+  final int? fetchDurationMs;
 
   const FeedHealth({
     required this.id,
@@ -31,11 +33,15 @@ class FeedHealth {
     this.recentCount = 0,
     this.unreadCount = 0,
     this.consecutiveFailures = 0,
+    this.fetchDurationMs,
   });
 
   int get readCount => recentCount - unreadCount.clamp(0, recentCount);
 
   double get readRatio => recentCount == 0 ? 0 : readCount / recentCount;
+
+  bool get isSlow =>
+      fetchDurationMs != null && fetchDurationMs! >= slowFetchThresholdMs;
 
   FeedHealthStatus statusAt(DateTime now) {
     if (consecutiveFailures >= consecutiveFailureThreshold) {
@@ -56,13 +62,18 @@ class FeedHealth {
   FeedHealthStatus get status => statusAt(DateTime.now());
 }
 
+String formatFetchDuration(int durationMs) {
+  if (durationMs < 1000) return '${durationMs}ms';
+  return '${(durationMs / 1000).toStringAsFixed(1)}s';
+}
+
 Future<List<FeedHealth>> loadFeedHealth(
   AppDatabase db,
   int? accountId,
 ) async {
   await ensureFeedFetchFailuresTable(db);
   final rows = await db.customSelect('''
-    SELECT f.id, f.title, f.last_fetched,
+    SELECT f.id, f.title, f.last_fetched, f.fetch_duration_ms,
       COUNT(a.id) AS article_count,
       COUNT(CASE WHEN a.published_at >= ?1 THEN 1 END) AS recent_count,
       COUNT(CASE WHEN a.published_at >= ?1 AND a.is_read = 0 THEN 1 END) AS unread_count,
@@ -88,6 +99,7 @@ Future<List<FeedHealth>> loadFeedHealth(
         recentCount: row.read<int>('recent_count'),
         unreadCount: row.read<int>('unread_count'),
         consecutiveFailures: row.read<int>('consecutive_failures'),
+        fetchDurationMs: row.readNullable<int>('fetch_duration_ms'),
       ),
   ];
 }

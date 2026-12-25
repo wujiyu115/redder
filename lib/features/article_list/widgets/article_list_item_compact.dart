@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import 'article_time_label.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
+import 'article_image_badge.dart';
 
 /// Compact article list item widget (no thumbnail mode).
 ///
@@ -46,6 +47,25 @@ class ArticleListItemCompact extends StatefulWidget {
 
 class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
   bool _isPressed = false;
+
+  /// Computed once per state so scrolling does not re-decode image lists.
+  bool _hasMultipleImages = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasMultipleImages = articleHasMultipleImages(widget.item);
+  }
+
+  @override
+  void didUpdateWidget(covariant ArticleListItemCompact oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.imageUrls != widget.item.imageUrls ||
+        oldWidget.item.content != widget.item.content) {
+      _hasMultipleImages = articleHasMultipleImages(widget.item);
+    }
+  }
 
   /// Alpha multiplier applied to read articles.
   double get _readAlpha => widget.readAlpha ?? (widget.item.isRead ? 0.6 : 1.0);
@@ -176,6 +196,11 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
                                     width: AppDimensions.spacingXS),
                                 const Text('🎬',
                                     style: TextStyle(fontSize: 10)),
+                              ],
+                              if (_hasMultipleImages) ...[
+                                const SizedBox(
+                                    width: AppDimensions.spacingXS),
+                                const MultiImageBadge(),
                               ],
                             ],
                           ),

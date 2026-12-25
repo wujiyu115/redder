@@ -1556,6 +1556,30 @@ abstract class AppLocalizations {
   /// **'WebDAV operation completed'**
   String get webDavDone;
 
+  /// No description provided for @webDavReadingSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading position sync'**
+  String get webDavReadingSync;
+
+  /// No description provided for @webDavReadingSyncDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Off by default. Requires an account with a username and HTTPS. Only article hashes, progress, view mode and timestamps are shared.'**
+  String get webDavReadingSyncDesc;
+
+  /// No description provided for @webDavReadingSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge reading positions'**
+  String get webDavReadingSyncNow;
+
+  /// No description provided for @webDavReadingSyncHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Two-way merge with WebDAV, keeping the newer position'**
+  String get webDavReadingSyncHint;
+
   /// No description provided for @incomingShareSaved.
   ///
   /// In en, this message translates to:

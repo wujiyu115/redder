@@ -71,6 +71,72 @@ void main() {
     expect(rich('English').text.style!.fontSize, 22);
   });
 
+  testWidgets('outline jumps can change anchors without changing the HTML',
+      (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final html = '<h2 id="top">Start</h2>${'<p>Paragraph</p>' * 25}'
+        '<h2 id="end">End</h2>';
+    Future<void> jump(String? anchor) async {
+      await tester.pumpWidget(host(CustomScrollView(
+        controller: controller,
+        slivers: [ArticleContentView(content: html, findAnchor: anchor)],
+      )));
+      await tester.pumpAndSettle();
+    }
+
+    await jump(null);
+    await jump('end');
+    expect(controller.offset, greaterThan(0));
+    await jump('top');
+    expect(controller.offset, closeTo(0, 1));
+  });
+
+  testWidgets('toggling the cover option re-splits the long lead without duplicating the image',
+      (tester) async {
+    ReadingLayout layout(bool cover) => ReadingLayout(
+        preset: ReadingPreset.comfort,
+        profiles: {
+          ReadingPreset.comfort: {LayoutOption.cover: cover ? 1 : 0}
+        });
+    final current = ValueNotifier(layout(false));
+    addTearDown(current.dispose);
+    final head = '<p>${'第一段 ' * 80}</p><p>Next</p>';
+    final source = '$head${'<p>${'text ' * 30}</p>' * 170}';
+    await tester.pumpWidget(host(ValueListenableBuilder<ReadingLayout>(
+      valueListenable: current,
+      builder: (context, value, _) => CustomScrollView(slivers: [
+        ArticleContentView(
+          content: source,
+          layout: value,
+          cover: 'https://example.com/cover.jpg',
+          articleUrl: 'https://example.com/article',
+          fontSize: value.fontSize,
+          lineHeight: value.lineHeight,
+        )
+      ]),
+    ), cacheImages: false));
+    await tester.pump();
+    expect(find.byType(HtmlWidget, skipOffstage: false), findsNWidgets(2));
+    expect(find.byType(Image), findsNothing);
+
+    current.value = layout(true);
+    await tester.pump();
+    for (var i = 0; i < 20 && find.byType(Image).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+    }
+    expect(find.byType(HtmlWidget, skipOffstage: false), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+
+    current.value = layout(false);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(HtmlWidget, skipOffstage: false), findsNWidgets(2));
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets(
       'a long simple lead renders immediately without dropping text or splitting anchors',
       (tester) async {

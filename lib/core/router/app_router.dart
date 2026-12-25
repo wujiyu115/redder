@@ -19,6 +19,7 @@ import '../../features/settings/webdav_backup_page.dart';
 import '../../features/settings/accounts_page.dart';
 import '../../features/settings/add_account_page.dart';
 import '../../features/settings/service_login_page.dart';
+import '../../features/settings/oauth_login_page.dart';
 import '../../features/settings/edit_account_page.dart';
 import '../../features/excerpts/daily_review_page.dart';
 import '../../features/excerpts/excerpts_page.dart';
@@ -205,6 +206,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       child: ServiceLoginPage(
                         serviceType:
                             state.pathParameters['serviceType'] ?? 'feedbin',
+                      ),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'oauth/:serviceType',
+                    name: 'oauthLogin',
+                    pageBuilder: (context, state) => ReederPage(
+                      key: state.pageKey,
+                      child: OAuthLoginPage(
+                        serviceType: state.pathParameters['serviceType'] ?? '',
                       ),
                     ),
                   ),

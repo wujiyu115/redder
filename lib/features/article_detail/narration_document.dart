@@ -65,7 +65,11 @@ class NarrationDocument {
           }
           parent = parent.parentNode;
         }
-        if (linked && _url.hasMatch(node.data.trim())) return;
+        final trimmed = node.data.trim();
+        if (_url.hasMatch(trimmed) &&
+            (linked || trimmed.length >= _longUrlLength)) {
+          return;
+        }
         if (node.data.isNotEmpty) nodes.add(node);
         return;
       }
@@ -78,7 +82,7 @@ class NarrationDocument {
         return;
       }
       final block = _blocks.contains(element?.localName);
-      if (block && element != null) {
+      if (block && element != null && !_hasBlockDescendant(element)) {
         final normalized = element.text.trim().replaceAll(RegExp(r'\s+'), ' ');
         if (normalized.length >= 20 && _copyright.hasMatch(normalized)) {
           return;
@@ -133,6 +137,12 @@ class NarrationDocument {
       caseSensitive: false);
   static final _latin = RegExp('[a-zA-Z]');
   static final _url = RegExp(r'^(?:https?://|www\.)\S+$', caseSensitive: false);
+  static const _longUrlLength = 60;
+
+  static bool _hasBlockDescendant(dom.Element element) =>
+      element.children.any((child) =>
+          (child.localName != 'br' && _blocks.contains(child.localName)) ||
+          _hasBlockDescendant(child));
   static final _copyright = RegExp(
       r'(?:copyright|all rights reserved|版权所有|版权声明|转载请注明)',
       caseSensitive: false);

@@ -324,6 +324,7 @@ class SyncCredentials {
     String? accessToken,
     String? refreshToken,
     DateTime? tokenExpiresAt,
+    bool clearExpiry = false,
   }) {
     return SyncCredentials(
       serviceType: serviceType,
@@ -332,7 +333,7 @@ class SyncCredentials {
       password: password,
       accessToken: accessToken ?? this.accessToken,
       refreshToken: refreshToken ?? this.refreshToken,
-      tokenExpiresAt: tokenExpiresAt ?? this.tokenExpiresAt,
+      tokenExpiresAt: clearExpiry ? null : tokenExpiresAt ?? this.tokenExpiresAt,
     );
   }
 }

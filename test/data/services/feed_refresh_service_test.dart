@@ -157,6 +157,48 @@ void main() {
       expect(result.errors.containsKey('Bad Feed'), isTrue);
       expect(mockFeedDs.failures, [feed2.id]);
     });
+
+    test('records real local refresh duration for each feed', () async {
+      final slow = createFeed(
+          id: 1, title: 'Slow Feed', feedUrl: 'https://slow.example/feed');
+      final fast = createFeed(
+          id: 2, title: 'Fast Feed', feedUrl: 'https://fast.example/feed');
+
+      when(mockFeedDs.getAll()).thenAnswer((_) async => [slow, fast]);
+      when(mockRemoteDs.fetchFeed(slow.feedUrl)).thenAnswer((_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        return FeedParseResult(
+          feed: ParsedFeed()..title = slow.title..feedUrl = slow.feedUrl,
+          items: [],
+        );
+      });
+      when(mockRemoteDs.fetchFeed(fast.feedUrl)).thenAnswer((_) async =>
+          FeedParseResult(
+            feed: ParsedFeed()..title = fast.title..feedUrl = fast.feedUrl,
+            items: [],
+          ));
+      when(mockArticleDs.existingUrls(any, accountId: anyNamed('accountId'), feedId: anyNamed('feedId')))
+          .thenAnswer((_) async => <String>{});
+      when(mockFeedDs.updateLastFetched(any, durationMs: anyNamed('durationMs')))
+          .thenAnswer((_) async {});
+      when(mockArticleDs.unreadCountForFeed(any, accountId: anyNamed('accountId')))
+          .thenAnswer((_) async => 0);
+      when(mockFeedDs.updateUnreadCount(any, any)).thenAnswer((_) async {});
+
+      await service.refreshAll();
+
+      final slowDuration = verify(mockFeedDs.updateLastFetched(slow.id,
+              durationMs: captureAnyNamed('durationMs')))
+          .captured
+          .single as int;
+      final fastDuration = verify(mockFeedDs.updateLastFetched(fast.id,
+              durationMs: captureAnyNamed('durationMs')))
+          .captured
+          .single as int;
+      expect(slowDuration, greaterThanOrEqualTo(50));
+      expect(fastDuration, greaterThanOrEqualTo(0));
+      expect(slowDuration, greaterThan(fastDuration));
+    });
   });
 
   group('refreshFeed', () {

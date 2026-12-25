@@ -486,8 +486,13 @@ class ArticleLocalDataSource {
   }) async {
     final items = _db.feedItems;
     final ascendingId = oldestFirst || tagId != null;
+    const multiImage = CustomExpression<int>(
+      "COALESCE(CASE WHEN json_valid(image_urls) THEN "
+      "(SELECT COUNT(DISTINCT value) FROM json_each(image_urls) "
+      "WHERE type = 'text' AND trim(value) <> '') > 1 END, 0)",
+    );
     final query = _db.selectOnly(items)
-      ..addColumns(_listColumns)
+      ..addColumns([..._listColumns, multiImage])
       ..orderBy([
         oldestFirst
             ? OrderingTerm.asc(items.publishedAt)
@@ -565,7 +570,12 @@ class ArticleLocalDataSource {
         query.where(items.id.isInQuery(taggedIds));
       }
     }
-    return query.map(_listItem).get();
+    return query.map((row) {
+      final item = _listItem(row);
+      return (row.read(multiImage) ?? 0) == 0
+          ? item
+          : item.copyWith(imageUrls: const Value(multiImageMarker));
+    }).get();
   }
 
   /// Marks an item as read.

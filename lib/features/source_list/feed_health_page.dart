@@ -15,6 +15,7 @@ class FeedHealthPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = AppLocalizations.of(context)!;
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
     final health = ref.watch(feedHealthProvider);
     return ReederScaffold(
       navBar: ReederNavBar(
@@ -40,8 +41,11 @@ class FeedHealthPage extends ConsumerWidget {
                   };
                   final detail = [
                     status,
+                    if (feed.isSlow) isZh ? '慢源' : 'Slow',
                     if (feed.consecutiveFailures > 0)
                       text.feedHealthFailureCount(feed.consecutiveFailures),
+                    if (feed.fetchDurationMs != null)
+                      '${isZh ? '耗时' : 'Fetch time'} ${formatFetchDuration(feed.fetchDurationMs!)}',
                     if (feed.lastFetched != null)
                       '${text.feedHealthFetched} ${feed.lastFetched!.toLocal()}',
                     '${feed.articleCount} ${text.articles}',
@@ -53,7 +57,7 @@ class FeedHealthPage extends ConsumerWidget {
                     title: feed.title,
                     subtitle: detail,
                     leading: Icon(
-                      feed.status == FeedHealthStatus.healthy
+                      feed.status == FeedHealthStatus.healthy && !feed.isSlow
                           ? CupertinoIcons.check_mark_circled
                           : CupertinoIcons.exclamationmark_triangle,
                     ),

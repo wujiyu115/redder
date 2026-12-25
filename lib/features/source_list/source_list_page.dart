@@ -36,6 +36,7 @@ import '../filter/filter_controller.dart';
 import 'smart_lists.dart';
 import 'home_layout.dart';
 import 'source_list_controller.dart';
+import 'tag_export_actions.dart';
 import 'widgets/resume_tile.dart';
 import 'widgets/source_section.dart';
 import 'widgets/source_item.dart';
@@ -164,9 +165,8 @@ class SourceListPage extends ConsumerWidget {
           title: _localizedTagName(tag, l10n),
           icon: Icon(_tagIcon(tag.iconName), size: 18, color: theme.iconColor),
           onTap: () => context.push('/timeline/tag_${tag.id}'),
-          onLongPressAt: tag.isBuiltIn
-              ? null
-              : (position) => _showTagContextMenu(context, ref, tag, theme, position),
+          onLongPressAt: (position) => _showTagContextMenu(
+              context, ref, tag, state.accountId, theme, position),
         );
     // Keep resume rows in place while unread changes refresh their queries.
     final positions = ref.watch(continueReadingProvider(accountId)).valueOrNull;
@@ -1026,7 +1026,8 @@ class SourceListPage extends ConsumerWidget {
   void _showTagContextMenu(
     BuildContext context,
     WidgetRef ref,
-    dynamic tag,
+    Tag tag,
+    int? accountId,
     ReederThemeData theme,
     Offset position,
   ) async {
@@ -1036,20 +1037,39 @@ class SourceListPage extends ConsumerWidget {
       position: position,
       items: [
         ReederPopupMenuItem(
-          id: 'rename',
-          label: l10n.rename,
+          id: 'export',
+          label: tagExportLabel(
+              context, '导出 JSON Feed', 'Export JSON Feed'),
         ),
         ReederPopupMenuItem(
-          id: 'delete',
-          label: l10n.deleteTag,
-          isDestructive: true,
+          id: 'publish',
+          label: tagExportLabel(
+              context, '发布到 WebDAV…', 'Publish to WebDAV…'),
+          showSeparatorAfter: !tag.isBuiltIn,
         ),
+        if (!tag.isBuiltIn)
+          ReederPopupMenuItem(
+            id: 'rename',
+            label: l10n.rename,
+          ),
+        if (!tag.isBuiltIn)
+          ReederPopupMenuItem(
+            id: 'delete',
+            label: l10n.deleteTag,
+            isDestructive: true,
+          ),
       ],
     );
 
     if (selected == null || !context.mounted) return;
 
     switch (selected) {
+      case 'export':
+        await shareTagJsonFeed(context, ref, tag: tag, accountId: accountId);
+        break;
+      case 'publish':
+        await publishTagJsonFeed(context, ref, tag: tag, accountId: accountId);
+        break;
       case 'rename':
         _showRenameTagDialog(context, ref, tag, theme);
         break;

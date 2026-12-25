@@ -2,7 +2,7 @@
 
 方案见 [下一阶段阅读与内容管理方案](reading-next-features-plan.md)。
 
-更新于 2026-12-24。起点基线为 `049b63e`，收尾提交至 `75e666b`。状态只在对应功能的代码、专项测试和验收记录都完成后更新。
+更新于 2026-12-25。起点基线为 `049b63e`，上一轮收尾提交为 `75e666b`，本轮在 `19a9299` 之后的工作区增量开发。状态只在对应功能的代码、专项测试和验收记录都完成后更新。
 
 ## 当前总览
 
@@ -15,11 +15,13 @@
 
 已有基础能力包括阅读排版、文章位置恢复、朗读与音频缓存、私人笔记、阅读统计与日历、自动滚动。它们不重复计入本阶段新功能。
 
+2026-12-25 两轮开发按[原始 PRD](../PRD.md)、[候选池](reading-podcast-prd.md#候选池与参考)和审查补完 12 项增量功能并修正 REX-01、REX-07 等既有项；均为工作区未提交代码，真机与外部服务验收另列。
+
 ## P0 · 阅读效率
 
 | ID | 交付项 | 状态 | 代码 | 功能测试 | 性能验证 | 备注 |
 |---|---|---|---|---|---|---|
-| REX-01 | 智能文章目录 | 待验收 | `article_outline.dart`, `article_outline_sheet.dart`, `article_detail_page.dart` | `article_outline_test.dart`、`article_outline_sheet_test.dart` 通过，覆盖编号标题、小标题和当前章节高亮 | 待做 Android Release 目录打开和锚点跳转短测 | 支持 H1～H6、编号标题和明确小标题，稳定锚点，无标题简短正文不留空入口 |
+| REX-01 | 智能文章目录 | 待验收（工作区） | `article_outline.dart`, `article_outline_sheet.dart`, `article_detail_page.dart`, `article_content_view.dart` | 2026-12-25：目录和正文相关 19 项通过，新增同文连续锚点跳转回归；长文目录延后到首帧之后并放到后台 isolate | 待做 Android Release 长文目录打开、连续跳转和开销短测 | 支持 H1～H6、编号标题和明确小标题，稳定锚点，无标题简短正文不留空入口；跳转时保持当前目录选择 |
 | REX-02 | 从当前位置开始朗读 | 待验收 | `narration.dart`, `narration_document.dart`, `article_detail_page.dart`, `excerpts/article_selection.dart` | `narration_test.dart`、`narration_queue_test.dart` 通过，覆盖跨标签选句、重复段落消歧和当前可见段落定位 | 待做 Android Release 当前段落、选中句和 Edge 缓存短测 | 支持阅读工具从可见段落开始、长按选中句开始，匹配失败提示且不退回文章开头 |
 | REX-03 | 多图画廊模式 | 待验收 | `image_viewer_page.dart` | `image_viewer_test.dart`、`scrolling_test.dart` 通过，覆盖网格、连续看图、图注和切换后保持当前索引 | 待做真实 48 图冷、热缓存请求短测 | 在图文、缩略图网格和竖向连续看图间切换，连续模式按视口懒加载，返回恢复文章位置 |
 | REX-04 | 自定义滑动操作 | 待验收 | `swipe_action.dart`, `article_list_page.dart`, `timeline_settings_page.dart`, `app_settings.dart`, `reeder_toast.dart` | `swipe_action_test.dart`、设置仓储与数据库迁移专项通过，覆盖左右短滑、长滑、下一篇、旧值迁移和撤销 | 待做 Android Release 真实短长滑和撤销提示短测 | 左右短滑和长滑可分别配置为已读、收藏、稍后阅读、下一篇或关闭，沿用账号与同步范围 |
@@ -30,7 +32,7 @@
 |---|---|---|---|---|---|---|
 | REX-05 | 文章完整离线包 | 待验收 | `article_detail_controller.dart`, `article_action_bar.dart`, `article_prefetch.dart` | `article_detail_controller_test.dart`、`article_prefetch_test.dart` 通过，覆盖缓存容量、缺失图片重试和开关关闭提示 | 待做断网打开、缺失图片重试和容量边界短测 | 保存正文并补齐缓存图片，遵守容量上限；文章操作区分离线可用、部分图片缺失和仅正文离线可重试 |
 | REX-06 | 朗读队列 | 待验收 | `narration_queue.dart`, `narration_queue_page.dart`, `article_detail_page.dart`, `narration_controls.dart` | `narration_queue_test.dart`、朗读和文章控制器专项通过，覆盖顺序自然连播、跳过当前、队列结束返回和偏好隔离 | 待做 Android/iOS 锁屏和连续朗读页面短测 | 队列按账号持久化，播放严格遵循队列顺序；自然读完或点跳过切下一条，手动停止不推进，不修改播客队列 |
-| REX-07 | 朗读净化规则 | 待验收 | `narration_document.dart` | `narration_test.dart` 已覆盖代码节点、独立网址和版权段跳过，原有隐藏节点和媒体节点测试继续通过 | 待做 Edge TTS 真实净化短测 | 只改变朗读文本，保留原文 HTML、搜索、划线、笔记和朗读高亮偏移 |
+| REX-07 | 朗读净化规则 | 待验收（工作区） | `narration_document.dart` | 2026-12-25：11 项专项通过，修复超长纯文本网址漏读、嵌套 `div` 误删正文和带 `<br>` 的版权段漏过 | 待做 Edge TTS 真实净化短测 | 只改变朗读文本，保留原文 HTML、搜索、划线、笔记和朗读高亮偏移；长裸网址和带换行的版权段跳过 |
 | REX-08 | 阅读报告增强 | 待验收 | `usage_meter.dart`, `usage_page.dart`, `reading_report_card.dart`, `reading_progress.dart`, 数据库迁移 v39 | `usage_test.dart`、`reading_report_test.dart` 通过，覆盖逐篇前台时长与进度、完成率、连续天数、订阅源排行和时段分布 | 待补 Android Release 365 天滚动和账号切换短测 | 独立记录逐篇前台阅读时长与最远进度，完成需至少 10 秒且进度达到 90%；访问和批量已读不计入完成 |
 | REX-09 | 订阅源健康 | 待验收 | `feed_health.dart`, `feed_health_page.dart`, `feed_local_ds.dart`, `feed_refresh_service.dart` | `feed_health_test.dart`、本地数据源和刷新服务专项通过，覆盖连续失败、7 天低阅读率、账号隔离和删除清理 | 待补 Android Release 多账号和长时间无数据短测 | 统计真实抓取连续失败和近期高更新低阅读率，保留长期未抓取与数据不足状态，不推断服务端故障 |
 
@@ -45,6 +47,39 @@
 | REX-14 | WebDAV 备份 | 待验收 | `webdav_backup.dart`, `webdav_backup_page.dart`, `data_settings_page.dart`, `app_router.dart` | `webdav_backup_test.dart` 通过，覆盖按账号导出恢复、旧历史数据隔离、逐篇阅读统计和密码排除 | 待做真实 WebDAV 服务、断网、超时和大库短测 | 使用 HTTPS WebDAV 上传 JSON 备份，凭据存系统安全存储；包含当前账号阅读数据和新增统计表，不包含密码、同步队列、图片/音频缓存；恢复只覆盖当前账号范围 |
 | REX-15 | 系统分享接收和桌面入口 | 待验收 | `incoming_share.dart`, `app.dart`, Android `MainActivity.kt`/`shortcuts.xml`, iOS `ShareExtension`, `AppDelegate.swift`/`Info.plist` | `incoming_share_test.dart`、`home_shortcuts_test.dart` 通过，覆盖 URL 去重、冷热启动入口、继续阅读及未读数量更新 | 待做 Android/iOS 真机系统分享、冷启动和主屏快捷入口短测 | Android/iOS 提供稍后阅读、继续阅读和带真实未读数入口；静态桌面项与动态未读计数分离，iOS 使用场景代理接收冷启动动作。原生编译和真机行为待验 |
 
+## 2026-12-25 增量功能
+
+来源为旧版 PRD 的 P1 项、阅读播客候选池和本轮文档复查确认的缺口。以下“待验收”表示代码和专项测试已完成，但未全部满足真机、性能或外部服务验收条件。
+
+| ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
+|---|---|---|---|---|
+| REX-16 | 图片双击缩放 | 待验收 | `image_viewer_page.dart`；`image_viewer_test.dart` 覆盖双击定位放大、再双击恢复及放大后滑动，连续模式切换重置缩放 | 待做真机双击与单指滑动手感短测 |
+| REX-17 | 左右分页阅读 | 待验收 | `article_paging.dart`、`article_paging_preference.dart`、`article_detail_page.dart`、`article_action_bar.dart`；详情模块 148 项通过，覆盖按账号持久记忆、段落/图片/行边界、重排边界、首尾页、短篇、自动滚动互斥和选字 | 默认连续滚动，可按账号记住分页选择；为保留完整文字最多重叠四分之一屏，超高图片仍分段；未做真机视觉验证 |
+| REX-18 | 正文链接长按预览 | 待验收 | `article_link_preview.dart`、`article_link_preview_fetch.dart`、`article_content_view.dart`；预览及 fetch 专项 46 项通过，覆盖 URL 校验、超时、大小上限、DNS/重定向/私网限制、失败降级、复制和外部打开 | 长按先显示本地链接，用户点击“加载网页预览”后才读取标题、摘要和封面（8 秒总限时，网页 256 KiB、封面 2 MiB）；未连真实网站和 Android/iOS 真机验证 |
+| REX-19 | 列表多图标识和头像样式 | 待验收 | `article_image_badge.dart`、列表两个条目组件、`article_local_ds.dart`、`avatar_style_preference.dart`、`timeline_settings_page.dart`；SQL 与模型测试覆盖异常 JSON、空值和重复地址，设置页测试通过 | 搜索包含正文时先做低成本 `<img>` 计数，避免无图行整篇解析；新增圆/方头像保留既有 `rounded` 默认；待真机列表滚动和设置短测 |
+| REX-20 | 订阅源刷新耗时诊断 | 待验收 | `feed_health.dart`、`feed_health_page.dart`、刷新服务测试；专项覆盖成功耗时、慢源阈值、无数据和账号隔离 | 使用本机同步实际耗时，不推断服务端故障；待真实慢源短测 |
+| REX-21 | 标签 JSON Feed 导出、发布与自动更新 | 待验收（需配置） | `tag_export_actions.dart`、`json_feed_export_service.dart`、`json_feed_publication_service.dart`、`json_feed_auto_publish_service.dart`、`json_feed_auto_publish_bridge.dart`；专项 91 项通过，覆盖账号/标签/目标隔离、每配置独立文件名、授权变更失效、并发锁、重试、内容去重与 HTML 过滤 | 手动发布可另选按标签自动更新，默认关闭；凭据仅存系统安全存储，停用/删标签只清本地授权并保留远端文件（待手动删除）；未连接真实 WebDAV 服务 |
+| REX-22 | Android 桌面小组件 | 待验收 | `ReadingWidget.kt`、widget 资源、`MainActivity.kt`、`app.dart`、`incoming_share.dart`；快捷入口与计数 5 项通过；QA 安装包已注册 `ReadingWidget` provider | 提供未读、继续阅读、稍后阅读三个点击区；切换账号清空旧计数；未验证桌面添加、冷启动、点击和真实账号刷新 |
+| REX-23 | 自定义应用图标 | 待验收 | `app_icon_service.dart`、`app_icon_section.dart`、`theme_settings_page.dart`、Android alias 与受限启动入口、iOS alternate icon 资源；`app_icon_*_test.dart` 通过 | 三个 launcher alias 负责桌面图标，`MainActivity` 额外声明仅限 `reeder://` 数据的 MAIN/LAUNCHER 过滤器供 Flutter 工具识别，不显示为第二个桌面图标；模拟器启动和单入口查询通过；实际切换图标与 iOS 真机切换待验 |
+| REX-24 | Feedly / Inoreader OAuth 接入 | 待验收（需配置） | `oauth_handler.dart`、`oauth_login_page.dart`、`service_login_page.dart`、`edit_account_page.dart`、`sync_engine.dart`、`sync_provider.dart`；OAuth 与令牌刷新专项通过，使用 state + PKCE，不嵌入私密值 | 需通过 `--dart-define` 或 `--dart-define-from-file` 配置 client id / 回调；confidential client 需配置 HTTPS token exchange 地址；未配置时登录安全报错；未做真实服务登录 |
+| REX-25 | WebDAV 阅读位置跨设备同步 | 待验收 | `reading_position_sync.dart`、`reading_position_tombstone.dart`、`reading_position_auto_sync.dart`、`webdav_backup_page.dart`；专项 60 项及墓碑修复 20 项通过，覆盖账号隔离、412 冲突、大小/超时限制、删除墓碑防复活、自动同步防抖与单飞 | 自动同步默认关闭，需为具体账号显式开启，手动合并仍保留；本机模式/缺用户名账号需填写独立跨设备标识，授权绑定本地登录/目录/身份；只上传文章哈希、进度和时间；真实 WebDAV 联调待做 |
+
+| REX-26 | iOS WidgetKit 桌面组件 | 待验收（未编译） | iOS `ReadingWidget` 扩展、App Group 共享数据、`AppDelegate.swift` 冷/热启动处理及静态工程/plist/Swift 语法测试 7 项通过 | 中号组件显示未读、继续阅读、稍后阅读，未知计数显示 `—`、真实零为 `0`；本机无 Xcode/Mac，尚未 SDK 编译、签名、真机安装和桌面交互 |
+| REX-27 | 账号凭据和发布授权安全 | 待验收（工作区） | `edit_account_page.dart`、`sync_provider.dart` 及对应 2 项专项；换账号/服务/路径必须重新输入密码，OAuth 重授权不沿用旧发布授权，账号编辑或删除清理自动发布发布凭据和配置，自动同步支持删除墓碑 | 已覆盖账号隔离与身份变更；真实账号和服务联调待做 |
+
+补充修正：
+
+- REX-01：长文目录解析延后到首帧后并在后台 isolate 运行；目录打开时读取当前可见段落并按解析时建立的章节索引高亮，重复段落用滚动进度辅助消歧；段落键统一先归一化空白再截取；修复同文重复跳转不生效，新增回归。
+- REX-01 / 图片查看器：画廊改用同一 DOM 解析图片 URL 和图注，覆盖相对地址、单双引号、重复图片和选中索引。
+- REX-15 / REX-22 / REX-26：iOS 空计数（切账号加载中）现在传给原生清空旧组件计数；iOS 使用 App Group 单一计数源，移除 `UserDefaults.standard` 镜像；ShareExtension 与 ReadingWidget 的依赖均引用到 Runner。
+- 文章打开与重排：Controller 将 feed/标签/缓存/当前账号独立读取并行化；版面字号重排只在封面开关实际变化时重解析导语，降低重排同步开销；详见 B06。
+- 网络资源：链接预览固定已验证公网 IP，TLS 保留域名校验，握手/响应超时关闭底层 raw socket；JSON Feed 自动发布及位置同步均加连接/读写超时，避免挂起请求阻塞后续触发。
+- REX-07：跳过超过 60 字符的纯文本网址；版权过滤只对叶块执行，避免嵌套 `div` 丢掉正文；保留 `<br>` 分隔版权声明；句序和锚点保持一致。
+- 第一轮审查修复：WebDAV 位置同步开关接入 active account；OAuth 刷新缺少 `expires_in` 时清除旧过期时间；公开导出 HTML 过滤空白混淆 scheme；图片查看器切模式清除缩放状态。
+- 第二轮审查修复：不同账号内置标签手动/自动发布不再共用固定文件名（每配置独立随机文件名）；账号身份变化不沿用旧发布授权；发布/停用/自动更新按账号加锁并带修订号，避免并发重新上传；停用或删标签不自动删除远端文件，只清本地授权；账号编辑、删除清理对应自动发布凭据；修复已删除阅读位置被自动同步恢复（本地持久墓碑）；自动同步和自动发布补网络超时。
+
+仍不在本轮交付：iOS 跳过静音/人声增强/音量均衡（Android 已有）、CarPlay / Android Auto 独立入口、共享订阅源远端旧文件的自动清理、双语阅读使用入口（保持移除）。
+
 ## 性能基准执行记录
 
 | 轮次 | 基线或功能 | 设备与构建 | 场景 | 结果 | 记录 |
@@ -53,7 +88,9 @@
 | B01 | REX-01～REX-04 | Flutter 全量测试 916 项 | P0 功能回归 | 916 项通过 | Android Release 页面短测和图片请求基准仍待执行 |
 | B02 | REX-05～REX-09 | Flutter 全量测试 916 项 | 离线、朗读队列、报告和订阅源 | 功能专项通过 | 断网、365 天查询和真实设备短测仍待执行 |
 | B04 | `747513f` 收尾功能（含目录扫描修复） | Android Release `qa24`，MuMu Android 15，三轮 | 87015 打开、版面重排、32,000 像素滚动 | 部分通过：位置保持通过；首屏正文可见 106.9～187.9 ms、滚动和字号重排存在超标帧 | `docs/reading-next-features-performance.md`；`flutter test --no-pub` 960 项通过，未通过项不写成已验收 |
-| B03 | 全部上线候选 | 待执行 | Android Release 与 iPhone 真机 | 待执行 | 发布前执行 |
+| B05 | `19a9299` + 上一轮工作区 | Flutter 全量测试 1,032 项；Android Release `review25`，MuMu Android 15，720×1280，60 Hz，Vulkan | 87015 冷启打开、版面重排、32,000 像素滚动，单轮 | 部分完成：正文首个可见 68.2 ms；连续滚动 641 帧 P95 2.3 ms、0 帧超过 33 ms；打开转场前 380 ms 最大间隔 76.1 ms，字号重排 P95 71.1 ms（1 帧 71/9 ms） | 首屏达标，转场与重排超标；仅单轮探索性复测 |
+| B06 | `19a9299` + 本轮最终工作区 | Flutter 全量测试 1,116 项、`analyze` 无错误；Android Release `review25`，MuMu Android 15，720×1280，60 Hz，Vulkan | 三轮 87015 冷启打开、字号六次重排、32,000 像素滚动；另测 365 天阅读统计和 2026177 的 48 图冷/热读（最终包） | 部分通过：正文首见 30.5～47.8 ms；转场前 380 ms 最大间隔 31.0/41.0/41.9 ms（2 轮超标）；滚动 P95 1.93～2.06 ms、0 帧超过 33.3 ms、位置保持三轮通过；重排 P95 41.0/25.3/23.7 ms（1 轮超标）；48 图冷读 48 次、热读重复 0 次，图集滚动 P95 1.7 ms、0 帧超过 33.3 ms；365 天查询 2.5 ms、统计滚动 P95 1.4 ms（242 帧 1 帧超过 16.7 ms） | 优化前同机三轮：首见 41.6～74.1 ms、转场 47.1～70.5 ms、滚动 P95 3.6～4.3 ms、重排 P95 25.2～65.3 ms；最终三轮转场 2 轮超标、重排 1 轮超标，不记为完全通过；仍无 iPhone 真机结果 |
+| B03 | 全部上线候选 | 待执行 | Android Release 与 iPhone 真机 | 待执行 | 发布前执行；iOS Widget 与 icon 未在本机编译 |
 
 ## 更新规则
 

@@ -84,6 +84,30 @@ void main() {
     });
   });
 
+  group('FeedHealth slow fetch diagnosis', () {
+    test('flags feeds at or above the slow fetch threshold', () {
+      FeedHealth feed(int? durationMs) => FeedHealth(
+            id: 1,
+            title: 'Feed',
+            lastFetched: null,
+            latestArticle: null,
+            articleCount: 0,
+            fetchDurationMs: durationMs,
+          );
+
+      expect(feed(null).isSlow, isFalse);
+      expect(feed(FeedHealth.slowFetchThresholdMs - 1).isSlow, isFalse);
+      expect(feed(FeedHealth.slowFetchThresholdMs).isSlow, isTrue);
+    });
+
+    test('formats fetch duration in milliseconds and seconds', () {
+      expect(formatFetchDuration(0), '0ms');
+      expect(formatFetchDuration(999), '999ms');
+      expect(formatFetchDuration(1000), '1.0s');
+      expect(formatFetchDuration(6543), '6.5s');
+    });
+  });
+
   group('loadFeedHealth', () {
     late AppDatabase db;
 
@@ -101,12 +125,14 @@ void main() {
       required String url,
       required int? accountId,
       DateTime? lastFetched,
+      int? fetchDurationMs,
     }) {
       return db.into(db.feeds).insert(FeedsCompanion.insert(
             title: title,
             feedUrl: url,
             accountId: Value(accountId),
             lastFetched: Value(lastFetched),
+            fetchDurationMs: Value(fetchDurationMs),
             createdAt: DateTime(2025, 1, 1),
             updatedAt: DateTime(2025, 1, 1),
           ));
@@ -140,13 +166,15 @@ void main() {
           title: 'Noisy',
           url: 'https://example.com/noisy',
           accountId: 1,
-          lastFetched: now);
+          lastFetched: now,
+          fetchDurationMs: FeedHealth.slowFetchThresholdMs);
       await insertItems(feedId: noisy, accountId: 1, count: 20, readCount: 1);
       final calm = await insertFeed(
           title: 'Calm',
           url: 'https://example.com/calm',
           accountId: 2,
-          lastFetched: now);
+          lastFetched: now,
+          fetchDurationMs: 200);
       await insertItems(feedId: calm, accountId: 2, count: 2, readCount: 2);
       final local = await insertFeed(
           title: 'Local',
@@ -164,18 +192,24 @@ void main() {
       expect(noisyHealth.readCount, 1);
       expect(noisyHealth.readRatio, closeTo(0.05, 0.001));
       expect(noisyHealth.statusAt(now), FeedHealthStatus.lowReading);
+      expect(noisyHealth.fetchDurationMs, FeedHealth.slowFetchThresholdMs);
+      expect(noisyHealth.isSlow, isTrue);
 
       final account2 = await loadFeedHealth(db, 2);
       expect(account2, hasLength(1));
       expect(account2.single.title, 'Calm');
       expect(account2.single.articleCount, 2);
       expect(account2.single.statusAt(now), FeedHealthStatus.healthy);
+      expect(account2.single.fetchDurationMs, 200);
+      expect(account2.single.isSlow, isFalse);
 
       final localHealth = await loadFeedHealth(db, null);
       expect(localHealth, hasLength(1));
       expect(localHealth.single.title, 'Local');
       expect(localHealth.single.articleCount, 1);
       expect(localHealth.single.statusAt(now), FeedHealthStatus.noData);
+      expect(localHealth.single.fetchDurationMs, isNull);
+      expect(localHealth.single.isSlow, isFalse);
     });
 
     test('tracks consecutive failures per account and resets on success',

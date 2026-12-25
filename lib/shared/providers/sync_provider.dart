@@ -8,6 +8,8 @@ import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/sync_repository.dart';
 import '../../data/services/auth/auth_service.dart';
+import '../../data/services/json_feed_auto_publish_service.dart';
+import '../../data/services/auth/oauth_handler.dart';
 import '../../data/services/sync/feedbin_sync_service.dart';
 import '../../data/services/sync/feedly_sync_service.dart';
 import '../../data/services/sync/freshrss_sync_service.dart';
@@ -31,17 +33,31 @@ final authServiceProvider = Provider<AuthService>((ref) {
   return AuthService();
 });
 
+/// Provider for per-service OAuth configuration. Returns `null` when public
+/// client configuration is missing or invalid. Override this provider to
+/// supply runtime configuration instead of `--dart-define` values.
+final oauthConfigProvider = Provider.family<OAuthConfig?, SyncServiceType>(
+  (ref, serviceType) => OAuthConfig.forService(serviceType),
+);
+
+/// Provider for OAuth flow handling.
+final oauthHandlerProvider = Provider<OAuthHandler>((ref) {
+  return OAuthHandler(
+    configFor: (type) => ref.read(oauthConfigProvider(type)),
+  );
+});
+
 final syncProgressProvider =
     StateProvider<({int accountId, int processed, int total})?>((_) => null);
 
 /// Only announce a committed batch once, and only for the active first import.
 final initialImportProvider = Provider<int?>((ref) {
-  final id = ref.watch(syncProgressProvider.select(
-      (p) => p != null && p.processed > 0 ? p.accountId : null));
+  final id = ref.watch(syncProgressProvider
+      .select((p) => p != null && p.processed > 0 ? p.accountId : null));
   if (id == null) return null;
   final accounts = ref.watch(syncAccountsProvider).valueOrNull;
-  return accounts != null && accounts.any((a) =>
-          a.id == id && a.isActive && a.lastSyncAt == null)
+  return accounts != null &&
+          accounts.any((a) => a.id == id && a.isActive && a.lastSyncAt == null)
       ? id
       : null;
 });
@@ -107,6 +123,7 @@ final syncEngineProvider = Provider<SyncEngine>((ref) {
     localDataSource: syncLocalDs,
     syncQueue: syncQueue,
     authService: ref.watch(authServiceProvider),
+    oauthHandler: ref.watch(oauthHandlerProvider),
   );
 });
 
@@ -257,6 +274,20 @@ class SyncAccountsNotifier
         'updateAccount: starting for account $accountId (user: $username)');
 
     final previousCredentials = await _authService.getCredentials(accountId);
+    // A blank password can reuse the saved login only for its exact identity.
+    if (!credentials.serviceType.usesOAuth &&
+        credentials.password == null &&
+        previousCredentials?.password != null) {
+      final saved = previousCredentials!;
+      if (credentials.serviceType != saved.serviceType ||
+          credentials.serverUrl != saved.serverUrl ||
+          credentials.username != saved.username ||
+          (serverUrl != null && serverUrl != saved.serverUrl) ||
+          (username != null && username != saved.username)) {
+        throw StateError('Changing server or username requires a password');
+      }
+      credentials = saved;
+    }
 
     try {
       final registry = _ref.read(syncServiceRegistryProvider);
@@ -266,6 +297,13 @@ class SyncAccountsNotifier
             'Authentication failed. Please check your credentials.');
       }
 
+      // Reauthorization may select a different OAuth user even on the same host.
+      if (credentials.serviceType.usesOAuth ||
+          previousCredentials?.serviceType != credentials.serviceType ||
+          previousCredentials?.username != credentials.username ||
+          previousCredentials?.serverUrl != credentials.serverUrl) {
+        await JsonFeedAutoPublishService.removeForAccount(accountId);
+      }
       await _authService.saveCredentials(accountId, credentials);
       try {
         await _repository.updateAccount(
@@ -302,6 +340,7 @@ class SyncAccountsNotifier
     _log.info('removeAccount: removing account $accountId');
     try {
       final wasActive = (await _repository.getActiveAccount())?.id == accountId;
+      await JsonFeedAutoPublishService.removeForAccount(accountId);
       await _repository.removeAccount(accountId);
       if (wasActive && await _repository.getActiveAccount() == null) {
         _ref.read(syncServiceRegistryProvider).clearActiveService();
@@ -327,8 +366,10 @@ class SyncAccountsNotifier
         _bindAccount(service, accountId);
         try {
           final credentials = await _authService.getCredentials(accountId);
-          authenticated =
-              credentials != null && await service.authenticate(credentials);
+          if (credentials != null) {
+            authenticated =
+                await _authenticateWithRefresh(service, accountId, credentials);
+          }
         } catch (e) {
           _log.warning(
               'setActiveAccount: authentication deferred for account $accountId');
@@ -344,6 +385,40 @@ class SyncAccountsNotifier
           'setActiveAccount: account $accountId set as active successfully');
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<bool> _authenticateWithRefresh(
+    SyncService service,
+    int accountId,
+    SyncCredentials credentials,
+  ) async {
+    final oauthHandler = _ref.read(oauthHandlerProvider);
+    var current = credentials;
+    var refreshed = false;
+    try {
+      final updated = await oauthHandler.refreshCredentials(current);
+      if (updated != null) {
+        await _authService.saveCredentials(accountId, updated);
+        current = updated;
+        refreshed = true;
+      }
+    } catch (e) {
+      _log.warning('OAuth token refresh failed for account $accountId: $e');
+    }
+
+    if (await service.authenticate(current)) return true;
+    if (refreshed) return false;
+
+    try {
+      final retried =
+          await oauthHandler.refreshCredentials(current, force: true);
+      if (retried == null) return false;
+      await _authService.saveCredentials(accountId, retried);
+      return await service.authenticate(retried);
+    } catch (e) {
+      _log.warning('OAuth token refresh failed for account $accountId: $e');
+      return false;
     }
   }
 

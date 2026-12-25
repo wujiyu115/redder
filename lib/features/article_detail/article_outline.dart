@@ -10,9 +10,11 @@ class ArticleOutlineEntry {
 }
 
 class ArticleOutline {
-  ArticleOutline._(this.markup, this.entries);
+  ArticleOutline._(this.markup, this.entries, this._paragraphs, this._count);
   final String markup;
   final List<ArticleOutlineEntry> entries;
+  final Map<String, List<(int, int)>> _paragraphs;
+  final int _count;
 
   static const _candidateSelector =
       'h1,h2,h3,h4,h5,h6,p,div,section,dt,[role="heading"]';
@@ -224,6 +226,21 @@ class ArticleOutline {
       _sentenceBreak.hasMatch(title) ||
       _badTitleEnd.hasMatch(title);
 
+  // ReadingProgress exposes the first 100 characters of the visible paragraph.
+  static String _paragraphKey(String text) =>
+      text.length > 100 ? text.substring(0, 100).trimRight() : text;
+
+  String? anchorForParagraph(String? text, {double progress = 0}) {
+    if (text == null) return null;
+    final matches = _paragraphs[_paragraphKey(_clean(text))];
+    if (matches == null) return null;
+    // Use scroll progress only to disambiguate repeated text.
+    final target = progress * (_count - 1);
+    final closest = matches.reduce((a, b) =>
+        (a.$1 - target).abs() <= (b.$1 - target).abs() ? a : b);
+    return entries[closest.$2].anchor;
+  }
+
   factory ArticleOutline.parse(String source) {
     final document = html_parser.parseFragment(source);
     final existingIds = <String>{
@@ -246,26 +263,30 @@ class ArticleOutline {
 
     final numberedRanks = <int>{};
     final candidates = <_OutlineCandidate>[];
+    final paragraphs = <String, List<(int, int)>>{};
+    var count = 0;
     for (final element in document.querySelectorAll(_candidateSelector)) {
       if (_ignored(element)) continue;
       final explicit = _explicitLevel(element);
+      if (explicit == null && !_isLeafBlock(element)) continue;
       final title = _clean(element.text);
       if (title.isEmpty) continue;
+      final rank = explicit == null ? _numberRank(title) : null;
       if (explicit != null) {
         candidates
             .add(_OutlineCandidate(element, title, explicitLevel: explicit));
-        continue;
+      } else if (!_rejectInferredTitle(title) &&
+          (rank != null ||
+              _hasHeadingSemantics(element) ||
+              _fullyBold(element))) {
+        if (rank != null) numberedRanks.add(rank);
+        candidates.add(_OutlineCandidate(element, title, numberRank: rank));
       }
-      if (!_isLeafBlock(element)) continue;
-      final rank = _numberRank(title);
-      if (rank == null &&
-          !_hasHeadingSemantics(element) &&
-          !_fullyBold(element)) {
-        continue;
+      if (candidates.isNotEmpty) {
+        (paragraphs[_paragraphKey(title)] ??= [])
+            .add((count, candidates.length - 1));
       }
-      if (_rejectInferredTitle(title)) continue;
-      if (rank != null) numberedRanks.add(rank);
-      candidates.add(_OutlineCandidate(element, title, numberRank: rank));
+      count++;
     }
 
     final ranks = numberedRanks.toList()..sort();
@@ -291,7 +312,7 @@ class ArticleOutline {
       entries.add(ArticleOutlineEntry(
           title: candidate.title, level: level, anchor: anchor));
     }
-    return ArticleOutline._(document.outerHtml, entries);
+    return ArticleOutline._(document.outerHtml, entries, paragraphs, count);
   }
 }
 

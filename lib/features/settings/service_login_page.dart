@@ -96,6 +96,34 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
     return isValid;
   }
 
+  Future<void> _handleOAuthLogin(AppLocalizations l10n) async {
+    if (_isLoading) return;
+    setState(() => _errorMessage = null);
+
+    final credentials = await context.push<SyncCredentials>(
+      '/settings/accounts/oauth/${_serviceType.name}',
+    );
+    if (!mounted || credentials == null) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(syncAccountsProvider.notifier).addAccount(
+            _serviceType,
+            credentials,
+          );
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        context.go('/settings/accounts');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = l10n.accountVerificationFailed;
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
   Future<void> _handleLogin(AppLocalizations l10n) async {
     if (_isLoading || !_validate(l10n)) return;
     FocusScope.of(context).unfocus();
@@ -115,11 +143,11 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
       );
 
       await ref.read(syncAccountsProvider.notifier).addAccount(
-        _serviceType,
-        credentials,
-        serverUrl: credentials.serverUrl,
-        username: credentials.username,
-      );
+            _serviceType,
+            credentials,
+            serverUrl: credentials.serverUrl,
+            username: credentials.username,
+          );
       if (mounted && ModalRoute.isCurrentOf(context) == true) {
         context.go('/settings/accounts');
       }
@@ -139,6 +167,8 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
     final l10n = AppLocalizations.of(context)!;
     final usesOAuth = _serviceType.usesOAuth;
     final requiresServerUrl = _serviceType.requiresServerUrl;
+    final oauthConfigured =
+        usesOAuth && ref.watch(oauthConfigProvider(_serviceType)) != null;
 
     return ReederScaffold(
       navBar: ReederNavBar(
@@ -150,28 +180,54 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
         padding: const EdgeInsets.all(AppDimensions.spacing),
         children: [
           const SizedBox(height: AppDimensions.spacingS),
-
           if (usesOAuth) ...[
-            // OAuth services — not yet configured
             Padding(
               padding: const EdgeInsets.all(AppDimensions.spacingM),
               child: Text(
-                l10n.oauthNotConfigured(_serviceType.displayName),
+                oauthConfigured
+                    ? l10n.signInDesc(_serviceType.displayName)
+                    : l10n.oauthNotConfigured(_serviceType.displayName),
                 style: theme.typography.body.copyWith(
                   color: theme.secondaryTextColor,
                 ),
                 textAlign: TextAlign.center,
               ),
             ),
-            const SizedBox(height: AppDimensions.spacingXL),
-            Opacity(
-              opacity: 0.4,
-              child: ReederButton.filled(
+            if (_errorMessage != null) ...[
+              _buildFieldError(_errorMessage!, theme),
+              const SizedBox(height: AppDimensions.spacingM),
+            ],
+            if (_isLoading)
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CupertinoActivityIndicator(color: theme.accentColor),
+                    const SizedBox(width: AppDimensions.spacingS),
+                    Flexible(
+                      child: Text(
+                        l10n.verifyingCredentials,
+                        style: theme.typography.body,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (!oauthConfigured)
+              Opacity(
+                opacity: 0.4,
+                child: ReederButton.filled(
+                  label: l10n.signInWith(_serviceType.displayName),
+                  onPressed: null,
+                  disabled: true,
+                ),
+              )
+            else
+              ReederButton.filled(
                 label: l10n.signInWith(_serviceType.displayName),
-                onPressed: null,
-                disabled: true,
+                onPressed: () => _handleOAuthLogin(l10n),
               ),
-            ),
           ] else if (requiresServerUrl) ...[
             // Self-hosted services
             _buildFieldLabel(l10n.serverUrl, theme),
@@ -205,7 +261,6 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
             if (_passwordError != null)
               _buildFieldError(_passwordError!, theme),
             const SizedBox(height: AppDimensions.spacingXL),
-
           ] else ...[
             // Email/password services (Feedbin)
             _buildFieldLabel(l10n.email, theme),
@@ -229,7 +284,6 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
             if (_passwordError != null)
               _buildFieldError(_passwordError!, theme),
             const SizedBox(height: AppDimensions.spacingXL),
-
           ],
           if (!usesOAuth) ...[
             if (_errorMessage != null) ...[
@@ -239,16 +293,19 @@ class _ServiceLoginPageState extends ConsumerState<ServiceLoginPage> {
             if (_isLoading)
               Semantics(
                 liveRegion: true,
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                child:
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   CupertinoActivityIndicator(color: theme.accentColor),
                   const SizedBox(width: AppDimensions.spacingS),
-                  Flexible(child: Text(l10n.verifyingCredentials, style: theme.typography.body)),
+                  Flexible(
+                      child: Text(l10n.verifyingCredentials,
+                          style: theme.typography.body)),
                 ]),
               )
             else
-              ReederButton.filled(label: l10n.signIn, onPressed: () => _handleLogin(l10n)),
+              ReederButton.filled(
+                  label: l10n.signIn, onPressed: () => _handleLogin(l10n)),
           ],
-
           const SizedBox(height: AppDimensions.spacingXXL),
         ],
       ),

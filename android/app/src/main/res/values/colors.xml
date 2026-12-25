@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0A84FF</color>
+    <color name="ic_launcher_sunset_background">#EF5A2A</color>
+    <color name="ic_launcher_forest_background">#0E9E70</color>
 </resources>

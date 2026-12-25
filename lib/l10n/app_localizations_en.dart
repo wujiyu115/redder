@@ -800,6 +800,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get webDavDone => 'WebDAV operation completed';
 
   @override
+  String get webDavReadingSync => 'Reading position sync';
+
+  @override
+  String get webDavReadingSyncDesc =>
+      'Off by default. Requires an account with a username and HTTPS. Only article hashes, progress, view mode and timestamps are shared.';
+
+  @override
+  String get webDavReadingSyncNow => 'Merge reading positions';
+
+  @override
+  String get webDavReadingSyncHint =>
+      'Two-way merge with WebDAV, keeping the newer position';
+
+  @override
   String get incomingShareSaved => 'Saved to Later';
 
   @override

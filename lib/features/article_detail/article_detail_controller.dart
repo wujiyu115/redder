@@ -81,26 +81,25 @@ class ArticleDetailController
         return;
       }
 
-      // Load feed info
-      final feed = await _feedRepo.getFeedById(article.feedId);
-
-      // Load tag states
-      final tagInfo =
-          await _loadTagStates(articleId, isStarred: article.isStarred);
-
       // Get reading settings
-      if (!mounted) return;
       final settings = _ref.read(settingsProvider).valueOrNull;
       final fontSize = settings?.fontSize ?? 16.0;
       final lineHeight = settings?.lineHeight ?? 1.5;
       final bionicReading = settings?.bionicReading ?? false;
 
-      // Check if auto reader view is enabled for this feed
-      var saved = await cachedArticle(article);
+      // Feed info, tag states, the cached copy and the active account are
+      // independent reads; awaiting them one by one added a drift round trip
+      // each before the page could render.
+      final (feed, tagInfo, cached, activeAccount) = await (
+        _feedRepo.getFeedById(article.feedId),
+        _loadTagStates(articleId, isStarred: article.isStarred),
+        cachedArticle(article),
+        _ref.read(accountSwitchProvider.notifier).resolve(),
+      ).wait;
       if (!mounted) return;
-      if (saved != null &&
-          await _ref.read(accountSwitchProvider.notifier).resolve() !=
-              article.accountId) {
+
+      var saved = cached;
+      if (saved != null && activeAccount != article.accountId) {
         saved = null;
       }
       var isAutoReader = (feed?.autoReaderView ?? false) ||
@@ -159,18 +158,21 @@ class ArticleDetailController
 
   /// Loads tag states for the article plus the built-in tag IDs they belong to.
   Future<_TagInfo> _loadTagStates(int itemId, {bool isStarred = false}) async {
-    final laterTag = await _tagRepo.getLaterTag();
-    final bookmarksTag = await _tagRepo.getBookmarksTag();
-    final favoritesTag = await _tagRepo.getFavoritesTag();
+    // The built-in lookups and the item's tagged ids are independent; one
+    // batched round trip replaces the five serial queries this used to run.
+    final (laterTag, bookmarksTag, favoritesTag, taggedIds) = await (
+      _tagRepo.getLaterTag(),
+      _tagRepo.getBookmarksTag(),
+      _tagRepo.getFavoritesTag(),
+      _tagRepo.getTagIdsForItem(itemId),
+    ).wait;
 
     final states = <int, bool>{};
-
     if (laterTag != null) {
-      states[laterTag.id] = await _tagRepo.isItemTagged(laterTag.id, itemId);
+      states[laterTag.id] = taggedIds.contains(laterTag.id);
     }
     if (bookmarksTag != null) {
-      states[bookmarksTag.id] =
-          await _tagRepo.isItemTagged(bookmarksTag.id, itemId);
+      states[bookmarksTag.id] = taggedIds.contains(bookmarksTag.id);
     }
     if (favoritesTag != null) {
       // Favorites is the starring flag, not a `taggedItems` row.

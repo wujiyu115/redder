@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/widgets.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -85,6 +86,8 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
 
     final serviceType = account.serviceType;
 
+    if (serviceType.usesOAuth) return true;
+
     if (serviceType.requiresServerUrl) {
       final serverUrl = _serverUrlController.text.trim();
       if (serverUrl.isEmpty) {
@@ -102,7 +105,14 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
       isValid = false;
     }
 
-    // Password is optional when editing — keep existing if empty
+    final identityChanged =
+        _usernameController.text.trim() != account.username ||
+            (serviceType.requiresServerUrl &&
+                _serverUrlController.text.trim() != account.serverUrl);
+    if (identityChanged && _passwordController.text.trim().isEmpty) {
+      _passwordError = l10n.fieldRequired;
+      isValid = false;
+    }
 
     if (!isValid) {
       setState(() {});
@@ -133,13 +143,11 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
       );
 
       await ref.read(syncAccountsProvider.notifier).updateAccount(
-        widget.accountId,
-        credentials,
-        serverUrl: account.serviceType.requiresServerUrl
-            ? _serverUrlController.text.trim()
-            : null,
-        username: _usernameController.text.trim(),
-      );
+            widget.accountId,
+            credentials,
+            serverUrl: credentials.serverUrl,
+            username: credentials.username,
+          );
 
       if (mounted && ModalRoute.isCurrentOf(context) == true) context.pop();
     } catch (_) {
@@ -153,6 +161,33 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _handleOAuthReauth(
+      AppLocalizations l10n, SyncAccountInfo account) async {
+    if (_isLoading) return;
+    setState(() => _errorMessage = null);
+
+    final credentials = await context.push<SyncCredentials>(
+      '/settings/accounts/oauth/${account.serviceType.name}',
+    );
+    if (!mounted || credentials == null) return;
+
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(syncAccountsProvider.notifier).updateAccount(
+            widget.accountId,
+            credentials,
+            username: account.username,
+          );
+      if (mounted && ModalRoute.isCurrentOf(context) == true) context.pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = l10n.accountVerificationFailed;
+        _isLoading = false;
+      });
     }
   }
 
@@ -178,90 +213,159 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.all(AppDimensions.spacing),
-              children: [
-                const SizedBox(height: AppDimensions.spacingS),
+          : account.serviceType.usesOAuth
+              ? _buildOAuthBody(theme, l10n, account)
+              : ListView(
+                  padding: const EdgeInsets.all(AppDimensions.spacing),
+                  children: [
+                    const SizedBox(height: AppDimensions.spacingS),
 
-                // Service name header
-                Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AppDimensions.spacingM,
-                  ),
-                  child: Text(
-                    account.serviceType.displayName,
-                    style: theme.typography.listTitle.copyWith(
-                      color: theme.primaryTextColor,
+                    // Service name header
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: AppDimensions.spacingM,
+                      ),
+                      child: Text(
+                        account.serviceType.displayName,
+                        style: theme.typography.listTitle.copyWith(
+                          color: theme.primaryTextColor,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
 
-                if (account.serviceType.requiresServerUrl) ...[
-                  _buildFieldLabel(l10n.serverUrl, theme),
-                  ReederTextField(
-                    controller: _serverUrlController,
-                    placeholder: l10n.serverUrlHint,
-                    keyboardType: TextInputType.url,
-                    onChanged: (_) =>
-                        setState(() => _serverUrlError = null),
-                  ),
-                  if (_serverUrlError != null)
-                    _buildFieldError(_serverUrlError!, theme),
-                  const SizedBox(height: AppDimensions.spacingM),
-                ],
+                    if (account.serviceType.requiresServerUrl) ...[
+                      _buildFieldLabel(l10n.serverUrl, theme),
+                      ReederTextField(
+                        controller: _serverUrlController,
+                        placeholder: l10n.serverUrlHint,
+                        keyboardType: TextInputType.url,
+                        onChanged: (_) =>
+                            setState(() => _serverUrlError = null),
+                      ),
+                      if (_serverUrlError != null)
+                        _buildFieldError(_serverUrlError!, theme),
+                      const SizedBox(height: AppDimensions.spacingM),
+                    ],
 
-                // Username / Email
-                _buildFieldLabel(
-                  account.serviceType == SyncServiceType.feedbin
-                      ? l10n.email
-                      : l10n.username,
-                  theme,
-                ),
-                ReederTextField(
-                  controller: _usernameController,
-                  placeholder: account.serviceType == SyncServiceType.feedbin
-                      ? l10n.email
-                      : l10n.username,
-                  keyboardType:
+                    // Username / Email
+                    _buildFieldLabel(
                       account.serviceType == SyncServiceType.feedbin
-                          ? TextInputType.emailAddress
-                          : null,
-                  onChanged: (_) =>
-                      setState(() => _usernameError = null),
+                          ? l10n.email
+                          : l10n.username,
+                      theme,
+                    ),
+                    ReederTextField(
+                      controller: _usernameController,
+                      placeholder:
+                          account.serviceType == SyncServiceType.feedbin
+                              ? l10n.email
+                              : l10n.username,
+                      keyboardType:
+                          account.serviceType == SyncServiceType.feedbin
+                              ? TextInputType.emailAddress
+                              : null,
+                      onChanged: (_) => setState(() => _usernameError = null),
+                    ),
+                    if (_usernameError != null)
+                      _buildFieldError(_usernameError!, theme),
+                    const SizedBox(height: AppDimensions.spacingM),
+
+                    // Password (optional when editing)
+                    _buildFieldLabel(l10n.password, theme),
+                    ReederTextField(
+                      controller: _passwordController,
+                      placeholder: l10n.password,
+                      obscureText: true,
+                      onChanged: (_) => setState(() => _passwordError = null),
+                    ),
+                    if (_passwordError != null)
+                      _buildFieldError(_passwordError!, theme),
+                    const SizedBox(height: AppDimensions.spacingXL),
+
+                    if (_errorMessage != null) ...[
+                      _buildFieldError(_errorMessage!, theme),
+                      const SizedBox(height: AppDimensions.spacingM),
+                    ],
+
+                    ReederButton.filled(
+                      label: _isLoading
+                          ? l10n.verifyingCredentials
+                          : l10n.saveChanges,
+                      onPressed: _isLoading ? null : () => _handleSave(l10n),
+                      disabled: _isLoading,
+                    ),
+
+                    const SizedBox(height: AppDimensions.spacingXXL),
+                  ],
                 ),
-                if (_usernameError != null)
-                  _buildFieldError(_usernameError!, theme),
-                const SizedBox(height: AppDimensions.spacingM),
+    );
+  }
 
-                // Password (optional when editing)
-                _buildFieldLabel(l10n.password, theme),
-                ReederTextField(
-                  controller: _passwordController,
-                  placeholder: l10n.password,
-                  obscureText: true,
-                  onChanged: (_) =>
-                      setState(() => _passwordError = null),
+  Widget _buildOAuthBody(
+    ReederThemeData theme,
+    AppLocalizations l10n,
+    SyncAccountInfo account,
+  ) {
+    final configured =
+        ref.watch(oauthConfigProvider(account.serviceType)) != null;
+    return ListView(
+      padding: const EdgeInsets.all(AppDimensions.spacing),
+      children: [
+        const SizedBox(height: AppDimensions.spacingS),
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppDimensions.spacingM),
+          child: Text(
+            account.serviceType.displayName,
+            style: theme.typography.listTitle.copyWith(
+              color: theme.primaryTextColor,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(AppDimensions.spacingM),
+          child: Text(
+            configured
+                ? l10n.signInDesc(account.serviceType.displayName)
+                : l10n.oauthNotConfigured(account.serviceType.displayName),
+            textAlign: TextAlign.center,
+            style: theme.typography.body.copyWith(
+              color: theme.secondaryTextColor,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppDimensions.spacingL),
+        if (_errorMessage != null) ...[
+          _buildFieldError(_errorMessage!, theme),
+          const SizedBox(height: AppDimensions.spacingM),
+        ],
+        if (_isLoading)
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CupertinoActivityIndicator(color: theme.accentColor),
+                const SizedBox(width: AppDimensions.spacingS),
+                Flexible(
+                  child: Text(
+                    l10n.verifyingCredentials,
+                    style: theme.typography.body,
+                  ),
                 ),
-                if (_passwordError != null)
-                  _buildFieldError(_passwordError!, theme),
-                const SizedBox(height: AppDimensions.spacingXL),
-
-                if (_errorMessage != null) ...[
-                  _buildFieldError(_errorMessage!, theme),
-                  const SizedBox(height: AppDimensions.spacingM),
-                ],
-
-                ReederButton.filled(
-                  label: _isLoading ? l10n.verifyingCredentials : l10n.saveChanges,
-                  onPressed:
-                      _isLoading ? null : () => _handleSave(l10n),
-                  disabled: _isLoading,
-                ),
-
-                const SizedBox(height: AppDimensions.spacingXXL),
               ],
             ),
+          )
+        else
+          ReederButton.filled(
+            label: l10n.signInWith(account.serviceType.displayName),
+            onPressed:
+                configured ? () => _handleOAuthReauth(l10n, account) : null,
+            disabled: !configured,
+          ),
+        const SizedBox(height: AppDimensions.spacingXXL),
+      ],
     );
   }
 

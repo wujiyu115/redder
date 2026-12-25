@@ -13,6 +13,7 @@ import '../../shared/providers/settings_provider.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
+import 'app_icon_section.dart';
 import 'settings_list.dart';
 
 class ThemeSettingsPage extends ConsumerWidget {
@@ -84,6 +85,7 @@ class ThemeSettingsPage extends ConsumerWidget {
               l10n.themeDarkLightDesc, darkTheme,
               last: true),
         ]),
+        const AppIconSection(),
       ]),
     );
   }

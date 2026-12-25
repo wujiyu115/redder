@@ -1,6 +1,41 @@
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 
+/// Keep captions keyed by the same resolved URLs used for image selection.
+({List<String> urls, List<String> captions, int initialIndex})
+    extractArticleGallery(String htmlContent,
+        {String? articleUrl, String? selectedUrl}) {
+  final base = Uri.tryParse(articleUrl ?? '');
+  String? resolve(String? source) {
+    final src = source?.trim();
+    if (src == null || src.isEmpty) return null;
+    final uri = Uri.tryParse(src);
+    if (uri == null) return null;
+    return (base?.resolveUri(uri) ?? uri).toString();
+  }
+
+  final photos = <String, String>{};
+  for (final image in html.parseFragment(htmlContent).querySelectorAll('img')) {
+    final url = resolve(image.attributes['src']);
+    if (url == null || photos[url]?.isNotEmpty == true) continue;
+    var parent = image.parent;
+    while (parent != null && parent.localName != 'figure') {
+      parent = parent.parent;
+    }
+    photos[url] = parent?.querySelector('figcaption')?.text.trim() ?? '';
+  }
+
+  final urls = photos.keys.toList();
+  final captions = photos.values.toList();
+  final selected = resolve(selectedUrl);
+  final index = selected == null ? 0 : urls.indexOf(selected);
+  if (selected != null && index < 0) {
+    urls.insert(0, selected);
+    captions.insert(0, '');
+  }
+  return (urls: urls, captions: captions, initialIndex: index < 0 ? 0 : index);
+}
+
 // An inline run of photos is otherwise one enormous child of the lazy sliver.
 final _photoRun = RegExp(
     r'<img\b[^>]*>\s*(?:</a>\s*)?<br\s*/?>\s*(?:<a\b[^>]*>\s*)?<img\b',

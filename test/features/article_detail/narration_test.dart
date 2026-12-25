@@ -58,6 +58,30 @@ void main() {
     expect(text, 'Read this');
     expect(document.markup, contains('https://example.com'));
   });
+  test('skips long plain-text URLs and keeps anchors and markup', () {
+    final longUrl = 'https://example.com/${'segment/' * 12}?ref=reeder';
+    final document =
+        NarrationDocument('<p>Read this.</p><p>$longUrl</p><p>Then this.</p>');
+    expect(document.sentences.map((s) => s.text), ['Read this.', 'Then this.']);
+    expect(document.markup, contains(longUrl));
+    expect(document.markup, contains('id="reeder-speech-1"'));
+    expect(document.indexOfText('Then this.'), 1);
+  });
+  test('skips copyright blocks whose lines are separated by br', () {
+    final document = NarrationDocument('<p>Keep this.</p>'
+        '<p>Copyright 2026 Example.<br>All rights reserved.</p>');
+    expect(document.sentences.map((s) => s.text), ['Keep this.']);
+  });
+  test('keeps body text around copyright blocks nested in divs', () {
+    final document = NarrationDocument('<div><p>Keep first.</p>'
+        '<div><p>Copyright 2026 Example. All rights reserved.</p></div>'
+        '<p>Keep last.</p></div>');
+    expect(
+        document.sentences.map((s) => s.text), ['Keep first.', 'Keep last.']);
+    expect(document.markup, contains('Copyright 2026 Example.'));
+    expect(document.markup, contains('id="reeder-speech-1"'));
+    expect(document.indexOfText('Keep last.'), 1);
+  });
   testWidgets('starts narration at the requested sentence', (tester) async {
     final spoken = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,

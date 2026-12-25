@@ -57,3 +57,7 @@ class FeedItems extends Table {
   IntColumn get wordCount => integer().nullable()();
   DateTimeColumn get createdAt => dateTime()();
 }
+
+/// Marker stored in a timeline row's `imageUrls` field to flag items with
+/// multiple images instead of transferring their full gallery JSON.
+const String multiImageMarker = '__reeder_multi_image__';

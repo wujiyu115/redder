@@ -44,6 +44,13 @@ class ReadingProgress extends ConsumerStatefulWidget {
   ConsumerState<ReadingProgress> createState() => ReadingProgressState();
 }
 
+bool _sameLayout(ReadingLayout? a, ReadingLayout? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return a.customFontPath == b.customFontPath &&
+      LayoutOption.values.every((option) => a[option] == b[option]);
+}
+
 class ReadingProgressState extends ConsumerState<ReadingProgress>
     with WidgetsBindingObserver {
   late final _meter = ref.read(usageMeterProvider);
@@ -200,7 +207,7 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
       _attempts = 0;
       _reflow = null;
       _scheduleRestore();
-    } else if (oldWidget.layout != widget.layout &&
+    } else if (!_sameLayout(oldWidget.layout, widget.layout) &&
         !widget.followSpeech &&
         !_userScroll &&
         widget.controller.hasClients) {
@@ -232,9 +239,13 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
 
   String? get visibleParagraphText => _paragraph()?.$1;
 
+  // The outline normalizes whitespace before computing its own 100-character key.
+  String? get visibleOutlineText => _paragraph(null, 0, true)?.$1;
+
   // Only inspect paragraphs mounted by the lazy HTML sliver. A duplicate
   // paragraph is resolved by proximity to the saved viewport offset.
-  (String, double)? _paragraph([String? anchor, double target = 0]) {
+  (String, double)? _paragraph(
+      [String? anchor, double target = 0, bool fullText = false]) {
     final body = widget.bodyKey.currentContext?.findRenderObject();
     final viewport = context.findRenderObject();
     if (body == null || viewport is! RenderBox || !viewport.hasSize) {
@@ -243,15 +254,16 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     (String, double)? best;
     void visit(RenderObject node) {
       if (node is RenderParagraph && node.hasSize) {
+        final plain = node.text.toPlainText(includePlaceholders: false).trim();
+        final text =
+            !fullText && plain.length > 100 ? plain.substring(0, 100) : plain;
+        if (text.isEmpty || (anchor != null && text != anchor)) return;
         final y = node.localToGlobal(Offset.zero, ancestor: viewport).dy;
         if (!y.isFinite ||
             (anchor == null &&
                 (y + node.size.height <= 0 || y >= viewport.size.height))) {
           return;
         }
-        final plain = node.text.toPlainText(includePlaceholders: false).trim();
-        final text = plain.length > 100 ? plain.substring(0, 100) : plain;
-        if (text.isEmpty || (anchor != null && text != anchor)) return;
         if (best == null || (y - target).abs() < (best!.$2 - target).abs()) {
           best = (text, y);
         }

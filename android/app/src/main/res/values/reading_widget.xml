@@ -1,0 +1,4 @@
+<resources>
+    <string name="reading_widget_name">Reading shortcuts</string>
+    <string name="widget_unread">Unread</string>
+</resources>

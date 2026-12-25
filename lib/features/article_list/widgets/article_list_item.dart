@@ -9,7 +9,9 @@ import '../../../core/extensions/string_ext.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
 import '../../../shared/widgets/list_image.dart';
+import '../../../shared/providers/avatar_style_preference.dart';
 import '../../../shared/providers/settings_provider.dart';
+import 'article_image_badge.dart';
 
 /// Standard article list item widget.
 ///
@@ -67,6 +69,10 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     with SingleTickerProviderStateMixin {
   bool _isPressed = false;
 
+  /// Whether the item has multiple images, computed once per state instead of
+  /// re-decoding its image list on every build.
+  bool _hasMultipleImages = false;
+
   /// Plain-text summary, cached for the lifetime of this widget instance.
   ///
   /// [StringExt.plainText] runs four regexes plus a whitespace squeeze; doing
@@ -85,6 +91,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
   void initState() {
     super.initState();
     _summary = widget.item.summary?.plainText ?? '';
+    _hasMultipleImages = articleHasMultipleImages(widget.item);
     if (!widget.animate) return;
 
     final controller = AnimationController(
@@ -116,6 +123,11 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.item.summary != widget.item.summary) {
       _summary = widget.item.summary?.plainText ?? '';
+    }
+    if (oldWidget.item.id != widget.item.id ||
+        oldWidget.item.imageUrls != widget.item.imageUrls ||
+        oldWidget.item.content != widget.item.content) {
+      _hasMultipleImages = articleHasMultipleImages(widget.item);
     }
   }
 
@@ -263,6 +275,13 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
 
   Widget _buildFeedInfoRow(ReederThemeData theme, String timeLabel) {
     final showAvatars = ref.watch(showAvatarsProvider);
+    final avatarStyle = ref.watch(avatarStyleProvider);
+    final avatarRadius = switch (avatarStyle) {
+      AvatarStyle.rounded => const BorderRadius.all(Radius.circular(3)),
+      AvatarStyle.circle =>
+        const BorderRadius.all(Radius.circular(AppDimensions.radiusFull)),
+      AvatarStyle.square => BorderRadius.zero,
+    };
     return Row(
       children: [
         // Feed icon
@@ -270,7 +289,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
             widget.feedIconUrl != null &&
             widget.feedIconUrl!.isNotEmpty) ...[
           ClipRRect(
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: avatarRadius,
             child: ListImage(url: widget.feedIconUrl!, width: 14, height: 14),
           ),
           const SizedBox(width: AppDimensions.spacingXS),
@@ -318,6 +337,10 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
         ] else if (widget.item.contentType == ContentType.video) ...[
           const SizedBox(width: AppDimensions.spacingXS),
           const Text('🎬', style: TextStyle(fontSize: 10)),
+        ],
+        if (_hasMultipleImages) ...[
+          const SizedBox(width: AppDimensions.spacingXS),
+          const MultiImageBadge(),
         ],
       ],
     );

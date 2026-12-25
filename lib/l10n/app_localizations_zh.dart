@@ -776,6 +776,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webDavDone => 'WebDAV 操作完成';
 
   @override
+  String get webDavReadingSync => '阅读位置同步';
+
+  @override
+  String get webDavReadingSyncDesc =>
+      '默认关闭，仅对当前账号生效。需有用户名并使用 HTTPS。仅同步文章哈希、进度、阅读模式和时间戳。';
+
+  @override
+  String get webDavReadingSyncNow => '合并阅读位置';
+
+  @override
+  String get webDavReadingSyncHint => '与 WebDAV 双向合并，保留较新的阅读位置';
+
+  @override
   String get incomingShareSaved => '已保存到稍后阅读';
 
   @override

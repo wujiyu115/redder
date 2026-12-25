@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,7 @@ import '../../../shared/widgets/reeder_toast.dart';
 import '../article_photos.dart';
 import '../reading_layout.dart';
 import '../narration_document.dart';
+import 'article_link_preview.dart';
 import 'narration_focus.dart';
 
 /// Widget that renders HTML article content.
@@ -96,6 +98,22 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   String? _displayContent;
   (String, String)? _parts;
 
+  void _showLinkPreview(String url, String text) {
+    if (!mounted) return;
+    final base = widget.articleUrl;
+    final resolved = base == null ? url : _resolveLinkUrl(base, url);
+    showArticleLinkPreview(context, url: resolved, title: text);
+  }
+
+  static String _resolveLinkUrl(String base, String url) {
+    if (Uri.tryParse(url)?.hasScheme == true) return url;
+    try {
+      return Uri.parse(base).resolve(url).toString();
+    } catch (_) {
+      return url;
+    }
+  }
+
   // Paint only a complete, simple lead synchronously. Keep internal links,
   // media, marked documents and complex opening blocks in one HTML tree.
   static final _leadBlock = RegExp(
@@ -132,10 +150,15 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   void didUpdateWidget(ArticleContentView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.content != widget.content ||
+        oldWidget.findAnchor != widget.findAnchor ||
         oldWidget.cover != widget.cover ||
         oldWidget.renderMode != widget.renderMode ||
         oldWidget.bionicReading != widget.bionicReading) {
       _prepareDisplayContent();
+    } else if (_coverVisible(oldWidget) != _coverVisible(widget)) {
+      // Only the lead split depends on this option; avoid re-running the
+      // photo split and Bionic transform on a resize/cover toggle.
+      _parts = _splitParts(_displayContent ?? '');
     } else if (oldWidget.spokenSentence != widget.spokenSentence ||
         oldWidget.followSpeech != widget.followSpeech ||
         oldWidget.layout != widget.layout) {
@@ -166,6 +189,17 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     });
   }
 
+  bool _coverVisible(ArticleContentView w) =>
+      w.cover != null && w.layout?.enabled(LayoutOption.cover) == true;
+
+  (String, String)? _splitParts(String raw) => _asSliver &&
+          !_hasInlineMedia &&
+          _htmlKey == null &&
+          !widget.bionicReading &&
+          !_coverVisible(widget)
+      ? _splitLead(raw)
+      : null;
+
   /// Computes [_displayContent] for the current content / toggle combination.
   ///
   /// Called from [initState] and [didUpdateWidget] only, so a plain assignment
@@ -173,17 +207,12 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   void _prepareDisplayContent() {
     final raw = splitPhotoRuns(widget.content);
     // A new marked document needs its own registry of mounted sliver anchors.
+    // The plugin's anchor lookup only sees elements built for the current key.
     _htmlKey = widget.findAnchor == null && widget.spokenSentence == null
         ? null
         : GlobalKey<HtmlWidgetState>();
     _hasInlineMedia = _inlineMedia.hasMatch(raw);
-    _parts = _asSliver &&
-            !_hasInlineMedia &&
-            _htmlKey == null &&
-            !widget.bionicReading &&
-            widget.cover == null
-        ? _splitLead(raw)
-        : null;
+    _parts = _splitParts(raw);
     final token = ++_transformToken;
 
     if (!widget.bionicReading || raw.isEmpty) {
@@ -263,7 +292,8 @@ class _ArticleContentViewState extends State<ArticleContentView> {
             theme.secondaryBackgroundColor,
             theme.separatorColor
           ],
-          factoryBuilder: _ArticleWidgetFactory.new,
+          factoryBuilder: () =>
+              _ArticleWidgetFactory(onLinkLongPress: _showLinkPreview),
           // Document parsing for long HTML runs on a background isolate
           // (`compute`); the page chrome paints first and the text follows. The
           // root build tree is reported as a synthetic `<root>` element, so that
@@ -494,12 +524,23 @@ class _ArticleStyle extends InheritedWidget {
   final String? articleUrl;
   @override
   bool updateShouldNotify(_ArticleStyle oldWidget) =>
-      oldWidget.layout != layout ||
+      !_sameLayout(oldWidget.layout, layout) ||
       oldWidget.cover != cover ||
       oldWidget.articleUrl != articleUrl;
 }
 
+bool _sameLayout(ReadingLayout? a, ReadingLayout? b) {
+  if (identical(a, b)) return true;
+  if (a == null || b == null) return false;
+  return a.customFontPath == b.customFontPath &&
+      LayoutOption.values.every((option) => a[option] == b[option]);
+}
+
 class _ArticleWidgetFactory extends WidgetFactory {
+  _ArticleWidgetFactory({this.onLinkLongPress});
+
+  final void Function(String url, String text)? onLinkLongPress;
+
   static final _chinese = RegExp(r'[\u3400-\u9fff]');
   static final _paragraph = BuildOp(onRenderBlock: (tree, placeholder) {
     final element = tree.element;
@@ -509,7 +550,11 @@ class _ArticleWidgetFactory extends WidgetFactory {
       final layout = style.layout;
       if (element.attributes.containsKey('data-reeder-photo')) return child;
       final gap = layout?[LayoutOption.gap].toDouble() ?? 16;
-      if (showCoverAfter(element, style.cover, style.articleUrl)) {
+      // A paragraph after any element sibling can never start the article;
+      // skip the O(n) sibling scan in showCoverAfter for all later blocks.
+      if (style.cover != null &&
+          element.previousElementSibling == null &&
+          showCoverAfter(element, style.cover, style.articleUrl)) {
         final source = Uri.tryParse(style.articleUrl ?? '')
                 ?.resolve(style.cover!)
                 .toString() ??
@@ -644,6 +689,47 @@ class _ArticleWidgetFactory extends WidgetFactory {
   }
 
   @override
+  GestureRecognizer? buildGestureRecognizer(
+    BuildTree tree, {
+    GestureTapCallback? onTap,
+  }) {
+    final preview = onLinkLongPress;
+    final element = tree.element;
+    final href =
+        element.localName == 'a' ? element.attributes['href']?.trim() : null;
+    if (preview == null ||
+        href == null ||
+        href.isEmpty ||
+        href.startsWith('#')) {
+      return super.buildGestureRecognizer(tree, onTap: onTap);
+    }
+    final url = urlFull(href) ?? href;
+    return _LinkGestureRecognizer(
+      onTap: onTap,
+      onLongPress: () => preview(url, element.text.trim()),
+    );
+  }
+
+  @override
+  Widget? buildGestureDetector(
+    BuildTree tree,
+    Widget child,
+    GestureRecognizer recognizer,
+  ) {
+    if (recognizer is _LinkGestureRecognizer) {
+      return MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: recognizer.onTap,
+          onLongPress: recognizer.onLongPress,
+          child: child,
+        ),
+      );
+    }
+    return super.buildGestureDetector(tree, child, recognizer);
+  }
+
+  @override
   Widget? buildImageWidget(BuildTree tree, ImageSource src) {
     final url = src.url;
     final isRemote = url.startsWith('http://') || url.startsWith('https://');
@@ -657,6 +743,34 @@ class _ArticleWidgetFactory extends WidgetFactory {
       height: src.height,
       alt: src.image?.alt,
     );
+  }
+}
+
+/// Tap recognizer that also enters the arena for long press, so inline link
+/// spans keep their tap action while long press opens the preview.
+class _LinkGestureRecognizer extends TapGestureRecognizer {
+  _LinkGestureRecognizer({
+    GestureTapCallback? onTap,
+    GestureLongPressCallback? onLongPress,
+  }) {
+    this.onTap = onTap;
+    _longPress.onLongPress = onLongPress;
+  }
+
+  final LongPressGestureRecognizer _longPress = LongPressGestureRecognizer();
+
+  GestureLongPressCallback? get onLongPress => _longPress.onLongPress;
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    super.addPointer(event);
+    _longPress.addPointer(event);
+  }
+
+  @override
+  void dispose() {
+    _longPress.dispose();
+    super.dispose();
   }
 }
 

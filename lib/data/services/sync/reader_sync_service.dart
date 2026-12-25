@@ -5,6 +5,7 @@ import 'package:drift/isolate.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/html_parser.dart';
 import '../reading_estimates.dart';
 import '../../datasources/local/feed_local_ds.dart';
 import '../../datasources/local/article_local_ds.dart';
@@ -730,6 +731,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       final inserts = <(int,String), FeedItemsCompanion>{};
       final remoteIds = <(int, String), String>{};
       final updates = <int, FeedItemsCompanion>{};
+      String? imageUrlsOf(SyncArticle article) => article.content == null
+          ? null
+          : jsonEncode(HtmlParser.extractImageUrls(article.content!));
       for (final article in remoteArticles) {
         final localFeedId = feedIds['feed/${article.feedRemoteId}'];
         if (localFeedId == null || article.url.isEmpty) continue;
@@ -746,7 +750,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
         if (previous != null && rebuild) {
           updates[previous.$1] = FeedItemsCompanion(
             title: Value(article.title), summary: Value(article.summary), content: Value(article.content),
-            imageUrl: Value(article.imageUrl), audioUrl: Value(article.audioUrl), videoUrl: Value(article.videoUrl),
+            imageUrl: Value(article.imageUrl), imageUrls: Value(imageUrlsOf(article)),
+            audioUrl: Value(article.audioUrl), videoUrl: Value(article.videoUrl),
             contentType: Value(type), audioDuration: Value(article.audioDuration), author: Value(article.author),
             publishedAt: Value(article.publishedAt), fetchedAt: Value(now));
           continue;
@@ -785,6 +790,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           content: Value(article.content),
           url: article.url,
           imageUrl: Value(article.imageUrl),
+          imageUrls: Value(imageUrlsOf(article)),
           audioUrl: Value(article.audioUrl),
           contentType: Value(type),
           videoUrl: Value(article.videoUrl),

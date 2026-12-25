@@ -3,6 +3,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
 import '../auth/auth_service.dart';
+import '../auth/oauth_handler.dart';
 import 'reader_sync_service.dart';
 import 'sync_models.dart';
 import 'sync_queue.dart';
@@ -19,6 +20,7 @@ class SyncEngine {
   final SyncQueue _syncQueue;
   final Connectivity _connectivity;
   final AuthService _authService;
+  final OAuthHandler _oauthHandler;
 
   /// Guards [ensureActiveService] against concurrent restores (startup sync and
   /// a pull-to-refresh can land at the same moment).
@@ -38,11 +40,13 @@ class SyncEngine {
     required SyncQueue syncQueue,
     Connectivity? connectivity,
     AuthService? authService,
+    OAuthHandler? oauthHandler,
   })  : _registry = registry,
         _localDataSource = localDataSource,
         _syncQueue = syncQueue,
         _connectivity = connectivity ?? Connectivity(),
-        _authService = authService ?? AuthService();
+        _authService = authService ?? AuthService(),
+        _oauthHandler = oauthHandler ?? OAuthHandler();
 
   /// 同步状态流
   Stream<SyncStatus> get syncStatusStream => _statusController.stream;
@@ -105,7 +109,8 @@ class SyncEngine {
               'ensureActiveService: no stored credentials for account ${account.id}');
           return false;
         }
-        final authenticated = await service.authenticate(credentials);
+        final authenticated =
+            await _authenticateStored(account.id, service, credentials);
         if (!authenticated) {
           _log.warning(
               'ensureActiveService: authentication failed for account ${account.id}');
@@ -120,6 +125,64 @@ class SyncEngine {
     } catch (e) {
       _log.error('ensureActiveService: failed', error: e);
       return false;
+    }
+  }
+
+  /// Authenticates stored credentials, refreshing OAuth tokens once when
+  /// they are expired or rejected so long-lived sync accounts recover.
+  Future<bool> _authenticateStored(
+    int accountId,
+    SyncService service,
+    SyncCredentials credentials,
+  ) async {
+    var current = credentials;
+    var refreshed = false;
+    try {
+      final updated = await _oauthHandler.refreshCredentials(current);
+      if (updated != null) {
+        await _authService.saveCredentials(accountId, updated);
+        current = updated;
+        refreshed = true;
+      }
+    } catch (e) {
+      _log.warning('OAuth token refresh failed for account $accountId: $e');
+    }
+
+    if (await service.authenticate(current)) return true;
+    if (refreshed) return false;
+
+    try {
+      final retried =
+          await _oauthHandler.refreshCredentials(current, force: true);
+      if (retried == null) return false;
+      await _authService.saveCredentials(accountId, retried);
+      return await service.authenticate(retried);
+    } catch (e) {
+      _log.warning('OAuth token refresh failed for account $accountId: $e');
+      return false;
+    }
+  }
+
+  /// Refreshes an OAuth session that expired while the service stayed active.
+  Future<void> _refreshActiveOAuth(
+    int accountId,
+    int serviceTypeIndex,
+    SyncService service,
+  ) async {
+    if (serviceTypeIndex < 0 ||
+        serviceTypeIndex >= SyncServiceType.values.length ||
+        !SyncServiceType.values[serviceTypeIndex].usesOAuth) {
+      return;
+    }
+    final credentials = await _authService.getCredentials(accountId);
+    if (credentials == null) return;
+    try {
+      final refreshed = await _oauthHandler.refreshCredentials(credentials);
+      if (refreshed == null) return;
+      await _authService.saveCredentials(accountId, refreshed);
+      await service.authenticate(refreshed);
+    } catch (e) {
+      _log.warning('OAuth token refresh failed for account $accountId: $e');
     }
   }
 
@@ -145,8 +208,8 @@ class SyncEngine {
   Future<SyncResult> rebuildReader(int accountId) =>
       runExclusive(() => _sync(accountId, null, rebuild: true));
 
-  Future<SyncResult> _sync(
-      int? expectedAccountId, SyncService? verifiedSession, {bool rebuild = false}) async {
+  Future<SyncResult> _sync(int? expectedAccountId, SyncService? verifiedSession,
+      {bool rebuild = false}) async {
     _statusAccountId = expectedAccountId;
     _updateStatus(SyncStatus.syncing);
     try {
@@ -181,6 +244,13 @@ class SyncEngine {
 
       final accountId = account.id;
       _statusAccountId = accountId;
+      if (verifiedSession == null) {
+        await _refreshActiveOAuth(
+          accountId,
+          account.serviceType,
+          activeService,
+        );
+      }
       if (rebuild && activeService is! ReaderSyncService) {
         throw StateError('Reader account required');
       }
@@ -270,8 +340,16 @@ class SyncEngine {
     if (!await ensureActiveService()) return null;
     final service = _registry.activeService;
     final currentAccount = await _localDataSource.getActiveAccount();
-    if (currentAccount?.id != ownerId || !identical(service, _registry.activeService)) {
+    if (currentAccount?.id != ownerId ||
+        !identical(service, _registry.activeService)) {
       return null;
+    }
+    if (currentAccount != null && service != null) {
+      await _refreshActiveOAuth(
+        currentAccount.id,
+        currentAccount.serviceType,
+        service,
+      );
     }
     return service;
   }
@@ -312,7 +390,8 @@ class SyncEngine {
     }
 
     // A later toggle must not overtake an earlier batch still being uploaded.
-    if ((action == SyncQueueAction.markUnread || action == SyncQueueAction.markRead) &&
+    if ((action == SyncQueueAction.markUnread ||
+            action == SyncQueueAction.markRead) &&
         await _localDataSource.dequeueAction(ownerId) != null) {
       await enqueue();
       flushPending(ownerId);

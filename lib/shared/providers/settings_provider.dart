@@ -114,6 +114,12 @@ class SettingsNotifier extends StateNotifier<AsyncValue<AppSettingsTableData>> {
     await _loadSettings();
   }
 
+  /// Sets the feed avatar style.
+  Future<void> setAvatarStyle(String style) async {
+    await _repository.setAvatarStyle(style);
+    await _loadSettings();
+  }
+
   /// Sets the sort order.
   Future<void> setSortOrder(String order) async {
     await _repository.setSortOrder(order);

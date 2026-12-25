@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/database/app_database.dart';
 import '../models/tag.dart';
+import '../services/json_feed_auto_publish_service.dart';
 
 /// Repository for Tag and TaggedItem operations.
 ///
@@ -241,6 +242,14 @@ class TagRepository {
       // Delete the tag
       await (_db.delete(_db.tags)..where((t) => t.id.equals(tagId))).go();
     });
+
+    // Forget any auto-publish target/credentials for the removed tag.
+    try {
+      await JsonFeedAutoPublishService.removeForTagId(tagId);
+    } catch (_) {
+      // Secure storage is unavailable in tests and some platforms; the next
+      // auto-publish pass also drops configs whose tag no longer exists.
+    }
 
     return true;
   }

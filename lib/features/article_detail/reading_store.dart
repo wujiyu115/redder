@@ -1,16 +1,51 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
-
+import '../../data/services/reading_position_auto_sync.dart';
+import '../../data/services/reading_position_tombstone.dart';
 import '../source_list/source_list_controller.dart';
+
+class _ReadingLifecycle with WidgetsBindingObserver {
+  _ReadingLifecycle(this.auto);
+  final ReadingPositionAutoSync auto;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(auto.syncNow());
+  }
+}
+
+final readingPositionLifecycleProvider = Provider.autoDispose<void>((ref) {
+  final auto = ref.watch(readingPositionAutoSyncProvider);
+  auto.onApplied = () => ref.invalidate(continueReadingProvider);
+  final listener = _ReadingLifecycle(auto);
+  WidgetsBinding.instance.addObserver(listener);
+  ref.onDispose(() {
+    WidgetsBinding.instance.removeObserver(listener);
+    auto.onApplied = null;
+  });
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (auto.onApplied != null) unawaited(auto.syncNow());
+  });
+});
 
 final readingStoreProvider = Provider((ref) {
   var active = true;
   ref.onDispose(() => active = false);
-  return ReadingStore(AppDatabase.instance, () {
-    if (active) ref.invalidate(continueReadingProvider);
-  });
+  final autoSync = ref.read(readingPositionAutoSyncProvider);
+  return ReadingStore(
+    AppDatabase.instance,
+    () {
+      if (active) ref.invalidate(continueReadingProvider);
+    },
+    onPositionChanged: (accountId) {
+      if (active) unawaited(autoSync.readingEnded(accountId));
+    },
+  );
 });
 
 typedef ReadingResume = ({
@@ -52,14 +87,18 @@ final continueReadingProvider = FutureProvider.autoDispose
 class ReadingStore {
   final AppDatabase db;
   final void Function() _changed;
-  ReadingStore(this.db, this._changed);
+  final void Function(int? accountId)? _onPositionChanged;
+  ReadingStore(this.db, this._changed,
+      {void Function(int? accountId)? onPositionChanged})
+      : _onPositionChanged = onPositionChanged;
 
   Future<ReadingPosition?> get(int id) =>
       (db.select(db.readingPositions)..where((p) => p.articleId.equals(id)))
           .getSingleOrNull();
 
   Future<void> save(ReadingPosition position, int? accountId) async {
-    await db.transaction(() async {
+    await ReadingPositionTombstones.ensure(db);
+    final saved = await db.transaction(() async {
       // A sync, sign-out or clear may have deleted the article while it was open.
       final a = db.feedItems;
       final row = await (db.selectOnly(a)
@@ -69,16 +108,47 @@ class ReadingStore {
                 ? a.accountId.isNull()
                 : a.accountId.equals(accountId)))
           .getSingleOrNull();
-      if (row != null) {
-        await db.into(db.readingPositions).insertOnConflictUpdate(position);
+      if (row == null ||
+          ((await get(position.articleId))?.updatedMs ?? 0) >
+              position.updatedMs) {
+        return false;
       }
+      final tombstone = await db.customSelect(
+          'SELECT deleted_ms FROM ${ReadingPositionTombstones.table} '
+          'WHERE article_id = ?',
+          variables: [Variable(position.articleId)]).getSingleOrNull();
+      if (tombstone != null &&
+          tombstone.read<int>('deleted_ms') >= position.updatedMs) {
+        return false;
+      }
+      await db.into(db.readingPositions).insertOnConflictUpdate(position);
+      if (tombstone != null) {
+        await ReadingPositionTombstones.clear(db, position.articleId);
+      }
+      return true;
     });
+    if (!saved) return;
     _changed();
+    _onPositionChanged?.call(accountId);
   }
 
   Future<void> remove(int id) async {
-    await (db.delete(db.readingPositions)..where((p) => p.articleId.equals(id)))
-        .go();
-    _changed();
+    final a = db.feedItems;
+    final article = await (db.selectOnly(a)
+          ..addColumns([a.accountId])
+          ..where(a.id.equals(id)))
+        .getSingleOrNull();
+    if (article == null) return;
+    await ReadingPositionTombstones.ensure(db);
+    final removed = await db.transaction(() async {
+      final count = await (db.delete(db.readingPositions)
+            ..where((p) => p.articleId.equals(id)))
+          .go();
+      await ReadingPositionTombstones.record(
+          db, id, DateTime.now().millisecondsSinceEpoch);
+      return count;
+    });
+    if (removed > 0) _changed();
+    _onPositionChanged?.call(article.read(a.accountId));
   }
 }

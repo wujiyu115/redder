@@ -1,20 +1,29 @@
 package com.reeder.reeder
 
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
+import android.util.Log
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodChannel
 
-private const val ACTION_OPEN_LATER = "com.reeder.reeder.OPEN_LATER"
-private const val ACTION_OPEN_CONTINUE_READING = "com.reeder.reeder.OPEN_CONTINUE_READING"
-private const val ACTION_OPEN_UNREAD = "com.reeder.reeder.OPEN_UNREAD"
+internal const val ACTION_OPEN_LATER = "com.reeder.reeder.OPEN_LATER"
+internal const val ACTION_OPEN_CONTINUE_READING = "com.reeder.reeder.OPEN_CONTINUE_READING"
+internal const val ACTION_OPEN_UNREAD = "com.reeder.reeder.OPEN_UNREAD"
+private const val ICON_CHANNEL = "reeder/app_icon"
+private val APP_ICON_ALIASES = mapOf(
+    "default" to "com.reeder.reeder.MainActivityDefault",
+    "sunset" to "com.reeder.reeder.MainActivitySunset",
+    "forest" to "com.reeder.reeder.MainActivityForest",
+)
 
 class MainActivity: AudioServiceActivity() {
     private var incomingChannel: MethodChannel? = null
@@ -33,10 +42,28 @@ class MainActivity: AudioServiceActivity() {
                 result.success(initialPayload())
                 pendingIntent = null
             } else if (call.method == "updateShortcuts") {
-                updateShortcuts(call.argument<Int>("unreadCount") ?: 0)
+                updateShortcuts(call.argument<Int>("unreadCount")?.coerceAtLeast(0))
                 result.success(null)
             } else {
                 result.notImplemented()
+            }
+        }
+        MethodChannel(engine.dartExecutor.binaryMessenger, ICON_CHANNEL).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "getIcon" -> result.success(currentAppIcon())
+                    "setIcon" -> {
+                        val icon = call.argument<String>("icon")
+                        if (icon != null && setAppIcon(icon)) {
+                            result.success(null)
+                        } else {
+                            result.error("invalid_icon", "Unknown app icon: $icon", null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: RuntimeException) {
+                result.error("icon_error", e.message, null)
             }
         }
         if (Build.VERSION.SDK_INT >= 28 && !engine.plugins.has(ShowEffects::class.java)) {
@@ -72,12 +99,59 @@ class MainActivity: AudioServiceActivity() {
         else -> null
     }
 
-    private fun updateShortcuts(unreadCount: Int) {
-        if (Build.VERSION.SDK_INT < 25) return
+    private fun currentAppIcon(): String {
+        val pm = packageManager
+        return APP_ICON_ALIASES.entries.firstOrNull { (_, alias) ->
+            pm.getComponentEnabledSetting(ComponentName(this, alias)) ==
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }?.key ?: "default"
+    }
+
+    private fun setAppIcon(id: String): Boolean {
+        val target = APP_ICON_ALIASES[id] ?: return false
+        val manager = getSystemService(ShortcutManager::class.java)
+        val label = manager?.dynamicShortcuts?.firstOrNull { it.id == "unread" }?.shortLabel
+        val pm = packageManager
+        val flags = PackageManager.DONT_KILL_APP
+        val enabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        val disabled = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        if (Build.VERSION.SDK_INT >= 33) {
+            pm.setComponentEnabledSettings(APP_ICON_ALIASES.values.map { alias ->
+                PackageManager.ComponentEnabledSetting(
+                    ComponentName(this, alias), if (alias == target) enabled else disabled, flags
+                )
+            })
+        } else {
+            // Before Android 13, enable the new launcher before retiring the old one.
+            pm.setComponentEnabledSetting(ComponentName(this, target), enabled, flags)
+            for (alias in APP_ICON_ALIASES.values) {
+                if (alias != target) pm.setComponentEnabledSetting(ComponentName(this, alias), disabled, flags)
+            }
+        }
+        if (label != null) {
+            try {
+                publishUnreadShortcut(label)
+            } catch (e: RuntimeException) {
+                Log.w("MainActivity", "Unable to reattach unread shortcut", e)
+            }
+        }
+        return true
+    }
+
+    private fun updateShortcuts(unreadCount: Int?) {
+        ReadingWidget.publish(this, unreadCount)
+        val label = unreadCount?.let { getString(R.string.shortcut_unread, it) }
+            ?: getString(R.string.widget_unread)
+        publishUnreadShortcut(label)
+    }
+
+    private fun publishUnreadShortcut(label: CharSequence) {
         val manager = getSystemService(ShortcutManager::class.java) ?: return
         val icon = Icon.createWithResource(this, R.mipmap.ic_launcher)
+        val launcher = ComponentName(this, APP_ICON_ALIASES.getValue(currentAppIcon()))
         val unread = ShortcutInfo.Builder(this, "unread")
-            .setShortLabel(getString(R.string.shortcut_unread, unreadCount))
+            .setActivity(launcher)
+            .setShortLabel(label)
             .setIcon(icon)
             .setIntent(Intent(ACTION_OPEN_UNREAD).setClass(this, MainActivity::class.java))
             .build()

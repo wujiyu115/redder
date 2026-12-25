@@ -465,7 +465,9 @@ void main() {
           folderId: 'a'),
       SyncFeed(remoteId: 'feed/2', title: 'Will remove', feedUrl: removedUrl),
     ];
-    final content = '<p>${'Original body ' * 1500}</p>';
+    final content = '<p>${'Original body ' * 1500}</p>'
+        '<img src="https://example.com/1.jpg">'
+        '<img src="https://example.com/2.jpg">';
     reader.articles = [
       SyncArticle(
           remoteId: '1',
@@ -492,6 +494,8 @@ void main() {
     expect(await syncDs.getRemoteId(primary, 'article', second.id), '2');
     final feed = (await feedDs.getByUrl(feedUrl, accountId: primary))!;
     final item = (await articleDs.getByUrl(articleUrl, accountId: primary))!;
+    expect(item.imageUrls,
+        '["https://example.com/1.jpg","https://example.com/2.jpg"]');
     expect(feed.unreadCount, 1);
     expect(item.feedId, feed.id);
     expect(await syncDs.getRemoteId(primary, 'article', item.id), '1');

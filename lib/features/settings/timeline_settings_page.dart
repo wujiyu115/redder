@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
+import '../../shared/providers/avatar_style_preference.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../article_list/swipe_action.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
@@ -16,6 +17,9 @@ class TimelineSettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    String localize(String zh, String en) => isZh ? zh : en;
+    final avatarStyle = ref.watch(avatarStyleProvider);
     final notifier = ref.read(settingsProvider.notifier);
     return ReederScaffold(
       navBar: ReederNavBar(
@@ -97,6 +101,19 @@ class TimelineSettingsPage extends ConsumerWidget {
                   onChanged: (_) => notifier.toggleShowFolderIcons(),
                   last: true,
                 ),
+              ]),
+              SettingsSection(title: localize('头像样式', 'Avatar Style'), children: [
+                for (final style in AvatarStyle.values)
+                  ReederOptionTile(
+                    key: ValueKey('avatar-style-${style.name}'),
+                    label: switch (style) {
+                      AvatarStyle.rounded => localize('圆角', 'Rounded'),
+                      AvatarStyle.circle => localize('圆形', 'Circle'),
+                      AvatarStyle.square => localize('方形', 'Square'),
+                    },
+                    isSelected: avatarStyle == style,
+                    onTap: () => notifier.setAvatarStyle(style.name),
+                  ),
               ]),
               SettingsSection(title: l10n.behaviorSection, children: [
                 SettingsToggle(
