@@ -98,10 +98,20 @@ class ArticleRepository {
   }
 
   /// Search within one account, including local articles hidden by expiry.
+  ///
+  /// Pass the last item of the previous page as [after] to continue paging.
   Future<List<FeedItem>> searchArticles(String query,
-      {int limit = 50, int? accountId, SearchOptions options = const SearchOptions()}) {
-    return _localDs.search(query, limit: limit, accountId: accountId, options: options);
+      {int limit = 50,
+      int? accountId,
+      SearchOptions options = const SearchOptions(),
+      FeedItem? after}) {
+    return _localDs.search(query,
+        limit: limit, accountId: accountId, options: options, after: after);
   }
+
+  /// Count of articles still waiting for their search index row.
+  Future<int> pendingSearchCount({int? accountId}) =>
+      _localDs.pendingSearchCount(accountId: accountId);
 
   /// Gets the total article count, optionally filtered by [accountId].
   Future<int> getArticleCount({int? accountId}) {
@@ -113,10 +123,19 @@ class ArticleRepository {
     return _localDs.unreadCountForFeed(feedId, accountId: accountId);
   }
 
-  Future<int> recentUnreadCount(DateTime asOf, {int? accountId, DateTime? since}) =>
-      _localDs.recentUnreadCount(asOf, accountId: accountId, since: since);
+  Future<int> recentUnreadCount(DateTime asOf,
+          {int? accountId, DateTime? since, List<int>? excludeFeedIds}) =>
+      _localDs.recentUnreadCount(asOf,
+          accountId: accountId,
+          since: since,
+          excludeFeedIds: excludeFeedIds);
 
-  Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
+  Future<
+      ({
+        Map<int, int> feeds,
+        Map<ContentType, int> types,
+        Map<int, Map<ContentType, int>> feedTypes,
+      })> unreadSummary({
     int? accountId,
     DateTime? since,
   }) =>
@@ -176,6 +195,7 @@ class ArticleRepository {
     required bool unreadOnly,
     int? accountId,
     List<int>? feedIds,
+    List<int>? excludeFeedIds,
     ContentType? contentType,
     int? tagId,
     FeedItem? after,
@@ -202,6 +222,7 @@ class ArticleRepository {
       unreadOnly: unreadOnly,
       accountId: accountId,
       feedIds: feedIds,
+      excludeFeedIds: excludeFeedIds,
       contentType: contentType,
       tagId: tagId,
     );

@@ -1,14 +1,20 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/constants/app_dimensions.dart';
+import '../../core/database/app_database.dart' show Filter, Tag;
 import '../../core/theme/app_theme.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/models/filter_helpers.dart';
 import '../../data/models/search_options.dart';
+import '../../data/services/filter_action_service.dart'
+    show FilterActionPreview;
 import '../../shared/providers/account_provider.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../search/search_options_dialog.dart';
@@ -21,6 +27,8 @@ import '../../shared/widgets/reeder_section_header.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/shimmer_loading.dart';
+import 'filter_action_providers.dart';
+import 'filter_action_strings.dart';
 import 'filter_controller.dart';
 
 /// Page for creating or editing a content filter.
@@ -60,6 +68,14 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   bool _isLoading = true;
   SearchOptions? _searchOptions;
   bool _isSaving = false;
+  bool _actionsEnabled = false;
+  bool _addToLater = false;
+  Set<int> _selectedActionTagIds = {};
+  List<Tag> _actionTags = [];
+  int? _actionAccountId;
+  FilterActionPreview? _actionPreview;
+  bool _actionPreviewLoading = false;
+  bool _actionPreviewFailed = false;
 
   bool get _isEditing => widget.filterId != null;
 
@@ -80,22 +96,35 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
 
   Future<void> _loadFilter() async {
     final filter = await ref.read(filterByIdProvider(widget.filterId!).future);
-    if (filter != null && mounted) {
-      setState(() {
-        _nameController.text = filter.name;
-        if (filter.savedSearch != null) {
-          final saved = SavedSearch.decode(filter.savedSearch!);
-          _includeKeywordController.text = saved.query;
-          _searchOptions = saved.options;
-        }
-        _includeKeywords = List.from(filter.includeKeywordsList);
-        _excludeKeywords = List.from(filter.excludeKeywordsList);
-        _selectedMediaTypes = Set.from(filter.mediaTypesList);
-        _selectedFeedTypes = Set.from(filter.feedTypesList);
-        _matchWholeWord = filter.matchWholeWord;
-        _isLoading = false;
-      });
-    }
+    if (filter == null || !mounted) return;
+    final accountId = await ref.read(accountSwitchProvider.notifier).resolve();
+    final actionService = ref.read(filterActionServiceProvider);
+    final actionConfig = await actionService.loadConfig(
+      accountId: accountId,
+      filterId: widget.filterId!,
+    );
+    final actionTags = await actionService.listSelectableTags(accountId);
+    if (!mounted) return;
+    setState(() {
+      _nameController.text = filter.name;
+      if (filter.savedSearch != null) {
+        final saved = SavedSearch.decode(filter.savedSearch!);
+        _includeKeywordController.text = saved.query;
+        _searchOptions = saved.options;
+      }
+      _includeKeywords = List.from(filter.includeKeywordsList);
+      _excludeKeywords = List.from(filter.excludeKeywordsList);
+      _selectedMediaTypes = Set.from(filter.mediaTypesList);
+      _selectedFeedTypes = Set.from(filter.feedTypesList);
+      _matchWholeWord = filter.matchWholeWord;
+      _actionAccountId = accountId;
+      _actionsEnabled = actionConfig.enabled;
+      _addToLater = actionConfig.addToLater;
+      _selectedActionTagIds = actionConfig.tagIds.toSet();
+      _actionTags = actionTags;
+      _isLoading = false;
+    });
+    unawaited(_loadActionPreview());
   }
 
   @override
@@ -126,9 +155,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const ShimmerLoading()
-          : _buildForm(theme, l10n),
+      body: _isLoading ? const ShimmerLoading() : _buildForm(theme, l10n),
     );
   }
 
@@ -152,167 +179,182 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
 
         if (_searchOptions != null) ...[
           ReederSectionHeader(title: l10n.search),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: AppDimensions.listItemPaddingH),
-              child: ReederTextField(controller: _includeKeywordController, placeholder: l10n.searchArticles)),
-          ReederListTile(title: l10n.searchFilters, showDisclosure: true, onTap: () async {
-            final options = await chooseSearchOptions(context, _searchOptions!, ref.read(sourceListControllerProvider).valueOrNull);
-            if (mounted && options != null) setState(() => _searchOptions = options);
-          }),
+          Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.listItemPaddingH),
+              child: ReederTextField(
+                  controller: _includeKeywordController,
+                  placeholder: l10n.searchArticles)),
+          ReederListTile(
+              title: l10n.searchFilters,
+              showDisclosure: true,
+              onTap: () async {
+                final options = await chooseSearchOptions(
+                    context,
+                    _searchOptions!,
+                    ref.read(sourceListControllerProvider).valueOrNull);
+                if (mounted && options != null) {
+                  setState(() => _searchOptions = options);
+                }
+              }),
         ] else ...[
-        // ─── Include Keywords ─────────────────────────────
-        ReederSectionHeader(title: l10n.includeKeywords),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
-          ),
-          child: Text(
-            l10n.includeKeywordsDesc,
-            style: theme.typography.caption.copyWith(
-              color: theme.secondaryTextColor,
+          // ─── Include Keywords ─────────────────────────────
+          ReederSectionHeader(title: l10n.includeKeywords),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(
+              l10n.includeKeywordsDesc,
+              style: theme.typography.caption.copyWith(
+                color: theme.secondaryTextColor,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _buildKeywordInput(
-          controller: _includeKeywordController,
-          keywords: _includeKeywords,
-          onAdd: (keyword) {
-            setState(() => _includeKeywords.add(keyword));
-          },
-          onRemove: (index) {
-            setState(() => _includeKeywords.removeAt(index));
-          },
-          theme: theme,
-          l10n: l10n,
-        ),
-
-        // ─── Exclude Keywords ─────────────────────────────
-        ReederSectionHeader(title: l10n.excludeKeywords),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
+          const SizedBox(height: AppDimensions.spacingS),
+          _buildKeywordInput(
+            controller: _includeKeywordController,
+            keywords: _includeKeywords,
+            onAdd: (keyword) {
+              setState(() => _includeKeywords.add(keyword));
+            },
+            onRemove: (index) {
+              setState(() => _includeKeywords.removeAt(index));
+            },
+            theme: theme,
+            l10n: l10n,
           ),
-          child: Text(
-            l10n.excludeKeywordsDesc,
-            style: theme.typography.caption.copyWith(
-              color: theme.secondaryTextColor,
+
+          // ─── Exclude Keywords ─────────────────────────────
+          ReederSectionHeader(title: l10n.excludeKeywords),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(
+              l10n.excludeKeywordsDesc,
+              style: theme.typography.caption.copyWith(
+                color: theme.secondaryTextColor,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _buildKeywordInput(
-          controller: _excludeKeywordController,
-          keywords: _excludeKeywords,
-          onAdd: (keyword) {
-            setState(() => _excludeKeywords.add(keyword));
-          },
-          onRemove: (index) {
-            setState(() => _excludeKeywords.removeAt(index));
-          },
-          theme: theme,
-          l10n: l10n,
-        ),
-
-        // ─── Media Types ──────────────────────────────────
-        ReederSectionHeader(title: l10n.contentTypes),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
+          const SizedBox(height: AppDimensions.spacingS),
+          _buildKeywordInput(
+            controller: _excludeKeywordController,
+            keywords: _excludeKeywords,
+            onAdd: (keyword) {
+              setState(() => _excludeKeywords.add(keyword));
+            },
+            onRemove: (index) {
+              setState(() => _excludeKeywords.removeAt(index));
+            },
+            theme: theme,
+            l10n: l10n,
           ),
-          child: Text(
-            l10n.contentTypesDesc,
-            style: theme.typography.caption.copyWith(
-              color: theme.secondaryTextColor,
+
+          // ─── Media Types ──────────────────────────────────
+          ReederSectionHeader(title: l10n.contentTypes),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(
+              l10n.contentTypesDesc,
+              style: theme.typography.caption.copyWith(
+                color: theme.secondaryTextColor,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _buildChipGroup(
-          options: ContentType.values.map((t) => t.name).toList(),
-          labels: [l10n.article, l10n.audio, l10n.video, l10n.image],
-          selected: _selectedMediaTypes,
-          onToggle: (value) {
-            setState(() {
-              if (_selectedMediaTypes.contains(value)) {
-                _selectedMediaTypes.remove(value);
-              } else {
-                _selectedMediaTypes.add(value);
-              }
-            });
-          },
-          theme: theme,
-        ),
-
-        // ─── Feed Types ───────────────────────────────────
-        ReederSectionHeader(title: l10n.feedTypes),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
+          const SizedBox(height: AppDimensions.spacingS),
+          _buildChipGroup(
+            options: ContentType.values.map((t) => t.name).toList(),
+            labels: [l10n.article, l10n.audio, l10n.video, l10n.image],
+            selected: _selectedMediaTypes,
+            onToggle: (value) {
+              setState(() {
+                if (_selectedMediaTypes.contains(value)) {
+                  _selectedMediaTypes.remove(value);
+                } else {
+                  _selectedMediaTypes.add(value);
+                }
+              });
+            },
+            theme: theme,
           ),
-          child: Text(
-            l10n.feedTypesDesc,
-            style: theme.typography.caption.copyWith(
-              color: theme.secondaryTextColor,
+
+          // ─── Feed Types ───────────────────────────────────
+          ReederSectionHeader(title: l10n.feedTypes),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(
+              l10n.feedTypesDesc,
+              style: theme.typography.caption.copyWith(
+                color: theme.secondaryTextColor,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppDimensions.spacingS),
-        _buildChipGroup(
-          options: FeedType.values.map((t) => t.name).toList(),
-          labels: [l10n.blog, l10n.podcast, l10n.video, l10n.mixed],
-          selected: _selectedFeedTypes,
-          onToggle: (value) {
-            setState(() {
-              if (_selectedFeedTypes.contains(value)) {
-                _selectedFeedTypes.remove(value);
-              } else {
-                _selectedFeedTypes.add(value);
-              }
-            });
-          },
-          theme: theme,
-        ),
-
-        // ─── Options ──────────────────────────────────────
-        ReederSectionHeader(title: l10n.options),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
-            vertical: AppDimensions.spacingS,
+          const SizedBox(height: AppDimensions.spacingS),
+          _buildChipGroup(
+            options: FeedType.values.map((t) => t.name).toList(),
+            labels: [l10n.blog, l10n.podcast, l10n.video, l10n.mixed],
+            selected: _selectedFeedTypes,
+            onToggle: (value) {
+              setState(() {
+                if (_selectedFeedTypes.contains(value)) {
+                  _selectedFeedTypes.remove(value);
+                } else {
+                  _selectedFeedTypes.add(value);
+                }
+              });
+            },
+            theme: theme,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.matchWholeWords,
-                      style: theme.typography.body.copyWith(
-                        color: theme.primaryTextColor,
+
+          // ─── Options ──────────────────────────────────────
+          ReederSectionHeader(title: l10n.options),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.matchWholeWords,
+                        style: theme.typography.body.copyWith(
+                          color: theme.primaryTextColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      l10n.matchWholeWordsDesc,
-                      style: theme.typography.caption.copyWith(
-                        color: theme.secondaryTextColor,
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.matchWholeWordsDesc,
+                        style: theme.typography.caption.copyWith(
+                          color: theme.secondaryTextColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              ReederSwitch(
-                value: _matchWholeWord,
-                onChanged: (value) {
-                  setState(() => _matchWholeWord = value);
-                },
-              ),
-            ],
+                ReederSwitch(
+                  value: _matchWholeWord,
+                  onChanged: (value) {
+                    setState(() => _matchWholeWord = value);
+                  },
+                ),
+              ],
+            ),
           ),
-        ),
-
         ],
+
+        // ─── Auto Actions (saved filters only) ────────────
+        if (_isEditing) _buildActionSection(theme),
+
         // ─── Delete Button (edit mode only) ───────────────
         if (_isEditing) ...[
           const SizedBox(height: AppDimensions.spacingXL),
@@ -430,6 +472,201 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
     );
   }
 
+  Filter _draftFilter() {
+    final query = _includeKeywordController.text.trim();
+    final search =
+        _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
+    return Filter(
+      id: widget.filterId ?? 0,
+      name: _nameController.text.trim(),
+      accountId: _actionAccountId,
+      savedSearch: search?.encode(),
+      includeKeywords: jsonEncode(_includeKeywords),
+      excludeKeywords: jsonEncode(_excludeKeywords),
+      mediaTypes: jsonEncode(_selectedMediaTypes.toList()),
+      feedTypes: jsonEncode(_selectedFeedTypes.toList()),
+      matchWholeWord: _matchWholeWord,
+      sortOrder: 0,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+    );
+  }
+
+  Future<void> _loadActionPreview() async {
+    if (!mounted) return;
+    setState(() {
+      _actionPreviewLoading = true;
+      _actionPreviewFailed = false;
+    });
+    try {
+      final preview =
+          await ref.read(filterActionServiceProvider).previewMatches(
+                accountId: _actionAccountId,
+                criteria: _draftFilter(),
+              );
+      if (!mounted) return;
+      setState(() => _actionPreview = preview);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _actionPreviewFailed = true);
+    } finally {
+      if (mounted) setState(() => _actionPreviewLoading = false);
+    }
+  }
+
+  Widget _buildActionSection(ReederThemeData theme) {
+    final strings = FilterActionStrings.of(context);
+    final captionStyle =
+        theme.typography.caption.copyWith(color: theme.secondaryTextColor);
+    final bodyStyle =
+        theme.typography.body.copyWith(color: theme.primaryTextColor);
+
+    Widget switchRow({
+      required String title,
+      required String? subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppDimensions.listItemPaddingH,
+          vertical: AppDimensions.spacingS,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: bodyStyle),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: captionStyle),
+                  ],
+                ],
+              ),
+            ),
+            ReederSwitch(value: value, onChanged: onChanged),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReederSectionHeader(title: strings.sectionTitle),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.listItemPaddingH,
+          ),
+          child: Text(strings.sectionDescription, style: captionStyle),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        switchRow(
+          title: strings.enableLabel,
+          subtitle: strings.enableDescription,
+          value: _actionsEnabled,
+          onChanged: (value) => setState(() => _actionsEnabled = value),
+        ),
+        switchRow(
+          title: strings.laterLabel,
+          subtitle: strings.saveHint,
+          value: _addToLater,
+          onChanged: (value) => setState(() => _addToLater = value),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.listItemPaddingH,
+          ),
+          child: Text(strings.privateTagsLabel, style: bodyStyle),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        if (_actionTags.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(strings.noPrivateTags, style: captionStyle),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Wrap(
+              spacing: AppDimensions.spacingS,
+              runSpacing: AppDimensions.spacingS,
+              children: [
+                for (final tag in _actionTags)
+                  _SelectableChip(
+                    label: tag.name,
+                    isSelected: _selectedActionTagIds.contains(tag.id),
+                    onTap: () => setState(() {
+                      if (!_selectedActionTagIds.remove(tag.id)) {
+                        _selectedActionTagIds.add(tag.id);
+                      }
+                    }),
+                    theme: theme,
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: AppDimensions.spacingM),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.listItemPaddingH,
+          ),
+          child: Row(
+            children: [
+              ReederButton.text(
+                label: strings.previewButton,
+                disabled: _actionPreviewLoading,
+                onPressed: _loadActionPreview,
+              ),
+              const SizedBox(width: AppDimensions.spacingM),
+              if (_actionPreviewLoading)
+                Text(strings.previewLoading, style: captionStyle),
+            ],
+          ),
+        ),
+        if (_actionPreviewFailed)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(strings.previewError, style: captionStyle),
+          )
+        else if (_actionPreview != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppDimensions.spacingS),
+                Text(
+                  strings.previewCount(_actionPreview!.matchCount),
+                  style: captionStyle,
+                ),
+                if (_actionPreview!.sampleTitles.isEmpty)
+                  Text(strings.noMatches, style: captionStyle)
+                else ...[
+                  const SizedBox(height: AppDimensions.spacingXS),
+                  Text(strings.previewSamples, style: captionStyle),
+                  for (final title in _actionPreview!.sampleTitles)
+                    Text('• $title', style: captionStyle),
+                ],
+                const SizedBox(height: AppDimensions.spacingXS),
+                Text(strings.saveHint, style: captionStyle),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
   /// Saves the filter (create or update).
   Future<void> _saveFilter() async {
     final l10n = AppLocalizations.of(context)!;
@@ -438,7 +675,8 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
       _showError(l10n.searchArticles);
       return;
     }
-    final search = _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
+    final search =
+        _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       _showError(l10n.pleaseEnterFilterName);
@@ -461,6 +699,15 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           feedTypes: _selectedFeedTypes.toList(),
           matchWholeWord: _matchWholeWord,
         );
+        final accountId = _actionAccountId ??
+            await ref.read(accountSwitchProvider.notifier).resolve();
+        await ref.read(filterActionServiceProvider).saveConfig(
+              accountId: accountId,
+              filterId: widget.filterId!,
+              enabled: _actionsEnabled,
+              tagIds: _selectedActionTagIds.toList(),
+              addToLater: _addToLater,
+            );
       } else {
         await notifier.createFilter(
           search: search,
@@ -604,23 +851,19 @@ class _SelectableChip extends StatelessWidget {
           vertical: AppDimensions.spacingS,
         ),
         decoration: BoxDecoration(
-          color: isSelected
-              ? theme.accentColor
-              : theme.secondaryBackgroundColor,
+          color:
+              isSelected ? theme.accentColor : theme.secondaryBackgroundColor,
           borderRadius: BorderRadius.circular(AppDimensions.radiusM),
           border: Border.all(
-            color: isSelected
-                ? theme.accentColor
-                : theme.separatorColor,
+            color: isSelected ? theme.accentColor : theme.separatorColor,
             width: 1,
           ),
         ),
         child: Text(
           label,
           style: theme.typography.caption.copyWith(
-            color: isSelected
-                ? const Color(0xFFFFFFFF)
-                : theme.primaryTextColor,
+            color:
+                isSelected ? const Color(0xFFFFFFFF) : theme.primaryTextColor,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
           ),
         ),

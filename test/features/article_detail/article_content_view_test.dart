@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/features/article_detail/narration_document.dart';
 import 'package:reeder/features/article_detail/reading_layout.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
+import 'package:reeder/features/article_detail/widgets/article_find.dart';
 import 'package:reeder/shared/providers/settings_provider.dart';
 
 void main() {
@@ -69,6 +71,54 @@ void main() {
     current.value = current.value.change(option: LayoutOption.size, value: 6);
     await tester.pumpAndSettle();
     expect(rich('English').text.style!.fontSize, 22);
+  });
+
+  testWidgets('find reaches the last section and returns to the first hit',
+      (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.binding.setSurfaceSize(const Size(360, 480));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final matches = ArticleMatches('Story', List.generate(30, (i) {
+      return '<h2>Section $i</h2><p>Needle $i ${'reading ' * 18}</p>';
+    }).join(), 'Needle');
+    final original = matches.content;
+    Future<void> jump(int index) async {
+      matches.move(index - matches.index);
+      expect(matches.content, same(original));
+      await tester.pumpWidget(host(CustomScrollView(
+        controller: controller,
+        slivers: [
+          ArticleContentView(
+            content: matches.content,
+            findAnchor: matches.anchor,
+            findFraction: matches.fraction,
+          ),
+        ],
+      )));
+      await tester.pumpAndSettle();
+      final hit = find.byWidgetPredicate((w) => w is RichText &&
+          w.text.toPlainText().contains('Needle $index '));
+      expect(hit, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(hit);
+      final first = paragraph.getBoxesForSelection(
+          const TextSelection(baseOffset: 1, extentOffset: 7)).first;
+      expect(paragraph.localToGlobal(first.toRect().center).dy,
+          inInclusiveRange(0, 479));
+      var highlighted = false;
+      tester.widget<RichText>(hit).text.visitChildren((span) {
+        if (span.style?.backgroundColor == const Color(0xffffab40)) {
+          highlighted = true;
+        }
+        return true;
+      });
+      expect(highlighted, isTrue);
+    }
+
+    await jump(0);
+    await jump(29);
+    await jump(0);
+    await jump(14);
   });
 
   testWidgets('outline jumps can change anchors without changing the HTML',

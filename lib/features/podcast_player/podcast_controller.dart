@@ -52,6 +52,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   int? _feedId;
   PodcastPreference? _prefs;
   bool _skipOutro = false;
+  Duration? _rangeEnd;
 
   Future<PodcastPreference?> preferences(int feedId) {
     final db = AppDatabase.instance;
@@ -87,7 +88,6 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         state.isActive) {
       _prefs = prefs;
       _skipOutro = prefs.outro > 0;
-      await _service.setShowEffects(prefs);
       if (_prefs == prefs) await _service.setShowSpeed(prefs.speed);
     }
   }
@@ -225,7 +225,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
         }
         _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (timer) {
           state = _service.currentState;
-          if (_chapterEnd != null && state.position >= _chapterEnd!) {
+          if (_rangeEnd != null && state.position >= _rangeEnd!) {
+            _rangeEnd = null;
+            unawaited(pause());
+          } else if (_chapterEnd != null && state.position >= _chapterEnd!) {
             _sleepNow();
           } else if (_skipOutro && state.duration > Duration.zero) {
             final outro = Duration(seconds: _prefs!.outro);
@@ -306,6 +309,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     String? feedTitle,
     List<PodcastChapter>? chapters,
     Duration? startPosition,
+    Duration? rangeEnd,
   }) async {
     final audioUrl = episode.audioUrl;
     if (audioUrl == null || audioUrl.isEmpty) return;
@@ -319,6 +323,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       if (!mounted || generation != _generation) return;
     }
     if (_episode?.id == episode.id && state.isActive) {
+      _rangeEnd = rangeEnd != null &&
+              (startPosition == null || rangeEnd > startPosition)
+          ? rangeEnd
+          : null;
       if (startPosition != null) await seekTo(startPosition);
       if (mounted && generation == _generation && !state.isPlaying) {
         await resume();
@@ -331,6 +339,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       await _save();
       if (!mounted || generation != _generation) return;
       _episode = null;
+      _rangeEnd = null;
       _ticker?.cancel();
       _ticker = null;
       await _service.stop();
@@ -373,9 +382,12 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
                 milliseconds: (saved.positionMs - (prefs?.rewind ?? 0) * 1000)
                     .clamp(0, saved.positionMs)));
     _skipOutro = (prefs?.outro ?? 0) > 0 && startPosition == null;
+    _rangeEnd = rangeEnd != null &&
+            (startPosition == null || rangeEnd > startPosition)
+        ? rangeEnd
+        : null;
     await _service.play(
       showSpeed: prefs?.speed,
-      effects: prefs,
       audioUrl: audioUrl,
       localPath: localPath,
       episodeTitle: episode.title,
@@ -471,6 +483,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   Future<void> _stop({required bool dismiss}) async {
     unawaited(_meter.stop(this));
     setSleepTimer(null);
+    _rangeEnd = null;
     final generation = ++_generation;
     _ticker?.cancel();
     _ticker = null;

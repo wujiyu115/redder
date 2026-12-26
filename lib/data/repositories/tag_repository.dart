@@ -294,6 +294,48 @@ class TagRepository {
     });
   }
 
+  /// Adds only missing associations for articles in the specified account.
+  Future<int> tagItems(
+    int tagId,
+    List<int> itemIds, {
+    required int? accountId,
+  }) async {
+    if (itemIds.isEmpty) return 0;
+    return _db.transaction(() async {
+      final tag = await getTagById(tagId);
+      if (tag == null || (!tag.isBuiltIn && tag.accountId != accountId)) {
+        throw StateError('Tag $tagId unavailable for this account');
+      }
+      var inserted = 0;
+      final now = DateTime.now();
+      // Keep each statement below SQLite's legacy 999-variable limit.
+      const chunkSize = 500;
+      for (var start = 0; start < itemIds.length; start += chunkSize) {
+        final chunk = itemIds.skip(start).take(chunkSize);
+        inserted += await _db.customUpdate(
+          '''INSERT INTO tagged_items (tag_id, item_id, account_id, tagged_at)
+             SELECT ?, id, account_id, ? FROM feed_items
+             WHERE account_id IS ? AND id IN (${List.filled(chunk.length, '?').join(',')})
+               AND id NOT IN (SELECT item_id FROM tagged_items WHERE tag_id = ?)''',
+          variables: [
+            Variable(tagId),
+            Variable(now),
+            Variable<int>(accountId),
+            for (final id in chunk) Variable(id),
+            Variable(tagId),
+          ],
+          updates: {_db.taggedItems},
+          updateKind: UpdateKind.insert,
+        );
+      }
+      if (inserted > 0) {
+        await (_db.update(_db.tags)..where((t) => t.id.equals(tagId)))
+            .write(TagsCompanion(itemCount: Value(tag.itemCount + inserted)));
+      }
+      return inserted;
+    });
+  }
+
   /// Removes a tag from an item.
   Future<void> untagItem(int tagId, int itemId) async {
     final existing = await (_db.select(_db.taggedItems)

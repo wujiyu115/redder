@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../../core/theme/app_theme.dart';
+import 'reading_shortcuts.dart';
 
 class ArticlePaging extends StatefulWidget {
   const ArticlePaging({
@@ -26,6 +27,7 @@ class ArticlePaging extends StatefulWidget {
 class ArticlePagingState extends State<ArticlePaging> {
   bool _previous = false;
   bool _next = false;
+  int _page = 1;
   final _starts = <double>[];
   double? _lastOffset;
   double? _lastHeight;
@@ -39,7 +41,10 @@ class ArticlePagingState extends State<ArticlePaging> {
     final height = position.viewportDimension;
     final start = position.pixels;
     if (height <= 0 || !height.isFinite) return;
-    if (_lastOffset != start || _lastHeight != height) _starts.clear();
+    if (_lastOffset != start || _lastHeight != height) {
+      _starts.clear();
+      _page = (start / height).round() + 1;
+    }
     _lastHeight = height;
     // pointerScroll clamps at both ends and counts as user input for ReadingProgress.
     if (direction > 0) {
@@ -70,6 +75,12 @@ class ArticlePagingState extends State<ArticlePaging> {
       }
     }
     _lastOffset = position.pixels;
+    if (position.pixels == start) return;
+    _page = _page + (direction > 0 ? 1 : -1);
+    if (_page < 1) _page = 1;
+    // Paging is off while the article is spoken, so this never races the TTS.
+    announceReading(
+        context, readingText(context, '第 $_page 页', 'Page $_page'));
   }
 
   // Prefer a nearby paragraph or image start, then a line of a long paragraph.
@@ -136,17 +147,27 @@ class ArticlePagingState extends State<ArticlePaging> {
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     final theme = ReederTheme.of(context);
-    Widget button(String label, VoidCallback? action) => Expanded(
-          child: CupertinoButton(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            onPressed: action,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label,
-                  style: theme.typography.caption.copyWith(
-                      color: action == null
-                          ? theme.tertiaryTextColor
-                          : theme.accentColor)),
+    Widget button(String label, VoidCallback? action, {String? hint}) =>
+        Expanded(
+          child: Semantics(
+            button: true,
+            enabled: action != null,
+            label: label,
+            hint: hint,
+            onTap: action,
+            child: ExcludeSemantics(
+              child: CupertinoButton(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                onPressed: action,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(label,
+                      style: theme.typography.caption.copyWith(
+                          color: action == null
+                              ? theme.tertiaryTextColor
+                              : theme.accentColor)),
+                ),
+              ),
             ),
           ),
         );
@@ -162,10 +183,12 @@ class ArticlePagingState extends State<ArticlePaging> {
       ),
       if (widget.onExit != null)
         Row(children: [
-          button(
-              zh ? '上一页' : 'Previous page', _previous ? () => turn(-1) : null),
-          button(zh ? '连续滚动' : 'Continuous scroll', widget.onExit),
-          button(zh ? '下一页' : 'Next page', _next ? () => turn(1) : null),
+          button(zh ? '上一页' : 'Previous page', _previous ? () => turn(-1) : null,
+              hint: 'PageUp'),
+          button(zh ? '连续滚动' : 'Continuous scroll', widget.onExit,
+              hint: zh ? '关闭分页' : 'Turn paging off'),
+          button(zh ? '下一页' : 'Next page', _next ? () => turn(1) : null,
+              hint: 'PageDown'),
         ]),
     ]);
   }

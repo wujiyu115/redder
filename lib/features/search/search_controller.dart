@@ -33,6 +33,9 @@ class SearchController extends StateNotifier<SearchState> {
   int _searchRevision = 0;
   static const _debounceDelay = Duration(milliseconds: 300);
 
+  /// Results per page; [loadMore] fetches the next page after the last item.
+  static const pageSize = 100;
+
   SearchController(this._ref) : super(const SearchState.initial()) {
     _articleRepo = _ref.read(articleRepositoryProvider);
     _feedRepo = _ref.read(feedRepositoryProvider);
@@ -62,6 +65,9 @@ class SearchController extends StateNotifier<SearchState> {
       feedIcons: state.feedIcons,
       isLoading: true,
       hasSearched: state.hasSearched,
+      hasMore: false,
+      isLoadingMore: false,
+      pendingIndex: state.pendingIndex,
     );
 
     _debounceTimer = Timer(_debounceDelay, () {
@@ -89,6 +95,9 @@ class SearchController extends StateNotifier<SearchState> {
       feedIcons: const {},
       isLoading: true,
       hasSearched: true,
+      hasMore: false,
+      isLoadingMore: false,
+      pendingIndex: 0,
     );
 
     try {
@@ -98,7 +107,7 @@ class SearchController extends StateNotifier<SearchState> {
       if (!mounted || revision != _searchRevision) return;
       final results = await _articleRepo.searchArticles(
         query,
-        limit: 100,
+        limit: pageSize,
         accountId: accountId,
         options: _ref.read(searchOptionsProvider),
       );
@@ -108,6 +117,7 @@ class SearchController extends StateNotifier<SearchState> {
         results.map((item) => item.feedId).toSet(),
         accountId: accountId,
       );
+      final pending = await _pendingCount(accountId);
 
       if (mounted && revision == _searchRevision) {
         state = SearchState(
@@ -117,6 +127,8 @@ class SearchController extends StateNotifier<SearchState> {
           feedIcons: feeds.map((id, feed) => MapEntry(id, feed.iconUrl)),
           isLoading: false,
           hasSearched: true,
+          hasMore: results.length >= pageSize,
+          pendingIndex: pending,
         );
       }
     } catch (e) {
@@ -131,6 +143,68 @@ class SearchController extends StateNotifier<SearchState> {
           error: e.toString(),
         );
       }
+    }
+  }
+
+  /// Appends the next page of the active query, if there is one.
+  Future<void> loadMore() async {
+    final current = state;
+    if (current.isLoading || current.isLoadingMore || !current.hasMore) return;
+    if (current.results.isEmpty) return;
+    final query = current.query;
+    final revision = _searchRevision;
+    state = current.copyWith(isLoadingMore: true);
+
+    try {
+      final accountId = await _ref.read(activeAccountIdProvider.future);
+      if (!mounted || revision != _searchRevision) return;
+      final page = await _articleRepo.searchArticles(
+        query,
+        limit: pageSize,
+        accountId: accountId,
+        options: _ref.read(searchOptionsProvider),
+        after: current.results.last,
+      );
+      if (!mounted || revision != _searchRevision) return;
+      final known = {for (final item in current.results) item.id};
+      final added = page.where((item) => known.add(item.id)).toList();
+      final feeds = await _feedRepo.getFeedsByIds(
+        added.map((item) => item.feedId).toSet(),
+        accountId: accountId,
+      );
+      final pending = await _pendingCount(accountId);
+
+      if (mounted && revision == _searchRevision) {
+        state = SearchState(
+          query: query,
+          results: [...current.results, ...added],
+          feedTitles: {
+            ...current.feedTitles,
+            ...feeds.map((id, feed) => MapEntry(id, feed.title)),
+          },
+          feedIcons: {
+            ...current.feedIcons,
+            ...feeds.map((id, feed) => MapEntry(id, feed.iconUrl)),
+          },
+          isLoading: false,
+          hasSearched: true,
+          hasMore: page.length >= pageSize,
+          pendingIndex: pending,
+        );
+      }
+    } catch (_) {
+      if (mounted && revision == _searchRevision) {
+        state = current;
+      }
+    }
+  }
+
+  /// Pending index rows are a hint only; never fail a search over them.
+  Future<int> _pendingCount(int? accountId) async {
+    try {
+      return await _articleRepo.pendingSearchCount(accountId: accountId);
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -150,6 +224,15 @@ class SearchState {
   final Map<int, String?> feedIcons;
   final bool isLoading;
   final bool hasSearched;
+
+  /// More pages may exist after [results].
+  final bool hasMore;
+
+  /// A [SearchController.loadMore] page is in flight.
+  final bool isLoadingMore;
+
+  /// Articles whose search row is still pending, for the index hint.
+  final int pendingIndex;
   final String? error;
 
   const SearchState({
@@ -159,8 +242,24 @@ class SearchState {
     required this.feedIcons,
     required this.isLoading,
     required this.hasSearched,
+    this.hasMore = false,
+    this.isLoadingMore = false,
+    this.pendingIndex = 0,
     this.error,
   });
+
+  SearchState copyWith({bool? isLoadingMore}) => SearchState(
+        query: query,
+        results: results,
+        feedTitles: feedTitles,
+        feedIcons: feedIcons,
+        isLoading: isLoading,
+        hasSearched: hasSearched,
+        hasMore: hasMore,
+        isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+        pendingIndex: pendingIndex,
+        error: error,
+      );
 
   const SearchState.initial()
       : query = '',
@@ -169,5 +268,8 @@ class SearchState {
         feedIcons = const {},
         isLoading = false,
         hasSearched = false,
+        hasMore = false,
+        isLoadingMore = false,
+        pendingIndex = 0,
         error = null;
 }

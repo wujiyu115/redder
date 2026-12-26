@@ -1917,6 +1917,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     int? limit = 50,
     int? accountId,
     _i24.SearchOptions? options = const _i24.SearchOptions(),
+    _i4.FeedItem? after,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1926,6 +1927,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #limit: limit,
             #accountId: accountId,
             #options: options,
+            #after: after,
           },
         ),
         returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
@@ -1960,6 +1962,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     DateTime? asOf, {
     int? accountId,
     DateTime? since,
+    List<int>? excludeFeedIds,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -1968,6 +1971,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
           {
             #accountId: accountId,
             #since: since,
+            #excludeFeedIds: excludeFeedIds,
           },
         ),
         returnValue: _i6.Future<int>.value(0),
@@ -1975,7 +1979,11 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
 
   @override
   _i6.Future<
-      ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
+      ({
+        Map<int, int> feeds,
+        Map<_i23.ContentType, int> types,
+        Map<int, Map<_i23.ContentType, int>> feedTypes,
+      })> unreadSummary({
     int? accountId,
     DateTime? since,
   }) =>
@@ -1991,10 +1999,19 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
         returnValue: _i6.Future<
             ({
               Map<int, int> feeds,
-              Map<_i23.ContentType, int> types
-            })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
-      ) as _i6
-          .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
+              Map<_i23.ContentType, int> types,
+              Map<int, Map<_i23.ContentType, int>> feedTypes,
+            })>.value((
+          feeds: <int, int>{},
+          types: <_i23.ContentType, int>{},
+          feedTypes: <int, Map<_i23.ContentType, int>>{},
+        )),
+      ) as _i6.Future<
+          ({
+            Map<int, int> feeds,
+            Map<_i23.ContentType, int> types,
+            Map<int, Map<_i23.ContentType, int>> feedTypes,
+          })>);
 
   @override
   _i6.Future<Map<int, int>> getUnreadCounts(
@@ -2073,6 +2090,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
     required bool? unreadOnly,
     int? accountId,
     List<int>? feedIds,
+    List<int>? excludeFeedIds,
     _i23.ContentType? contentType,
     int? tagId,
     _i4.FeedItem? after,
@@ -2095,6 +2113,7 @@ class MockArticleRepository extends _i1.Mock implements _i22.ArticleRepository {
             #unreadOnly: unreadOnly,
             #accountId: accountId,
             #feedIds: feedIds,
+            #excludeFeedIds: excludeFeedIds,
             #contentType: contentType,
             #tagId: tagId,
             #after: after,
@@ -3278,6 +3297,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     int? limit = 50,
     int? accountId,
     _i24.SearchOptions? options = const _i24.SearchOptions(),
+    _i4.FeedItem? after,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3287,6 +3307,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #limit: limit,
             #accountId: accountId,
             #options: options,
+            #after: after,
           },
         ),
         returnValue: _i6.Future<List<_i4.FeedItem>>.value(<_i4.FeedItem>[]),
@@ -3321,6 +3342,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     DateTime? asOf, {
     int? accountId,
     DateTime? since,
+    List<int>? excludeFeedIds,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -3329,6 +3351,7 @@ class MockArticleLocalDataSource extends _i1.Mock
           {
             #accountId: accountId,
             #since: since,
+            #excludeFeedIds: excludeFeedIds,
           },
         ),
         returnValue: _i6.Future<int>.value(0),
@@ -3336,7 +3359,11 @@ class MockArticleLocalDataSource extends _i1.Mock
 
   @override
   _i6.Future<
-      ({Map<int, int> feeds, Map<_i23.ContentType, int> types})> unreadSummary({
+      ({
+        Map<int, int> feeds,
+        Map<_i23.ContentType, int> types,
+        Map<int, Map<_i23.ContentType, int>> feedTypes,
+      })> unreadSummary({
     int? accountId,
     DateTime? since,
   }) =>
@@ -3352,10 +3379,19 @@ class MockArticleLocalDataSource extends _i1.Mock
         returnValue: _i6.Future<
             ({
               Map<int, int> feeds,
-              Map<_i23.ContentType, int> types
-            })>.value((feeds: <int, int>{}, types: <_i23.ContentType, int>{})),
-      ) as _i6
-          .Future<({Map<int, int> feeds, Map<_i23.ContentType, int> types})>);
+              Map<_i23.ContentType, int> types,
+              Map<int, Map<_i23.ContentType, int>> feedTypes,
+            })>.value((
+          feeds: <int, int>{},
+          types: <_i23.ContentType, int>{},
+          feedTypes: <int, Map<_i23.ContentType, int>>{},
+        )),
+      ) as _i6.Future<
+          ({
+            Map<int, int> feeds,
+            Map<_i23.ContentType, int> types,
+            Map<int, Map<_i23.ContentType, int>> feedTypes,
+          })>);
 
   @override
   _i6.Future<Map<int, int>> unreadCountsForFeeds(
@@ -3412,6 +3448,7 @@ class MockArticleLocalDataSource extends _i1.Mock
     required bool? unreadOnly,
     int? accountId,
     List<int>? feedIds,
+    List<int>? excludeFeedIds,
     _i23.ContentType? contentType,
     int? tagId,
     _i4.FeedItem? after,
@@ -3434,6 +3471,7 @@ class MockArticleLocalDataSource extends _i1.Mock
             #unreadOnly: unreadOnly,
             #accountId: accountId,
             #feedIds: feedIds,
+            #excludeFeedIds: excludeFeedIds,
             #contentType: contentType,
             #tagId: tagId,
             #after: after,
@@ -4694,17 +4732,6 @@ class MockPodcastService extends _i1.Mock implements _i8.PodcastService {
       ) as _i8.PodcastPlayerState);
 
   @override
-  _i6.Future<void> setShowEffects(_i4.PodcastPreference? prefs) =>
-      (super.noSuchMethod(
-        Invocation.method(
-          #setShowEffects,
-          [prefs],
-        ),
-        returnValue: _i6.Future<void>.value(),
-        returnValueForMissingStub: _i6.Future<void>.value(),
-      ) as _i6.Future<void>);
-
-  @override
   _i6.Future<void> play({
     required String? audioUrl,
     String? localPath,
@@ -4714,7 +4741,6 @@ class MockPodcastService extends _i1.Mock implements _i8.PodcastService {
     List<_i8.PodcastChapter>? chapters,
     Duration? startPosition,
     double? showSpeed,
-    _i4.PodcastPreference? effects,
   }) =>
       (super.noSuchMethod(
         Invocation.method(
@@ -4729,7 +4755,6 @@ class MockPodcastService extends _i1.Mock implements _i8.PodcastService {
             #chapters: chapters,
             #startPosition: startPosition,
             #showSpeed: showSpeed,
-            #effects: effects,
           },
         ),
         returnValue: _i6.Future<void>.value(),

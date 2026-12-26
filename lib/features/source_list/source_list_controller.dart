@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../filter/filter_action_providers.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/utils/app_logger.dart';
@@ -13,6 +14,7 @@ import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/tag_repository.dart';
 import '../podcast_player/auto_downloads.dart';
+import '../../data/services/article_mutes.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/feed_refresh_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
@@ -43,10 +45,15 @@ final recentUnreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
   ref.onCancel(timer.cancel);
   ref.onResume(ref.invalidateSelf);
   ref.onDispose(timer.cancel);
-  return ref.watch(articleRepositoryProvider).recentUnreadCount(
-        ref.read(timelineClockProvider)(),
+  final repo = ref.watch(articleRepositoryProvider);
+  final asOf = ref.read(timelineClockProvider)();
+  final since = ref.watch(timelineSinceProvider);
+  final mutes = await ArticleMuteStore.rules(sources.accountId);
+  return repo.recentUnreadCount(
+        asOf,
         accountId: sources.accountId,
-        since: ref.watch(timelineSinceProvider),
+        since: since,
+        excludeFeedIds: mutes.sqlFeedIds,
       );
 });
 
@@ -178,8 +185,22 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // of a per-feed loop (missing feedIds are treated as 0).
       final counts =
           await _articleRepo.unreadSummary(accountId: accountId, since: since);
+      // Muted sources stay listed but stop contributing to badges.
+      final mutedFeeds = (await ArticleMuteStore.rules(accountId)).feedIds;
+      final types = Map<ContentType, int>.from(counts.types);
+      for (final feedId in mutedFeeds) {
+        for (final entry in counts.feedTypes[feedId]?.entries ??
+            const <MapEntry<ContentType, int>>[]) {
+          final left = (types[entry.key] ?? 0) - entry.value;
+          if (left > 0) {
+            types[entry.key] = left;
+          } else {
+            types.remove(entry.key);
+          }
+        }
+      }
       final feeds = rawFeeds.map((f) {
-        final unread = counts.feeds[f.id] ?? 0;
+        final unread = mutedFeeds.contains(f.id) ? 0 : (counts.feeds[f.id] ?? 0);
         return unread == f.unreadCount ? f : f.copyWith(unreadCount: unread);
       }).toList();
 
@@ -244,7 +265,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
         feedsByFolder: feedsByFolder,
         feedsByType: feedsByType,
         totalUnreadCount: totalUnread,
-        unreadByContentType: counts.types,
+        unreadByContentType: types,
         hideRead: _hideRead,
       ));
     } catch (e, st) {
@@ -269,9 +290,21 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   Future<RefreshResult> refreshAll() async {
     _log.info('refreshAll: starting');
     final result = await _refreshService.refreshAll();
+    await _runFilterActions(_activeAccountId);
     if (mounted && result.hasNewItems) _refreshOffline();
     await _loadData();
     return result;
+  }
+
+  Future<void> _runFilterActions(int? accountId) async {
+    try {
+      await _ref.read(filterActionServiceProvider).runPending(
+            accountId: accountId,
+            isStillActive: () => mounted && accountId == _activeAccountId,
+          );
+    } catch (_) {
+      // Auto actions are best-effort and must never fail a manual refresh.
+    }
   }
 
   Future<bool> markSourceRead({int? feedId, int? folderId}) async {
@@ -295,6 +328,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     _log.info('refreshFeed: feedId=$feedId');
     if (_activeAccountId != null) return triggerSync();
     final result = await _refreshService.refreshFeed(feedId);
+    await _runFilterActions(_activeAccountId);
     if (mounted && result.hasNewItems) _refreshOffline();
     await _loadData();
     if (result.hasErrors) throw StateError('Feed failed to refresh');
@@ -631,6 +665,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
         await _syncBridge.refreshAccount(accountId);
       } else {
         final result = await _refreshService.refreshAll();
+        await _runFilterActions(accountId);
         if (result.hasErrors) throw StateError('Some feeds failed to refresh');
       }
     } finally {

@@ -39,11 +39,6 @@ class FakeAudio implements PodcastService {
   @override
   Stream<PodcastPlayerState> get stateStream => events.stream;
 
-  PodcastPreference? activeEffects;
-  @override
-  Future<void> setShowEffects(PodcastPreference? prefs) async =>
-      activeEffects = prefs;
-
   @override
   Future<void> play(
       {required String audioUrl,
@@ -53,9 +48,7 @@ class FakeAudio implements PodcastService {
       String? artworkUrl,
       List<PodcastChapter>? chapters,
       double? showSpeed,
-      PodcastPreference? effects,
       Duration? startPosition}) async {
-    activeEffects = effects;
     playedFile = localPath;
     starts.add(startPosition);
     currentState = PodcastPlayerState(
@@ -692,20 +685,12 @@ void main() {
     await controller.playEpisode(episode: episodes.first);
     expect(player.starts.single, const Duration(seconds: 45));
     expect(player.currentState.speed, 1.5);
-    expect(player.activeEffects, prefs);
-    await controller.savePreferences(
-        prefs.copyWith(enhanceVoice: false, levelVolume: true), null);
-    expect(player.activeEffects!.enhanceVoice, isFalse);
-    expect(player.activeEffects!.levelVolume, isTrue);
     player.advance(point);
     await controller.playEpisode(episode: b);
-    expect(player.activeEffects, isNull);
     expect(player.currentState.speed, 1);
     expect(player.starts.last, Duration.zero);
     await controller.playEpisode(episode: episodes.first);
     expect(player.starts.last, point - const Duration(seconds: 10));
-    expect(player.activeEffects!.levelVolume, isTrue);
-    expect(player.activeEffects!.skipSilence, isTrue);
     player.advance(const Duration(minutes: 59, seconds: 31));
     await tester.pump(const Duration(milliseconds: 250));
     expect(player.currentState.position, const Duration(hours: 1));

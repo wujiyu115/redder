@@ -33,6 +33,7 @@ class ArticleContentView extends StatefulWidget {
   final String? cover;
   final String? articleUrl;
   final String? findAnchor;
+  final double? findFraction;
   final VoidCallback? onAnchorMiss;
   final int? spokenSentence;
   final bool followSpeech;
@@ -66,6 +67,7 @@ class ArticleContentView extends StatefulWidget {
     this.cover,
     this.articleUrl,
     this.findAnchor,
+    this.findFraction,
     this.onAnchorMiss,
     this.spokenSentence,
     this.followSpeech = true,
@@ -150,11 +152,13 @@ class _ArticleContentViewState extends State<ArticleContentView> {
   void didUpdateWidget(ArticleContentView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.content != widget.content ||
-        oldWidget.findAnchor != widget.findAnchor ||
+        (oldWidget.findAnchor == null) != (widget.findAnchor == null) ||
         oldWidget.cover != widget.cover ||
         oldWidget.renderMode != widget.renderMode ||
         oldWidget.bionicReading != widget.bionicReading) {
       _prepareDisplayContent();
+    } else if (oldWidget.findAnchor != widget.findAnchor) {
+      _revealAnchor();
     } else if (_coverVisible(oldWidget) != _coverVisible(widget)) {
       // Only the lead split depends on this option; avoid re-running the
       // photo split and Bionic transform on a resize/cover toggle.
@@ -164,6 +168,37 @@ class _ArticleContentViewState extends State<ArticleContentView> {
         oldWidget.layout != widget.layout) {
       _followSentence();
     }
+  }
+
+  void _revealAnchor() {
+    final key = _htmlKey;
+    final anchor = widget.findAnchor;
+    if (key == null || anchor == null) return;
+    bool current() => mounted && _htmlKey == key && widget.findAnchor == anchor;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!current()) return;
+      final fraction = widget.findFraction;
+      if (fraction != null && _asSliver && !_hasInlineMedia) {
+        final position = Scrollable.of(context).position;
+        // Bound the number of lazy children laid out in one frame. The HTML
+        // anchor still resolves the exact line after the coarse text estimate.
+        final step = position.viewportDimension * 8;
+        final target = fraction * position.maxScrollExtent;
+        if (step > 0 && target.isFinite) {
+          final steps = ((target - position.pixels).abs() / step).floor();
+          for (var i = 0; i < steps; i++) {
+            final before = position.pixels;
+            final next = before + (target - before).clamp(-step, step);
+            position.jumpTo(next.clamp(0.0, position.maxScrollExtent));
+            await WidgetsBinding.instance.endOfFrame;
+            if (!current()) return;
+            if (position.pixels == before) break;
+          }
+        }
+      }
+      final found = await key.currentState?.scrollToAnchor(anchor);
+      if (current() && found != true) widget.onAnchorMiss?.call();
+    });
   }
 
   Color get _speechColor =>
@@ -279,7 +314,6 @@ class _ArticleContentViewState extends State<ArticleContentView> {
     // shortcut: keep inline players mounted during scrolling; use per-player
     // keep-alive if articles with embedded media need lazy layout.
     final lazyLayout = _asSliver && !_hasInlineMedia;
-    final anchor = widget.findAnchor;
     final htmlKey = _htmlKey;
     Widget part(String source) => HtmlWidget(
           source,
@@ -308,20 +342,11 @@ class _ArticleContentViewState extends State<ArticleContentView> {
                 element.id == NarrationDocument.anchor(spoken)) {
               _followSentence();
             }
-            if (anchor != null && element.id == anchor && htmlKey != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) async {
-                if (!mounted || _htmlKey != htmlKey) return;
-                final found =
-                    await htmlKey.currentState?.scrollToAnchor(anchor);
-                if (mounted && _htmlKey == htmlKey && found != true) {
-                  widget.onAnchorMiss?.call();
-                }
-              });
-            }
+            if (element.id == widget.findAnchor) _revealAnchor();
             return _buildCustomStyles(element, theme);
           },
           onTapUrl: (url) {
-            if ((anchor != null && url == '#$anchor') ||
+            if ((widget.findAnchor != null && url == '#${widget.findAnchor}') ||
                 (widget.spokenSentence != null &&
                     url ==
                         '#${NarrationDocument.anchor(widget.spokenSentence!)}')) {
@@ -352,6 +377,7 @@ class _ArticleContentViewState extends State<ArticleContentView> {
           height: widget.lineHeight,
           color: theme.primaryTextColor),
       child: _ArticleStyle(
+          activeHit: widget.findFraction == null ? null : widget.findAnchor,
           layout: widget.layout,
           cover: widget.layout?.enabled(LayoutOption.cover) == true
               ? widget.cover
@@ -515,15 +541,18 @@ String _applyBionicReading(String html) => BionicReading.applyToHtml(html);
 /// repainting the whole article. Both are replaced by [_ArticleImage].
 class _ArticleStyle extends InheritedWidget {
   const _ArticleStyle(
-      {required this.layout,
+      {required this.activeHit,
+      required this.layout,
       required this.cover,
       required this.articleUrl,
       required super.child});
   final ReadingLayout? layout;
   final String? cover;
   final String? articleUrl;
+  final String? activeHit;
   @override
   bool updateShouldNotify(_ArticleStyle oldWidget) =>
+      oldWidget.activeHit != activeHit ||
       !_sameLayout(oldWidget.layout, layout) ||
       oldWidget.cover != cover ||
       oldWidget.articleUrl != articleUrl;
@@ -658,6 +687,16 @@ class _ArticleWidgetFactory extends WidgetFactory {
       }
     }
     super.parse(tree);
+    if (attrs['data-reeder-find'] case final String hit?) {
+      tree.inherit<String>((resolved, id) {
+        final active = resolved.get<_ArticleStyle>()?.activeHit;
+        return resolved.copyWith(
+            style: TextStyle(
+          color: const Color(0xff191919),
+          backgroundColor: Color(active == id ? 0xffffab40 : 0xffffec87),
+        ));
+      }, hit);
+    }
     final marker = tree.element.attributes['data-reeder-speech'];
     if (marker == null) return;
     tree.inherit<String>((resolved, id) {

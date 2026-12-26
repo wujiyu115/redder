@@ -68,6 +68,19 @@
 | REX-27 | 账号凭据和发布授权安全 | 待验收（工作区） | `edit_account_page.dart`、`sync_provider.dart` 及对应 2 项专项；换账号/服务/路径必须重新输入密码，OAuth 重授权不沿用旧发布授权，账号编辑或删除清理自动发布发布凭据和配置，自动同步支持删除墓碑 | 已覆盖账号隔离与身份变更；真实账号和服务联调待做 |
 | REX-28 | 数据库与历史文章统一清理 | 待验收（工作区） | `database_cleanup_dialog.dart`、`storage_section.dart`、`article_retention.dart`、`storage_cleanup.dart`、`data_settings_page.dart`；保留/账号/同步防重导专项与设置交互 Test 通过，全量 1,119 项通过 | 数据库（含预取正文）点击后统一选择全部/7/30/90/180 天、是否包含未读、清理后压缩或仅压缩；保留收藏、标签、笔记与划线、稍后阅读、阅读进度、音视频和朗读队列，自动保留期限仍只清理过期已读文章；待真机容量和 VACUUM 回归 |
 
+## 2026-12-26 调研首批实现（工作区）
+
+来源为[竞品调研](reading-competitor-research-2026-12.md)优先建议 1–7。本次未改数据库 schema，持久化均复用 `home_entries` 按账号 scope 隔离；新增界面文案暂用局部中英辅助函数，后续统一迁入 `lib/l10n`。全量 `flutter test --no-pub` 1,170 项通过（含 B11 修复回归），`flutter analyze --no-pub` 无错误或警告，仅 13 条 info。
+
+| ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
+|---|---|---|---|---|
+| REX-29 | 限时静音来源和关键词 | 待验收（工作区） | `article_mutes.dart`、`mute_ui.dart`、文章/来源列表控制器与页面、`data_settings_page.dart`；`article_mutes_test.dart` 覆盖账号隔离、到期恢复、分页补齐、角标扣除和已读不变 | 长按入口和管理弹窗未做 widget 测试；被静音来源自身时间线显示为空 |
+| REX-30 | 筛选规则自动动作 | 待验收（工作区） | `filter_action_service.dart`、`filter_action_providers.dart`、`filter_editor_page.dart`、`sync_lifecycle_bridge.dart`；8 项专项覆盖仅新文章、幂等、账号隔离、拒绝共享/自动发布标签和同步触发 | 仅对新文章生效，保存前预览不写库；编辑器动作区未做 widget 测试 |
+| REX-31 | 摘录合辑、Obsidian 增量导出与分享隐私 | 待验收（工作区） | `excerpts.dart`、`excerpts_page.dart`、`excerpt_obsidian.dart`、`excerpt_strings.dart`；覆盖多选合辑按标签/搜索汇总、Markdown 复制/分享、按 ID 增量追加和保留手写内容；分享和合辑默认排除私人笔记并每次显式确认 | 仅写用户选定目录；旧摘录修改不回写；未连真实 Obsidian 仓库 |
+| REX-32 | 逐字稿区间摘录 | 待验收（工作区） | `transcript.dart`、`transcript_excerpt.dart`、`excerpts.dart`、`podcast_controller.dart`；`transcript_excerpt_test.dart` 覆盖连续句选择、起止时间、回听末句暂停、取消和账号隔离 | 仅本机保存文本与时间，不复制音频 |
+| REX-33 | 搜索分页与章节命中 | 待验收（工作区） | `article_search.dart`、`article_local_ds.dart`、`article_repository.dart`、`search_controller.dart`、`search_page.dart`、`article_outline.dart`、`article_find.dart`、`article_content_view.dart`；B11 修复查找复用静态正文锚点、大跨度跳转按比例分段加载再用锚点精确定位；11,000 条分页、章节芯片、关闭恢复和账号回归通过 | B11 三轮 15/15 次跨章跳转（含末章回首章）目标段落可见且无超标帧；索引中提示不自动重跑查询 |
+| REX-34 | 阅读键盘与无障碍 | 待验收（工作区） | `reading_shortcuts.dart`、`article_paging.dart`、`article_find.dart`、`article_outline_sheet.dart`、`article_detail_page.dart`；`reading_shortcuts_test.dart` 覆盖方向/翻页/PageUp/PageDown/Ctrl/⌘+F/Esc、输入框不抢占和读屏播报 | 方向键按滑动方向映射为后退/前进，未做文末再按前进打开下一篇；未做语义焦点重排 |
+
 补充修正：
 
 - REX-01：长文目录解析延后到首帧后并在后台 isolate 运行；目录打开时读取当前可见段落并按解析时建立的章节索引高亮，重复段落用滚动进度辅助消歧；段落键统一先归一化空白再截取；修复同文重复跳转不生效，新增回归。
@@ -80,7 +93,9 @@
 - 第二轮审查修复：不同账号内置标签手动/自动发布不再共用固定文件名（每配置独立随机文件名）；账号身份变化不沿用旧发布授权；发布/停用/自动更新按账号加锁并带修订号，避免并发重新上传；停用或删标签不自动删除远端文件，只清本地授权；账号编辑、删除清理对应自动发布凭据；修复已删除阅读位置被自动同步恢复（本地持久墓碑）；自动同步和自动发布补网络超时。
 - 后续修复：设置页 WebDAV 备份按钮改用命名路由 `webDavBackup`，修复进入 `/settings/data/webdav` 显示 page not found，并补从数据与存储进入、返回的回归；原独立「清理已读文章」与数据库压缩合并为统一的数据库清理入口，支持全部时间、含未读选项和清理后自动压缩。
 
-仍不在本轮交付：iOS 跳过静音/人声增强/音量均衡（Android 已有）、CarPlay / Android Auto 独立入口、共享订阅源远端旧文件的自动清理、双语阅读使用入口（保持移除）。
+## 后续候选调研
+
+已完成四路竞品调研与去重排序，候选功能和来源见[阅读与播客竞品功能调研](reading-competitor-research-2026-12.md)。优先候选为限时静音、筛选自动动作、跨文章摘录合辑与 Obsidian 增量写入、逐字稿区间摘录、搜索增强、分享隐私默认和无障碍/键盘操作；2026-12-26 已在工作区实现为 REX-29～REX-34，详见上节。音效、CarPlay/Android Auto、双语阅读和远端旧文件自动清理已从范围移除。
 
 ## 性能基准执行记录
 
@@ -91,7 +106,13 @@
 | B02 | REX-05～REX-09 | Flutter 全量测试 916 项 | 离线、朗读队列、报告和订阅源 | 功能专项通过 | 断网、365 天查询和真实设备短测仍待执行 |
 | B04 | `747513f` 收尾功能（含目录扫描修复） | Android Release `qa24`，MuMu Android 15，三轮 | 87015 打开、版面重排、32,000 像素滚动 | 部分通过：位置保持通过；首屏正文可见 106.9～187.9 ms、滚动和字号重排存在超标帧 | `docs/reading-next-features-performance.md`；`flutter test --no-pub` 960 项通过，未通过项不写成已验收 |
 | B05 | `19a9299` + 上一轮工作区 | Flutter 全量测试 1,032 项；Android Release `review25`，MuMu Android 15，720×1280，60 Hz，Vulkan | 87015 冷启打开、版面重排、32,000 像素滚动，单轮 | 部分完成：正文首个可见 68.2 ms；连续滚动 641 帧 P95 2.3 ms、0 帧超过 33 ms；打开转场前 380 ms 最大间隔 76.1 ms，字号重排 P95 71.1 ms（1 帧 71/9 ms） | 首屏达标，转场与重排超标；仅单轮探索性复测 |
-| B06 | `19a9299` + 本轮最终工作区 | Flutter 全量测试 1,119 项、`analyze` 无错误；Android Release `review25`，MuMu Android 15，720×1280，60 Hz，Vulkan | 三轮 87015 冷启打开、字号六次重排、32,000 像素滚动；另测 365 天阅读统计和 2026177 的 48 图冷/热读（最终包） | 部分通过：正文首见 30.5～47.8 ms；转场前 380 ms 最大间隔 31.0/41.0/41.9 ms（2 轮超标）；滚动 P95 1.93～2.06 ms、0 帧超过 33.3 ms、位置保持三轮通过；重排 P95 41.0/25.3/23.7 ms（1 轮超标）；48 图冷读 48 次、热读重复 0 次，图集滚动 P95 1.7 ms、0 帧超过 33.3 ms；365 天查询 2.5 ms、统计滚动 P95 1.4 ms（242 帧 1 帧超过 16.7 ms） | 优化前同机三轮：首见 41.6～74.1 ms、转场 47.1～70.5 ms、滚动 P95 3.6～4.3 ms、重排 P95 25.2～65.3 ms；最终三轮转场 2 轮超标、重排 1 轮超标，不记为完全通过；仍无 iPhone 真机结果 |
+| B06 | `19a9299` + 本轮最终工作区 | Flutter 全量测试 1,117 项（删除废弃功能后）、`analyze` 无错误；Android Release `review25`，MuMu Android 15，720×1280，60 Hz，Vulkan | 三轮 87015 冷启打开、字号六次重排、32,000 像素滚动；另测 365 天阅读统计和 2026177 的 48 图冷/热读（最终包） | 部分通过：正文首见 30.5～47.8 ms；转场前 380 ms 最大间隔 31.0/41.0/41.9 ms（2 轮超标）；滚动 P95 1.93～2.06 ms、0 帧超过 33.3 ms、位置保持三轮通过；重排 P95 41.0/25.3/23.7 ms（1 轮超标）；48 图冷读 48 次、热读重复 0 次，图集滚动 P95 1.7 ms、0 帧超过 33.3 ms；365 天查询 2.5 ms、统计滚动 P95 1.4 ms（242 帧 1 帧超过 16.7 ms） | 优化前同机三轮：首见 41.6～74.1 ms、转场 47.1～70.5 ms、滚动 P95 3.6～4.3 ms、重排 P95 25.2～65.3 ms；最终三轮转场 2 轮超标、重排 1 轮超标，不记为完全通过；仍无 iPhone 真机结果 |
+| B07 | `ddf699b` + REX-29～REX-34 工作区 | Flutter 全量测试 1,158 项、`analyze` 仅 12 条 info；Android Release `review25` 重构建并安装到 MuMu Android 15 | 功能回归、代码审查修复与 MuMu 真实交互验证 | 通过（功能与真机流程）：静音来源/关键词、管理弹窗取消后角标恢复；筛选创建/预览/启用 Later 后新文章经刷新自动入稍后读；搜索滚动分页到第 45 条、章节命中芯片 4/4 跳转；PageDown/Esc、分页按钮语义与翻页栏；逐字稿区间摘录 0:04–0:12；合辑预览；Obsidian 导出到 Documents 生成 md 与 ledger；分享前确认默认不含私人笔记。实测发现手动刷新不触发自动动作，已补齐手动刷新/单源刷新/下拉刷新路径并复测通过 | 首屏、滚动、重排性能未复测；iOS 真机无障碍与键盘未验 |
+| B08 | `ddf699b` + REX-29～34 工作区 | MuMu Android 15，独立 x64 Release 包 `stress26` | 长文三轮、48 图冷读与热读、365 天统计 | 部分通过。首个正文帧光栅化 45.68～74.32 ms，滚动无超过 33.3 ms 的帧。转场 3/3 轮超标，重排 1/3 轮超标 | 见[性能报告](reading-next-features-performance.md#5-执行日志) |
+| B09 | 同一工作区 | MuMu Android 15，`stress26`，三轮压力测试与 ADB 交互 | 11,000 篇文章、90% 来源静音、200 个关键词、1,000 条摘录、3,000 句逐字稿、600 个文内命中 | 部分通过（修复前基线）。全文搜索分页顺序、自动动作和增量导出校验通过。长文跨章跳转三轮均有超标帧，末章回首章实际定位失败 | 见[压力测试、复现步骤与限制](reading-next-features-performance.md#b09--同机新功能压力测试)，问题在 B11 修复 |
+| B10 | 同一工作区 + B11 修复 | MuMu Android 15，`stress26`，三轮 87015 | 查找与打开优化后的首屏、转场、滚动、重排 | 部分通过。光栅化 53.55～60.44 ms，滚动 0 超过 33.3 ms，重排 0 超过 33.3 ms；转场 1/3 轮超标（此前 3/3） | 见[性能报告 B10](reading-next-features-performance.md#b10--2026-12-26-查找与打开优化复测) |
+| B11 | 同一工作区 + B09 修复 | MuMu Android 15，`stress26`，三轮压力测试 | 同 B09 样本复测静音分页、自动动作、预览、摘录、逐字稿和 600 命中跨章跳转 | 通过（功能与压力回归）：静音普通续页 P95 2.27～2.40 ms，保存搜索 13.03～20.61 ms，自动动作 15.89～19.78 ms；跨章 15/15 次目标可见且无超标帧。预览仍 126～157 ms | 见[性能报告 B11](reading-next-features-performance.md#b11--2026-12-26-修复后同条件压力复测)；未重新视觉核对 MuMu 首页 24h 角标 |
+| B12 | 同一工作区 + B11 修复 | MuMu Android 15，`stress26`，三轮补测 | 365 天报告、按日/周/订阅源查询、统计页滚动、自动滚动 1000% 与模拟触摸暂停 | 通过：365 天查询 2.43～2.90 ms，统计滚动 P95 1.42～1.51 ms；自动滚动三轮 313 帧，P95 1.75～1.90 ms、最大 3.68 ms，暂停偏移差 0 | 见[性能基准](performance-baseline.md)与[性能报告 B12](reading-next-features-performance.md#b12--2026-12-26-补测统计查询与自动滚动) |
 | B03 | 全部上线候选 | 待执行 | Android Release 与 iPhone 真机 | 待执行 | 发布前执行；iOS Widget 与 icon 未在本机编译 |
 
 ## 更新规则

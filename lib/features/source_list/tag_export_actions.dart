@@ -37,7 +37,7 @@ final jsonFeedAutoPublishServiceProvider =
           publicationService: ref.watch(jsonFeedPublicationServiceProvider),
         ));
 
-/// Local bilingual labels for the new tag export UI until app.arb catches up.
+/// Localized labels for the tag export UI.
 String tagExportText(Locale locale, String zh, String en) =>
     locale.languageCode == 'zh' ? zh : en;
 

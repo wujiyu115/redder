@@ -27,6 +27,7 @@ import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
+import '../mutes/mute_ui.dart';
 import '../source_list/source_list_controller.dart';
 import '../source_list/smart_lists.dart';
 import 'article_list_controller.dart';
@@ -896,6 +897,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           icon: const Text('🕐', style: TextStyle(fontSize: 16)),
         ),
         ReederPopupMenuItem(
+          id: 'mute',
+          label: MuteText.of(context).mute,
+          icon: const Text('🔇', style: TextStyle(fontSize: 16)),
+        ),
+        ReederPopupMenuItem(
           id: 'toggle_read',
           label: item.isRead ? l10n.markUnread : l10n.markRead,
           icon: Text(
@@ -917,6 +923,22 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         break;
       case 'later':
         await _toggleLater(item.id);
+        break;
+      case 'mute':
+        if (!context.mounted) return;
+        final changed = await showArticleMuteMenu(
+          context,
+          position,
+          accountId: ref
+              .read(articleListControllerProvider(widget.timelineId).notifier)
+              .accountId,
+          item: item,
+        );
+        if (!changed || !mounted) break;
+        ref
+            .read(articleListControllerProvider(widget.timelineId).notifier)
+            .reload();
+        ref.read(sourceListControllerProvider.notifier).scheduleReload();
         break;
       case 'toggle_read':
         await _toggleReadState(item.id, item.isRead);

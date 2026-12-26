@@ -70,12 +70,21 @@ class ArticleSearch {
     }
   }
 
+  /// How many articles are still waiting for their search row.
+  Future<int> pendingCount({int? accountId}) async {
+    final row = await db.customSelect(
+        'SELECT COUNT(*) AS count FROM search_pending p JOIN feed_items a ON a.id=p.id WHERE a.account_id IS ?',
+        variables: [Variable<int>(accountId)]).getSingle();
+    return row.read<int>('count');
+  }
+
   Future<List<FeedItem>> find(
       String text, int limit, int? accountId, SearchOptions options,
       {FeedItem? after,
       bool oldestFirst = false,
       int? insertedAfter,
-      ReadingLength? readingLength}) async {
+      ReadingLength? readingLength,
+      List<int>? excludeFeedIds}) async {
     if (text.isEmpty || limit < 1) return [];
     final titleOnly = options.field == SearchField.title;
     if (!titleOnly) await indexBatch();
@@ -105,6 +114,8 @@ class ArticleSearch {
           ? 'a.account_id IS NULL'
           : 'a.account_id = ${bindInt(accountId)}',
       if (options.feedId != null) 'a.feed_id = ${bindInt(options.feedId!)}',
+      if (excludeFeedIds != null && excludeFeedIds.isNotEmpty)
+        'a.feed_id NOT IN (${excludeFeedIds.map(bindInt).join(',')})',
       if (options.folderId != null)
         'a.feed_id IN (SELECT id FROM feeds WHERE folder_id = ${bindInt(options.folderId!)})',
       if (options.tagId != null)

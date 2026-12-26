@@ -33,6 +33,7 @@ import '../article_detail/reading_store.dart';
 import '../article_list/article_list_controller.dart';
 import '../article_list/widgets/timeline_control_button.dart' show confirmMarkAllRead;
 import '../filter/filter_controller.dart';
+import '../mutes/mute_ui.dart';
 import 'smart_lists.dart';
 import 'home_layout.dart';
 import 'source_list_controller.dart';
@@ -681,6 +682,10 @@ class SourceListPage extends ConsumerWidget {
           showSeparatorAfter: true,
         ),
         ReederPopupMenuItem(
+          id: 'mute',
+          label: MuteText.of(context).muteSource,
+        ),
+        ReederPopupMenuItem(
           id: 'refresh',
           label: l10n.refreshFeed,
         ),
@@ -708,6 +713,17 @@ class SourceListPage extends ConsumerWidget {
         break;
       case 'move':
         _showMoveFeedDialog(context, ref, feed, folders, theme);
+        break;
+      case 'mute':
+        final changed = await showSourceMuteMenu(
+          context,
+          position,
+          accountId: ref.read(sourceListControllerProvider).valueOrNull?.accountId,
+          feedId: feed.id,
+        );
+        if (!changed || !context.mounted) break;
+        ref.invalidate(articleListControllerProvider);
+        await ref.read(sourceListControllerProvider.notifier).reload();
         break;
       case 'refresh':
         await _runDestructive(

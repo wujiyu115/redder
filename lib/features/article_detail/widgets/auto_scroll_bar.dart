@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/reeder_button.dart';
+import 'reading_shortcuts.dart';
 
 final autoScrollSpeedProvider = StateProvider((ref) => 100);
 
@@ -49,6 +50,8 @@ class AutoScrollBar extends StatelessWidget {
                     child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text('$speed%',
+                            semanticsLabel:
+                                "${readingText(context, '滚动速度 ', 'Scroll speed ')}$speed%",
                             style: theme.typography.listTitle)))),
             ReederButton.icon(
                 label: t.fasterScroll,

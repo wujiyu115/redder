@@ -4,6 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../core/database/app_database.dart';
 
+const String rangeEndMarker = 'reeder-range-end=';
+
+int? rangeEndSecond(String context) {
+  final match =
+      RegExp('(?:^|\\n)${RegExp.escape(rangeEndMarker)}(\\d+)\\s*\$')
+          .firstMatch(context);
+  return match == null ? null : int.tryParse(match[1]!);
+}
+
+String encodeRangeContext(String chapter, int endSecond) {
+  final trimmed = chapter.trim();
+  return '${trimmed.isEmpty ? '' : '$trimmed\n'}$rangeEndMarker$endSecond';
+}
+
+String stripRangeContext(String context) => context
+    .replaceFirst(
+        RegExp('(?:^|\\n)\\s*${RegExp.escape(rangeEndMarker)}\\d+\\s*\$'), '')
+    .trim();
+
 class Excerpt {
   Excerpt(QueryRow row)
       : id = row.read<int>('id'),
@@ -29,10 +48,25 @@ class Excerpt {
   final bool reader;
   final int? second;
   final int savedMs;
-  String get label => second == null
-      ? quote
-      : [DateFormatter.duration(second!), if (context.isNotEmpty) context]
-          .join(' · ');
+  int? get secondEnd => rangeEndSecond(context);
+
+  String get label {
+    if (second == null) return quote;
+    final end = secondEnd;
+    final chapter = stripRangeContext(context);
+    if (end != null) {
+      final span =
+          '${DateFormatter.duration(second!)}–${DateFormatter.duration(end)}';
+      final text = quote.trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
+      return [
+        span,
+        if (text.isNotEmpty) text,
+        if (chapter.isNotEmpty) chapter
+      ].join(' · ');
+    }
+    return [DateFormatter.duration(second!), if (chapter.isNotEmpty) chapter]
+        .join(' · ');
+  }
 }
 
 final dailyReviewProvider = FutureProvider.autoDispose
@@ -107,6 +141,52 @@ Future<Excerpt> saveTimestamp(
   });
 }
 
+Future<Excerpt> saveRangeExcerpt(FeedItem item, String quote, int startSecond,
+    int endSecond, String chapter) async {
+  if (quote.trim().isEmpty) throw ArgumentError('Empty range quote');
+  if (startSecond < 0 || endSecond <= startSecond) {
+    throw ArgumentError('Invalid range');
+  }
+  final db = AppDatabase.instance;
+  final scope = item.accountId ?? 0;
+  final context = encodeRangeContext(chapter, endSecond);
+  return db.transaction(() async {
+    await db.customUpdate(
+        '''INSERT OR IGNORE INTO excerpts(scope,article_id,title,source,url,quote,context,note,reader,saved_ms,second)
+      SELECT ?,a.id,a.title,COALESCE(f.title,''),a.url,?,?,'',0,?,? FROM feed_items a LEFT JOIN feeds f ON f.id=a.feed_id
+      WHERE a.id=? AND a.account_id IS ? AND a.audio_url=?''',
+        variables: [
+          Variable(scope),
+          Variable(quote.trim()),
+          Variable(context),
+          Variable(DateTime.now().millisecondsSinceEpoch),
+          Variable(startSecond),
+          Variable(item.id),
+          Variable<int>(item.accountId),
+          Variable(item.audioUrl)
+        ]);
+    await db.customStatement(
+        'UPDATE excerpts SET quote=?,context=?,saved_ms=? WHERE scope=? AND article_id=? AND second=?',
+        [
+          quote.trim(),
+          context,
+          DateTime.now().millisecondsSinceEpoch,
+          scope,
+          item.id,
+          startSecond
+        ]);
+    final row = await db.customSelect(
+        'SELECT * FROM excerpts WHERE scope=? AND article_id=? AND second=?',
+        variables: [
+          Variable(scope),
+          Variable(item.id),
+          Variable(startSecond)
+        ]).getSingleOrNull();
+    if (row == null) throw StateError('Episode unavailable');
+    return Excerpt(row);
+  });
+}
+
 Future<void> updateNote(Excerpt entry, String note, {String? tags}) =>
     AppDatabase.instance.customStatement(
         'UPDATE excerpts SET note=?,labels=COALESCE(?,labels) WHERE scope=? AND id=?',
@@ -122,7 +202,7 @@ Future<void> updateNote(Excerpt entry, String note, {String? tags}) =>
           entry.id
         ]);
 
-String excerptsMarkdown(List<Excerpt> entries) {
+String excerptsMarkdown(List<Excerpt> entries, {bool includeNotes = true}) {
   final buffer = StringBuffer();
   String plain(String s) => s
       .replaceAll('&', '&amp;')
@@ -139,7 +219,9 @@ String excerptsMarkdown(List<Excerpt> entries) {
       buffer.writeln('<$uri>\n');
     }
     buffer.writeln('> ${plain(e.label).replaceAll('\n', '\n> ')}\n');
-    if (e.note.isNotEmpty) buffer.writeln('${plain(e.note)}\n');
+    if (includeNotes && e.note.isNotEmpty) {
+      buffer.writeln('${plain(e.note)}\n');
+    }
     if (e.tags.isNotEmpty) {
       buffer.writeln('${e.tags.map((tag) => '#${plain(tag)}').join(' ')}\n');
     }

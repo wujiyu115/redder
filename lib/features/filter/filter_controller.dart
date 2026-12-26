@@ -10,6 +10,7 @@ import '../../data/models/filter_helpers.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
+import '../../data/services/filter_action_service.dart';
 import '../article_list/article_list_controller.dart';
 import '../source_list/source_list_controller.dart';
 
@@ -107,7 +108,8 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     await (_db.update(_db.filters)..where((t) => t.id.equals(filterId)))
         .write(FiltersCompanion(
       name: Value(name),
-      savedSearch: search == null ? const Value.absent() : Value(search.encode()),
+      savedSearch:
+          search == null ? const Value.absent() : Value(search.encode()),
       includeKeywords: Value(jsonEncode(includeKeywords)),
       excludeKeywords: Value(jsonEncode(excludeKeywords)),
       mediaTypes: Value(jsonEncode(mediaTypes)),
@@ -120,7 +122,16 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
 
   /// Deletes a filter by ID.
   Future<void> deleteFilter(int filterId) async {
+    final existing = await (_db.select(_db.filters)
+          ..where((t) => t.id.equals(filterId)))
+        .getSingleOrNull();
     await (_db.delete(_db.filters)..where((t) => t.id.equals(filterId))).go();
+    if (existing != null) {
+      await FilterActionService(db: _db).deleteConfig(
+        accountId: existing.accountId,
+        filterId: filterId,
+      );
+    }
     await _refreshHome(filterId);
   }
 

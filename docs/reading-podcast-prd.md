@@ -102,9 +102,7 @@
 | ID | 需求与默认行为 | 验收场景 |
 |---|---|---|
 | X01 | 优先读取发布者提供的 `podcast:transcript`，支持 VTT、SRT、纯文本及搜索 | 有时间码时高亮当前段、点段落跳转。纯文本仅阅读和查找。无字幕或格式损坏仍可正常播放 |
-| X02 | 评估跳过静音、人声增强及音量均衡，逐项按节目开启 | 对照访谈和音乐样本验证音质、耗电和跳转时间。平台不支持时隐藏对应能力，关闭后恢复正常音频 |
 | X03 | 提供文章朗读，明确与播客共用播放控制时的切换行为 | 朗读和播客不同时发声。切回播客保留进度和队列。缺少可用语音时保留文字阅读 |
-| X04 | 可选双语阅读，原文与译文分段展示 | 首次向外部服务发送内容前说明范围并征得同意。失败可读原文，关闭后不再请求翻译 |
 
 ## 共用规则与验收
 
@@ -117,7 +115,7 @@
 
 ## 候选池与参考
 
-暂不计入六期的项目包括系统分享保存网页、桌面组件、订阅源健康检查、字体选择、自定义滑动动作、文章目录、代码复制、双击图片缩放、链接预览、摘录分享图和车载控制。进入开发时补任务编号、验收和依赖。
+暂不计入六期的项目包括系统分享保存网页、桌面组件、订阅源健康检查、字体选择、自定义滑动动作、文章目录、代码复制、双击图片缩放、链接预览、摘录分享图。进入开发时补任务编号、验收和依赖。
 
 - 阅读导航参考 [Reeder 时间线](https://www.reederapp.com/help/)、[NetNewsWire 智能列表](https://netnewswire.com/help/ios/6.0/en/smart-feeds.html)和 [Readwise Reader 筛选示例](https://docs.readwise.io/reader/guides/filtering/query-examples)。
 - 获取与整理参考 [Unread](https://www.goldenhillsoftware.com/unread/)、[Feedbin 保存搜索](https://feedbin.com/help/saved-searches)和 [Inoreader 过滤规则](https://www.inoreader.com/features/filters)。

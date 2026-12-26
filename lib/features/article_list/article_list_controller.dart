@@ -13,11 +13,13 @@ import '../../data/models/filter_matcher.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/tag_repository.dart';
+import '../../data/services/article_mutes.dart';
 import '../../data/services/feed_refresh_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
+import '../filter/filter_action_providers.dart';
 import '../source_list/source_list_controller.dart';
 import 'grouped_items.dart';
 import 'scroll_read_buffer.dart';
@@ -442,6 +444,14 @@ class ArticleListController
       await _syncBridge.refreshAccount(accountId);
     } else {
       final result = await _refreshService.refreshAll();
+      try {
+        await _ref.read(filterActionServiceProvider).runPending(
+              accountId: accountId,
+              isStillActive: () => mounted && accountId == _activeAccountId,
+            );
+      } catch (_) {
+        // Auto actions are best-effort and must never fail a manual refresh.
+      }
       if (result.hasErrors) throw StateError('Some feeds failed to refresh');
     }
 
@@ -528,6 +538,9 @@ class ArticleListController
           readSince: readSince,
           accountId: accountId,
           generation: generation,
+          // "Mark all as read" covers what the timeline would show, muted
+          // rows included, so it stays a plain scan.
+          skipMuted: false,
         );
         if (!mounted || generation != _loadGeneration) return false;
         for (final item in page) {
@@ -558,6 +571,7 @@ class ArticleListController
     required int limit,
     required int? accountId,
     required int generation,
+    bool skipMuted = true,
   }) async {
     final oldestFirst = _ref.read(sortOrderProvider) == SortOrder.oldest;
     if (timelineId.startsWith('filter_')) {
@@ -602,22 +616,53 @@ class ArticleListController
         timelineId != 'unread') {
       return [];
     }
-    return _articleRepo.getTimelinePage(
-      smartList: smartList,
-      after: after,
-      since: since,
-      recentAsOf: _recentAsOf,
-      insertedAfter: insertedAfter,
-      readingLength: readingLength,
-      limit: limit,
-      offset: offset,
-      oldestFirst: oldestFirst,
-      unreadOnly: unreadOnly,
-      accountId: tagId == null ? accountId : await _tagScope(tagId, accountId),
-      feedIds: feedIds,
-      contentType: contentType,
-      tagId: tagId,
-    );
+    final scope =
+        tagId == null ? accountId : await _tagScope(tagId, accountId);
+    final mutes =
+        skipMuted ? await ArticleMuteStore.rules(accountId) : MuteRules.empty;
+    final excludedFeedIds = mutes.sqlFeedIds;
+    Future<List<FeedItem>> fetch({
+      FeedItem? cursor,
+      required int pageOffset,
+      required int take,
+    }) =>
+        _articleRepo.getTimelinePage(
+          smartList: smartList,
+          after: cursor,
+          since: since,
+          recentAsOf: _recentAsOf,
+          insertedAfter: insertedAfter,
+          readingLength: readingLength,
+          limit: take,
+          offset: pageOffset,
+          oldestFirst: oldestFirst,
+          unreadOnly: unreadOnly,
+          accountId: scope,
+          feedIds: feedIds,
+          excludeFeedIds: excludedFeedIds,
+          contentType: contentType,
+          tagId: tagId,
+        );
+
+    if (mutes.isEmpty) {
+      return fetch(cursor: after, pageOffset: offset, take: limit);
+    }
+    // Queries already drop muted sources; keyword matches and the feed-id bind
+    // cap are still filtered here, so keep topping up from the last raw row.
+    final visible = <FeedItem>[];
+    FeedItem? cursor = after;
+    var pageOffset = offset;
+    while (visible.length < limit) {
+      final want = limit - visible.length;
+      final rows =
+          await fetch(cursor: cursor, pageOffset: pageOffset, take: want);
+      if (rows.isEmpty) break;
+      visible.addAll(rows.where((row) => !mutes.blocks(row)));
+      if (rows.length < want) break;
+      cursor = rows.last;
+      pageOffset = 0;
+    }
+    return visible;
   }
 
   /// Pages through a `filter_*` timeline, scanning raw rows at most once.
@@ -649,8 +694,24 @@ class ArticleListController
     if (!mounted || generation != _loadGeneration || filter == null || filter.accountId != accountId) return [];
     if (filter.savedSearch != null) {
       final search = SavedSearch.decode(filter.savedSearch!);
-      return ArticleSearch(db).find(search.query, limit, accountId, search.options,
-        after: after, oldestFirst: oldestFirst, insertedAfter: insertedAfter, readingLength: readingLength);
+      final mutes = await ArticleMuteStore.rules(accountId);
+      final visible = <FeedItem>[];
+      var cursor = after;
+      // Keywords stay in Dart filtering, so keep filling from the raw match.
+      while (visible.length < limit) {
+        final rows = await ArticleSearch(db).find(search.query, limit, accountId,
+            search.options,
+            after: cursor,
+            oldestFirst: oldestFirst,
+            insertedAfter: insertedAfter,
+            readingLength: readingLength,
+            excludeFeedIds: mutes.sqlFeedIds);
+        if (!mounted || generation != _loadGeneration) return [];
+        visible.addAll(rows.where((row) => !mutes.blocks(row)));
+        if (rows.length < limit) break;
+        cursor = rows.last;
+      }
+      return visible.take(limit).toList();
     }
 
     var feedTypes = _filterFeedTypes;
@@ -662,6 +723,7 @@ class ArticleListController
     }
 
     final matcher = FilterMatcher(filter);
+    final mutes = await ArticleMuteStore.rules(accountId);
     final matches = _filterMatches ??= <FeedItem>[];
 
     final since = _ref.read(timelineSinceProvider);
@@ -669,6 +731,7 @@ class ArticleListController
       final rows = await _articleRepo.getTimelinePage(
         since: since,
         includeContent: matcher.needsContent,
+        excludeFeedIds: mutes.sqlFeedIds,
         insertedAfter: insertedAfter,
         readingLength: readingLength,
         unreadOnly: false,
@@ -682,7 +745,8 @@ class ArticleListController
       if (rows.isNotEmpty) _filterCursor = rows.last;
       if (rows.length < _filterScanStep) _filterExhausted = true;
       for (final row in rows) {
-        if (matcher.matches(row, feedTypes[row.feedId] ?? FeedType.blog)) {
+        if (matcher.matches(row, feedTypes[row.feedId] ?? FeedType.blog) &&
+            !mutes.blocks(row)) {
           matches.add(row.content == null
               ? row
               : row.copyWith(content: const Value(null)));

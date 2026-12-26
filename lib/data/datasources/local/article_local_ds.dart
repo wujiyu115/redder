@@ -309,10 +309,17 @@ class ArticleLocalDataSource {
     return query.get();
   }
 
-  /// Search includes items hidden by timeline expiry.
+  /// Search includes items hidden by timeline expiry. Pass [after] to page.
   Future<List<FeedItem>> search(String query,
-      {int limit = 50, int? accountId, SearchOptions options = const SearchOptions()}) =>
-      ArticleSearch(_db).find(query, limit, accountId, options);
+          {int limit = 50,
+          int? accountId,
+          SearchOptions options = const SearchOptions(),
+          FeedItem? after}) =>
+      ArticleSearch(_db).find(query, limit, accountId, options, after: after);
+
+  /// Count of articles still waiting for their search index row.
+  Future<int> pendingSearchCount({int? accountId}) =>
+      ArticleSearch(_db).pendingCount(accountId: accountId);
 
   Iterable<GeneratedColumn> get _listColumns {
     final items = _db.feedItems;
@@ -363,18 +370,29 @@ class ArticleLocalDataSource {
         );
   }
 
-  Future<int> recentUnreadCount(DateTime asOf, {int? accountId, DateTime? since}) async {
+  Future<int> recentUnreadCount(DateTime asOf,
+      {int? accountId, DateTime? since, List<int>? excludeFeedIds}) async {
     final items = _db.feedItems;
     final count = items.id.count();
     final query = _db.selectOnly(items)
       ..addColumns([count])
       ..where(items.isRead.equals(false) & _recentScope(asOf, accountId));
     if (since != null) query.where(items.publishedAt.isBiggerOrEqualValue(since));
+    if (excludeFeedIds != null && excludeFeedIds.isNotEmpty) {
+      query.where(items.feedId.isNotInExp([
+        for (final id in excludeFeedIds.toSet()) Constant<int>(id),
+      ]));
+    }
     return (await query.getSingle()).read(count)!;
   }
 
   /// Compute both sets of home badges in a single pass over unread rows.
-  Future<({Map<int, int> feeds, Map<ContentType, int> types})> unreadSummary({
+  Future<
+      ({
+        Map<int, int> feeds,
+        Map<ContentType, int> types,
+        Map<int, Map<ContentType, int>> feedTypes,
+      })> unreadSummary({
     int? accountId,
     DateTime? since,
   }) async {
@@ -390,14 +408,16 @@ class ArticleLocalDataSource {
     }
     final feeds = <int, int>{};
     final types = <ContentType, int>{};
+    final feedTypes = <int, Map<ContentType, int>>{};
     for (final row in await query.get()) {
       final feed = row.read(items.feedId)!;
       final type = row.readWithConverter(items.contentType)!;
       final n = row.read(count)!;
       feeds[feed] = (feeds[feed] ?? 0) + n;
       types[type] = (types[type] ?? 0) + n;
+      (feedTypes[feed] ??= {})[type] = (feedTypes[feed]![type] ?? 0) + n;
     }
-    return (feeds: feeds, types: types);
+    return (feeds: feeds, types: types, feedTypes: feedTypes);
   }
 
   /// Gets unread counts for multiple feeds in a single query.
@@ -473,6 +493,7 @@ class ArticleLocalDataSource {
     required bool unreadOnly,
     int? accountId,
     List<int>? feedIds,
+    List<int>? excludeFeedIds,
     ContentType? contentType,
     int? tagId,
     FeedItem? after,
@@ -556,6 +577,9 @@ class ArticleLocalDataSource {
       query.where(items.accountId.isNull());
     }
     if (feedIds != null) query.where(items.feedId.isIn(feedIds));
+    if (excludeFeedIds != null && excludeFeedIds.isNotEmpty) {
+      query.where(items.feedId.isNotIn(excludeFeedIds));
+    }
     if (contentType != null) {
       query.where(items.contentType.equalsValue(contentType));
     }

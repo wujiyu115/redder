@@ -29,7 +29,6 @@ Future<void> editShowSettings(
       levelVolume: false,
       cleanPlayed: false);
   try {
-    final dynamics = await PodcastService.supportsDynamics();
     var prefs = await controller.preferences(item.feedId) ?? defaults;
     if (!context.mounted || ref.read(accountSwitchProvider) != item.accountId) {
       return;
@@ -68,24 +67,6 @@ Future<void> editShowSettings(
                         label: (s) => s == 0 ? text.showDefault : '$s×',
                         onChanged: (s) => update(() => prefs =
                             prefs.copyWith(speed: Value(s == 0 ? null : s)))),
-                    if (PodcastService.canSkipSilence)
-                      SettingsToggle(
-                          title: text.skipSilence,
-                          value: prefs.skipSilence,
-                          onChanged: (v) => update(
-                              () => prefs = prefs.copyWith(skipSilence: v))),
-                    if (dynamics) ...[
-                      SettingsToggle(
-                          title: text.enhanceVoice,
-                          value: prefs.enhanceVoice,
-                          onChanged: (v) => update(
-                              () => prefs = prefs.copyWith(enhanceVoice: v))),
-                      SettingsToggle(
-                          title: text.levelVolume,
-                          value: prefs.levelVolume,
-                          onChanged: (v) => update(
-                              () => prefs = prefs.copyWith(levelVolume: v))),
-                    ],
                     time(text.skipIntro, prefs.intro,
                         (v) => prefs = prefs.copyWith(intro: v)),
                     time(text.skipOutro, prefs.outro,

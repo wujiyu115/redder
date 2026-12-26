@@ -1,12 +1,10 @@
 import 'dart:async';
 import 'dart:io' show Directory, File;
-import 'package:dio/dio.dart'
-    show InterceptorsWrapper, Response, RequestOptions;
-import 'package:reeder/features/article_detail/bilingual_page.dart';
+import 'package:dio/dio.dart' show InterceptorsWrapper, Response;
 import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/features/article_detail/article_detail_controller.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/cupertino.dart' show CupertinoIcons, CupertinoPageRoute;
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/services.dart' show MethodChannel, SystemChannels;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -540,7 +538,6 @@ void main() {
     final t = AppLocalizations.of(tester.element(bar))!;
     await tester.tap(find.text('阅读工具'));
     await tester.pumpAndSettle();
-    expect(find.text(t.bilingual), findsNothing);
     expect(find.text(t.chooseVoice).hitTestable(), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -568,7 +565,6 @@ void main() {
     expect(find.text(t.openOriginal), findsNothing);
     expect(find.text(t.readAloud), findsOneWidget);
     expect(find.text(t.chooseVoice), findsOneWidget);
-    expect(find.text(t.bilingual), findsNothing);
   });
 
   testWidgets('scrolling never hides navigation in normal reading mode',
@@ -870,65 +866,6 @@ void main() {
     expect(find.text(t.readingTools), findsNothing);
     expect(find.text(t.readAloud), findsNothing);
   });
-
-  for (final fail in [false, true]) {
-    testWidgets(
-        'bilingual opt-in, original fallback and cancel (failure=$fail)',
-        (tester) async {
-      final content = '<p>First sentence</p><script>secret</script><p hidden>hidden</p>'
-          '${List.generate(20, (i) => '<p>Part $i</p>').join()}';
-      final item = await insert('Private title', content);
-      await start(tester);
-      await open(tester, item);
-      final context = tester.element(find.byType(ArticleActionBar));
-      final t = AppLocalizations.of(context)!;
-      Navigator.of(context).push(CupertinoPageRoute<void>(
-          builder: (_) => BilingualPage(content: content, account: null)));
-      await tester.pumpAndSettle();
-      expect(find.text(t.translationConsent), findsOneWidget);
-      final requests = <RequestOptions>[];
-      final client = container.read(translationClientProvider);
-      client.interceptors
-          .add(InterceptorsWrapper(onRequest: (options, handler) {
-        requests.add(options);
-        if (requests.length == 1) {
-          handler.resolve(Response(
-              requestOptions: options,
-              statusCode: 200,
-              data: {
-                'translatedText': fail ? [] : List.generate(8, (i) => '译文 $i')
-              }));
-        }
-      }));
-      await tester.enterText(
-          find.byType(EditableText), 'http://insecure.test/translate');
-      await tester.pump();
-      await tester.tap(find.text(t.translateNow));
-      await tester.pump();
-      await tester.enterText(
-          find.byType(EditableText), 'https://service.test/translate');
-      await tester.pump();
-      expect(requests, isEmpty);
-      await tester.tap(find.text(t.translateNow));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(requests.length, fail ? 1 : 2);
-      expect(requests.first.followRedirects, isFalse);
-      expect(requests.first.data, {
-        'q': ['First sentence', for (int i = 0; i < 7; i++) 'Part $i'],
-        'source': 'auto',
-        'target': 'zh',
-        'format': 'text'
-      });
-      expect(find.text('First sentence'), findsOneWidget);
-      expect(find.text(fail ? t.translationFailed : '译文 0'), findsOneWidget);
-      Navigator.of(tester.element(find.byType(BilingualPage))).pop();
-      await tester.pumpAndSettle();
-      expect(requests.last.cancelToken!.isCancelled, isTrue);
-      expect(find.text('Private title'), findsOneWidget);
-      expect(requests.length, fail ? 1 : 2);
-    });
-  }
 
   test(
       'article matches include title and inline emphasis, exclude hidden text and attributes',

@@ -34,6 +34,7 @@ import 'narration.dart';
 import 'narration_queue_page.dart';
 import 'narration_document.dart';
 import 'article_detail_controller.dart';
+import 'article_find_scroll.dart';
 import 'article_outline.dart';
 import 'article_photos.dart';
 import 'widgets/article_find.dart';
@@ -47,6 +48,7 @@ import 'widgets/article_action_bar.dart';
 import 'article_paging_preference.dart';
 import 'widgets/article_paging.dart';
 import 'widgets/narration_controls.dart';
+import 'widgets/reading_shortcuts.dart';
 import 'widgets/voice_picker.dart';
 
 /// The article detail page for reading a single article.
@@ -101,6 +103,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   late String? _query = widget.findText;
   Timer? _debounce;
   ArticleMatches? _matches;
+  final _findScroll = FindScrollMemory();
   List<Excerpt>? _highlights;
   String? _markedSource;
   (String, String?)? _marked;
@@ -125,14 +128,55 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
 
   void _moveHit(int delta) {
     final matches = _matches!;
-    setState(() => matches.move(delta));
+    setState(() {
+      _outlineAnchor = null;
+      matches.move(delta);
+    });
     if (matches.inTitle && _scrollController.hasClients)
       _scrollController.jumpTo(0);
+    // Narration already speaks the article, so never talk over it.
+    if (matches.count > 0 && ref.read(narrationProvider) == null) {
+      announceReading(
+          context,
+          readingText(context,
+              '第 ${matches.index + 1} 个匹配，共 ${matches.count} 个',
+              'Result ${matches.index + 1} of ${matches.count}'));
+    }
+  }
+
+  /// Moves one screen: a page while paging, otherwise 90% of the viewport.
+  void _stepScreen(int direction, {required bool paging}) {
+    if (paging) {
+      _paging.currentState?.turn(direction);
+      return;
+    }
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    position.pointerScroll(direction * position.viewportDimension * .9);
+  }
+
+  void _openFind() {
+    if (_query == null) _toggleFind();
+  }
+
+  void _escape() {
+    if (_query != null) {
+      _toggleFind();
+    } else if (_readingFocus) {
+      setState(() => _readingFocus = false);
+    } else if (_isFullscreen) {
+      _toggleFullscreen();
+    }
   }
 
   void _toggleFind() {
     _progress.currentState?.stopAutoScroll();
-    if (_query == null) unawaited(_narration?.stopArticle(widget.articleId));
+    if (_query == null) {
+      _findScroll.remember(_scrollController);
+      unawaited(_narration?.stopArticle(widget.articleId));
+    } else {
+      _findScroll.restore(_scrollController);
+    }
     _debounce?.cancel();
     _findController.clear();
     setState(() {
@@ -142,6 +186,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
   }
 
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _shortcutFocus =
+      FocusNode(debugLabel: 'article reading shortcuts');
   double _dragStartX = 0.0;
   final _paging = GlobalKey<ArticlePagingState>();
   bool _isFullscreen = false;
@@ -154,7 +200,16 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     // Paint the lead before scanning the full document for headings.
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || source != _outlineSource) return;
-    final outline = source.length >= 20000
+    final long = source.length >= 20000;
+    if (long) {
+      // Let the route finish before starting a second parse of long HTML.
+      final animation = ModalRoute.of(context)?.animation;
+      while (animation?.status == AnimationStatus.forward) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || source != _outlineSource) return;
+      }
+    }
+    final outline = long
         ? await compute(ArticleOutline.parse, source)
         : ArticleOutline.parse(source);
     if (mounted && source == _outlineSource && outline.entries.isNotEmpty) {
@@ -295,6 +350,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     _findController.dispose();
     _debounce?.cancel();
     _scrollController.dispose();
+    _shortcutFocus.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
@@ -651,8 +707,18 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
       _outlineAnchor = null;
       unawaited(_loadOutline(outlineSource));
     }
-    return Column(
-      children: [
+    final bodyHit = speech == null &&
+        _outlineAnchor == null &&
+        matches != null &&
+        matches.count > 0 &&
+        !matches.inTitle;
+    return ReadingShortcuts(
+      focusNode: _shortcutFocus,
+      onForward: () => _stepScreen(1, paging: paging),
+      onBackward: () => _stepScreen(-1, paging: paging),
+      onFind: _openFind,
+      onEscape: _escape,
+      child: Column(children: [
         if (matches != null)
           ArticleFindBar(
             controller: _findController,
@@ -665,6 +731,11 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             onMove: _moveHit,
             onClose: _toggleFind,
             onOriginal: openOriginal,
+            sections: [
+              for (final section in _outline?.hits ?? const <ArticleOutlineHits>[])
+                if (section.count > 0) section,
+            ],
+            onSection: (section) => _moveHit(section.firstHit - matches.index),
           ),
         // Scrollable content
         Expanded(
@@ -749,14 +820,12 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                           findAnchor: speech != null
                               ? null
                               : _outlineAnchor ??
-                                  (readingAloud
-                                      ? null
-                                      : matches == null
-                                          ? _marked!.$2
-                                          : matches.count > 0 &&
-                                                  !matches.inTitle
-                                              ? matches.anchor
-                                              : null),
+                                  (matches == null
+                                      ? _marked!.$2
+                                      : bodyHit
+                                          ? matches.anchor
+                                          : null),
+                          findFraction: bodyHit ? matches.fraction : null,
                           onAnchorMiss: () {
                             if (_outlineAnchor != null)
                               setState(() => _outlineAnchor = null);
@@ -989,7 +1058,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                 .share(),
             onNextArticle: _openingNext ? null : _openNextArticle,
           ),
-      ],
+        ]),
     );
   }
 

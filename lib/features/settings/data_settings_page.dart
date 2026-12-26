@@ -31,6 +31,7 @@ import '../article_detail/narration.dart';
 import '../article_list/article_list_controller.dart';
 import '../podcast_player/podcast_controller.dart';
 import '../filter/filter_controller.dart';
+import '../mutes/mute_ui.dart';
 import '../search/search_controller.dart' show searchControllerProvider;
 import '../source_list/source_list_controller.dart';
 import 'settings_list.dart';
@@ -148,6 +149,24 @@ class DataSettingsPage extends ConsumerWidget {
                           days == 0 ? l10n.keepForever : l10n.dayCount(days),
                       onChanged: (days) =>
                           _retentionAuto(context, ref, account, days)),
+                ]),
+              if (ref.watch(activeAccountIdProvider)
+                  case AsyncData(value: final account))
+                SettingsSection(title: MuteText.of(context).manageTitle, children: [
+                  ReederListTile(
+                    title: MuteText.of(context).manage,
+                    showDisclosure: true,
+                    showSeparator: false,
+                    onTap: () async {
+                      final changed =
+                          await showMuteManager(context, accountId: account);
+                      if (!changed || !context.mounted) return;
+                      ref.invalidate(articleListControllerProvider);
+                      await ref
+                          .read(sourceListControllerProvider.notifier)
+                          .reload();
+                    },
+                  ),
                 ]),
               if (accountInfo != null &&
                   accountInfo.serviceType == SyncServiceType.reader)

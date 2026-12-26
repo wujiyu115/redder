@@ -254,14 +254,13 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     (String, double)? best;
     void visit(RenderObject node) {
       if (node is RenderParagraph && node.hasSize) {
+        late final y = node.localToGlobal(Offset.zero, ancestor: viewport).dy;
+        if (anchor == null &&
+            (y + node.size.height <= 0 || y >= viewport.size.height)) return;
         final plain = node.text.toPlainText(includePlaceholders: false).trim();
         final text =
             !fullText && plain.length > 100 ? plain.substring(0, 100) : plain;
-        if (text.isEmpty || (anchor != null && text != anchor)) return;
-        final y = node.localToGlobal(Offset.zero, ancestor: viewport).dy;
-        if (!y.isFinite ||
-            (anchor == null &&
-                (y + node.size.height <= 0 || y >= viewport.size.height))) {
+        if (text.isEmpty || (anchor != null && text != anchor) || !y.isFinite) {
           return;
         }
         if (best == null || (y - target).abs() < (best!.$2 - target).abs()) {

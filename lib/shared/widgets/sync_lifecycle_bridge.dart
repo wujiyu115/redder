@@ -10,10 +10,12 @@ import '../../features/podcast_player/auto_downloads.dart';
 import '../../data/services/article_retention.dart';
 import '../providers/account_provider.dart';
 import '../../data/services/article_prefetch.dart';
+import '../../data/services/filter_action_service.dart';
 import '../../data/services/background_refresh_service.dart';
 import '../../data/services/sync/sync_engine.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../features/article_list/article_list_controller.dart';
+import '../../features/filter/filter_action_providers.dart';
 import '../../features/source_list/source_list_controller.dart';
 import '../providers/sync_provider.dart';
 
@@ -91,7 +93,8 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
       final days = await ref.read(retentionProvider(account).future);
       if (!mounted || days == 0) return;
       final count = await _engine.runExclusive(() async {
-        if (!mounted || ref.read(accountSwitchProvider) != account ||
+        if (!mounted ||
+            ref.read(accountSwitchProvider) != account ||
             ref.read(retentionProvider(account)).valueOrNull != days) {
           return 0;
         }
@@ -282,9 +285,28 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
     }
   }
 
+  Future<void> _runFilterActions() async {
+    try {
+      final applied = await runFilterActionsAfterSync(
+        resolveAccount: () =>
+            ref.read(accountSwitchProvider.notifier).resolve(),
+        currentAccount: () => ref.read(accountSwitchProvider),
+        service: ref.read(filterActionServiceProvider),
+        isMounted: () => mounted,
+      );
+      if (applied > 0 && mounted) {
+        ref.invalidate(articleListControllerProvider);
+        ref.invalidate(sourceListControllerProvider);
+      }
+    } catch (e) {
+      _log.warning('Filter actions skipped: ${e.runtimeType}');
+    }
+  }
+
   /// A sync brought data in — reload the timelines that are already built.
   void _onSyncCompleted() {
     if (!mounted) return;
+    unawaited(_runFilterActions());
     ref.invalidate(autoDownloadsProvider);
     ref.invalidate(articlePrefetchProvider);
     ref.invalidate(sourceListControllerProvider);

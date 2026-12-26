@@ -188,30 +188,6 @@ abstract class AppLocalizations {
   /// **'Show Feed Icons'**
   String get showFeedIcons;
 
-  /// No description provided for @bilingual.
-  ///
-  /// In en, this message translates to:
-  /// **'Bilingual reading'**
-  String get bilingual;
-
-  /// No description provided for @translationConsent.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter a trusted LibreTranslate-compatible endpoint. With your consent, this article’s paragraphs will be sent to that service without notes or account details. Closing stops further requests. Sent text cannot be recalled.'**
-  String get translationConsent;
-
-  /// No description provided for @translateNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Agree and translate'**
-  String get translateNow;
-
-  /// No description provided for @translationFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Translation incomplete. You can keep reading the original.'**
-  String get translationFailed;
-
   /// No description provided for @readingTools.
   ///
   /// In en, this message translates to:
@@ -3619,24 +3595,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Latest {count} episodes'**
   String keepLatest(int count);
-
-  /// No description provided for @skipSilence.
-  ///
-  /// In en, this message translates to:
-  /// **'Skip silence'**
-  String get skipSilence;
-
-  /// No description provided for @enhanceVoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Enhance speech'**
-  String get enhanceVoice;
-
-  /// No description provided for @levelVolume.
-  ///
-  /// In en, this message translates to:
-  /// **'Level volume'**
-  String get levelVolume;
 
   /// No description provided for @cleanPlayed.
   ///

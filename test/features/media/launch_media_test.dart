@@ -22,6 +22,7 @@ class _FakeController extends StateNotifier<PodcastPlayerState>
     String? feedTitle,
     List<PodcastChapter>? chapters,
     Duration? startPosition,
+    Duration? rangeEnd,
   }) async {
     playedAudioUrl = episode.audioUrl;
     playedTitle = episode.title;

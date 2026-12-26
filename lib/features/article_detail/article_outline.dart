@@ -9,10 +9,26 @@ class ArticleOutlineEntry {
   final String anchor;
 }
 
+/// Find hits under one outline section, in document order.
+///
+/// Hits before the first section are not attributed to any section, so these
+/// counts can add up to fewer than the article's find total.
+class ArticleOutlineHits {
+  const ArticleOutlineHits(
+      {required this.entry, required this.firstHit, required this.count});
+  final ArticleOutlineEntry entry;
+
+  /// Global match index of the first hit in the section.
+  final int firstHit;
+  final int count;
+}
+
 class ArticleOutline {
-  ArticleOutline._(this.markup, this.entries, this._paragraphs, this._count);
+  ArticleOutline._(
+      this.markup, this.entries, this._paragraphs, this._count, this.hits);
   final String markup;
   final List<ArticleOutlineEntry> entries;
+  final List<ArticleOutlineHits> hits;
   final Map<String, List<(int, int)>> _paragraphs;
   final int _count;
 
@@ -271,7 +287,7 @@ class ArticleOutline {
       if (explicit == null && !_isLeafBlock(element)) continue;
       final title = _clean(element.text);
       if (title.isEmpty) continue;
-      final rank = explicit == null ? _numberRank(title) : null;
+      late final rank = _numberRank(title);
       if (explicit != null) {
         candidates
             .add(_OutlineCandidate(element, title, explicitLevel: explicit));
@@ -312,7 +328,45 @@ class ArticleOutline {
       entries.add(ArticleOutlineEntry(
           title: candidate.title, level: level, anchor: anchor));
     }
-    return ArticleOutline._(document.outerHtml, entries, paragraphs, count);
+    final hits = entries.isNotEmpty && _hitMarker.hasMatch(source)
+        ? _collectHits(document, entries)
+        : const <ArticleOutlineHits>[];
+    return ArticleOutline._(document.outerHtml, entries, paragraphs, count, hits);
+  }
+
+  static final _hitMarker = RegExp('data-find-hit', caseSensitive: false);
+
+  /// Groups the `data-find-hit` markers [ArticleMatches] writes by section.
+  static List<ArticleOutlineHits> _collectHits(
+      dom.DocumentFragment document, List<ArticleOutlineEntry> entries) {
+    final sections = {for (final entry in entries) entry.anchor: entry};
+    final counts = <String, int>{};
+    final first = <String, int>{};
+    var current = '';
+    void walk(dom.Node node) {
+      if (node is dom.Element) {
+        final id = node.attributes['id'];
+        if (id != null && sections.containsKey(id)) current = id;
+        final hit = int.tryParse(node.attributes['data-find-hit'] ?? '');
+        if (hit != null && current.isNotEmpty) {
+          counts[current] = (counts[current] ?? 0) + 1;
+          first.putIfAbsent(current, () => hit);
+        }
+      }
+      for (final child in node.nodes) {
+        walk(child);
+      }
+    }
+
+    walk(document);
+    return [
+      for (final entry in entries)
+        if (counts[entry.anchor] != null)
+          ArticleOutlineHits(
+              entry: entry,
+              firstHit: first[entry.anchor]!,
+              count: counts[entry.anchor]!),
+    ];
   }
 }
 

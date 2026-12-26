@@ -4,6 +4,7 @@ import '../../shared/widgets/reeder_button.dart';
 import '../source_list/source_list_controller.dart';
 import '../../data/models/search_options.dart';
 import 'search_options_dialog.dart';
+import 'search_copy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -125,6 +126,20 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             color: theme.separatorColor,
           ),
 
+          if (searchState.pendingIndex > 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.listItemPaddingH,
+                vertical: AppDimensions.spacingXS,
+              ),
+              child: Text(
+                searchCopy(context,
+                    zh: '部分文章仍在索引', en: 'Some articles are still being indexed'),
+                style: theme.typography.caption
+                    .copyWith(color: theme.tertiaryTextColor),
+              ),
+            ),
+
           // Results
           Expanded(
             child: _buildResults(searchState, theme, l10n),
@@ -218,21 +233,53 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       );
     }
 
-    return ListView.builder(
-      padding: EdgeInsets.zero,
-      itemCount: searchState.results.length,
-      itemBuilder: (context, index) {
-        final item = searchState.results[index];
-        return _HighlightedArticleItem(
-          item: item,
-          query: searchState.query,
-          feedTitle: searchState.feedTitles[item.feedId],
-          feedIconUrl: searchState.feedIcons[item.feedId],
-          onTap: () => context.push('/timeline/all/article/${item.id}',
-              extra: {'findText': searchState.query.trim()}),
-          theme: theme,
-        );
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.extentAfter < 200) {
+          ref.read(sc.searchControllerProvider.notifier).loadMore();
+        }
+        return false;
       },
+      child: ListView.builder(
+        padding: EdgeInsets.zero,
+        itemCount: searchState.results.length + 1,
+        itemBuilder: (context, index) {
+          if (index == searchState.results.length) {
+            return _buildMore(searchState, theme);
+          }
+          final item = searchState.results[index];
+          return _HighlightedArticleItem(
+            item: item,
+            query: searchState.query,
+            feedTitle: searchState.feedTitles[item.feedId],
+            feedIconUrl: searchState.feedIcons[item.feedId],
+            onTap: () => context.push('/timeline/all/article/${item.id}',
+                extra: {'findText': searchState.query.trim()}),
+            theme: theme,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildMore(sc.SearchState searchState, ReederThemeData theme) {
+    if (searchState.isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(AppDimensions.spacing),
+        child: Center(child: CupertinoActivityIndicator()),
+      );
+    }
+    if (!searchState.hasMore) return const SizedBox(height: AppDimensions.spacing);
+    return Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacingS),
+      child: Center(
+        child: ReederButton.text(
+          label: searchCopy(context,
+              zh: '加载更多', en: 'Load more results'),
+          onPressed: () =>
+              ref.read(sc.searchControllerProvider.notifier).loadMore(),
+        ),
+      ),
     );
   }
 }

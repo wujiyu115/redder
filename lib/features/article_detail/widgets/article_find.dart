@@ -5,6 +5,8 @@ import 'package:html/parser.dart' as html;
 import '../../../core/theme/app_theme.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/reeder_button.dart';
+import 'reading_shortcuts.dart';
+import '../article_outline.dart';
 
 /// Marks a copy of the displayed text. Links, attributes and scripts aren't searchable.
 class ArticleMatches {
@@ -12,35 +14,37 @@ class ArticleMatches {
   final String source;
   final String query;
   final _titleHits = <Match>[];
-  final _hits = <List<dom.Element>>[];
-  final _body = dom.Element.tag('div');
+  final _offsets = <int>[];
+  int _length = 0;
   int index = 0;
-  int get count => _titleHits.length + _hits.length;
+  int get count => _titleHits.length + _offsets.length;
   bool get inTitle => index < _titleHits.length;
   late String content;
-  late final String anchor;
+  late final String _prefix;
+  String get anchor => '$_prefix$index';
+  double get fraction => _offsets[index - _titleHits.length] / _length;
 
   ArticleMatches(this.title, this.source, this.query) {
     content = source;
     if (query.isEmpty) return;
+    final body = dom.Element.tag('div');
     final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
     _titleHits.addAll(pattern.allMatches(title));
-    _body.nodes.addAll(html.parseFragment(source).nodes.toList());
-    var id = 'reeder-find';
-    while (_body.querySelector('#$id') != null) {
-      id += '-';
+    body.nodes.addAll(html.parseFragment(source).nodes.toList());
+    var prefix = 'reeder-find-';
+    while (body.querySelector('[id^="$prefix"]') != null) {
+      prefix += '-';
     }
-    anchor = id;
+    _prefix = prefix;
     // Match across inline emphasis but never across paragraph boundaries.
     final nodes = <dom.Text>[];
     void flush() {
       if (nodes.isEmpty) return;
-      final matches =
-          pattern.allMatches(nodes.map((t) => t.data).join()).toList();
-      final start = _hits.length;
-      for (final _ in matches) {
-        _hits.add([]);
-      }
+      final textBlock = nodes.map((t) => t.data).join();
+      final matches = pattern.allMatches(textBlock).toList();
+      final start = count;
+      _offsets.addAll(matches.map((m) => _length + m.start));
+      _length += textBlock.length;
       var offset = 0, i = 0;
       for (final node in nodes) {
         final text = node.data;
@@ -54,10 +58,16 @@ class ArticleMatches {
           if (left > from) {
             parent.insertBefore(dom.Text(text.substring(from, left)), node);
           }
+          final id = '$_prefix${start + i}';
           final span = dom.Element.tag('span')
+            ..attributes['data-reeder-find'] = id
             ..text = text.substring(left, right);
+          // A match across inline tags has one anchor but several colored spans.
+          if (match.start >= offset) {
+            span.id = id;
+            span.attributes['data-find-hit'] = '${start + i}';
+          }
           parent.insertBefore(span, node);
-          _hits[start + i].add(span);
           from = right;
           if (match.end > end) break;
           i++;
@@ -104,23 +114,13 @@ class ArticleMatches {
       if (block) flush();
     }
 
-    visit(_body);
-    move(0);
+    visit(body);
+    if (_offsets.isNotEmpty) content = body.innerHtml;
   }
 
   void move(int delta) {
     if (count == 0) return;
     index = (index + delta) % count;
-    for (var i = 0; i < _hits.length; i++) {
-      final active = i + _titleHits.length == index;
-      for (final span in _hits[i]) {
-        span.attributes['style'] =
-            'color:#191919;background-color:${active ? '#ffab40' : '#ffec87'}';
-        span.attributes.remove('id');
-      }
-      if (active) _hits[i].first.id = anchor;
-    }
-    if (_hits.isNotEmpty) content = _body.innerHtml;
   }
 
   TextSpan? get markedTitle {
@@ -149,13 +149,19 @@ class ArticleFindBar extends StatelessWidget {
       required this.onChanged,
       required this.onMove,
       required this.onClose,
-      this.onOriginal});
+      this.onOriginal,
+      this.sections = const [],
+      this.onSection});
   final TextEditingController controller;
   final ArticleMatches matches;
   final ValueChanged<String> onChanged;
   final ValueChanged<int> onMove;
   final VoidCallback onClose;
   final VoidCallback? onOriginal;
+
+  /// Outline sections holding hits, in document order.
+  final List<ArticleOutlineHits> sections;
+  final ValueChanged<ArticleOutlineHits>? onSection;
 
   @override
   Widget build(BuildContext context) {
@@ -178,11 +184,13 @@ class ArticleFindBar extends StatelessWidget {
             if (hasHits)
               Padding(
                   padding: const EdgeInsets.only(left: 4),
-                  child: Semantics(
-                      liveRegion: true,
-                      child: Text('${matches.index + 1}/${matches.count}',
-                          style: theme.typography.caption
-                              .copyWith(color: theme.secondaryTextColor)))),
+                  child: Text('${matches.index + 1}/${matches.count}',
+                      semanticsLabel: readingText(
+                          context,
+                          '第 ${matches.index + 1} 个匹配，共 ${matches.count} 个',
+                          'Result ${matches.index + 1} of ${matches.count}'),
+                      style: theme.typography.caption
+                          .copyWith(color: theme.secondaryTextColor))),
             ReederButton.icon(
                 label: t.previousHit,
                 icon: const Icon(CupertinoIcons.chevron_up),
@@ -207,6 +215,24 @@ class ArticleFindBar extends StatelessWidget {
               if (onOriginal != null)
                 ReederButton.text(label: t.openOriginal, onPressed: onOriginal)
             ]),
+          if (sections.isNotEmpty)
+            SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final section in sections)
+                    CupertinoButton(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      onPressed: () => onSection?.call(section),
+                      child: Text('${section.entry.title} · ${section.count}',
+                          style: theme.typography.caption
+                              .copyWith(color: theme.secondaryTextColor)),
+                    ),
+                ],
+              ),
+            ),
         ]));
   }
 }
