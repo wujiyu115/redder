@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/network/dio_client.dart';
 import '../../models/feed.dart';
 import '../../models/feed_item.dart';
+import '../../services/podcast_chapter_service.dart';
 
 /// Mutable DTO for building feed metadata during parsing.
 ///
@@ -49,6 +50,7 @@ class ParsedFeedItem {
   String? imageUrls;
   String? audioUrl;
   String? transcriptUrl;
+  String? chaptersUrl;
   String? videoUrl;
   int? audioDuration;
   String? author;
@@ -101,7 +103,10 @@ class RssRemoteDataSource {
   /// Throws on network or parsing errors.
   Future<FeedParseResult> fetchFeed(String feedUrl) async {
     final content = await _client.getString(feedUrl);
+    return parseFeed(content, feedUrl);
+  }
 
+  FeedParseResult parseFeed(String content, String feedUrl) {
     // Try parsing as RSS first, then Atom
     try {
       return _parseRss(content, feedUrl);
@@ -114,28 +119,42 @@ class RssRemoteDataSource {
     }
   }
 
-  /// Parses RSS 2.0 feed content.
-  Map<String, String> _transcripts(String content, String feedUrl) {
-    final links = <String, String>{};
-    if (!content.contains(':transcript')) return links;
-    try {
-      final base = Uri.parse(feedUrl);
-      for (final item in XmlDocument.parse(content).findAllElements('item')) {
-        final audio = item.getElement('enclosure')?.getAttribute('url');
-        if (audio == null) continue;
-        for (final child in item.childElements) {
-          if (child.name.local != 'transcript' ||
-              (child.name.prefix != 'podcast' &&
-                  child.namespaceUri !=
-                      'https://podcastindex.org/namespace/1.0')) {
-            continue;
-          }
-          final type =
-              child.getAttribute('type')?.split(';').first.trim().toLowerCase();
-          final link = child.getAttribute('url');
-          if (link == null ||
-              link.isEmpty ||
-              !const {
+  void _readPodcastLinks(
+      String content, String feedUrl, List<ParsedFeedItem> items) {
+    if (!items.any((item) => item.audioUrl != null) ||
+        (!content.contains('transcript') && !content.contains('chapters'))) {
+      return;
+    }
+    final base = Uri.tryParse(feedUrl);
+    if (base == null) return;
+    final root = XmlDocument.parse(content).rootElement;
+    // Match webfeed_plus by item order even if two items reuse an enclosure.
+    final channel =
+        root.name.qualified == 'rdf:RDF' ? root : root.getElement('channel');
+    final entries = channel?.findElements('item').toList();
+    if (entries == null || entries.length != items.length) return;
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (item.audioUrl == null) continue;
+      var timedTranscript = false;
+      for (final child in entries[i].childElements) {
+        if (child.name.prefix != 'podcast' &&
+            child.namespaceUri != 'https://podcastindex.org/namespace/1.0') {
+          continue;
+        }
+        final type =
+            child.getAttribute('type')?.split(';').first.trim().toLowerCase();
+        final link = child.getAttribute('url');
+        if (link == null || link.isEmpty) continue;
+        try {
+          if (child.name.local == 'chapters' &&
+              const {null, 'application/json+chapters', 'application/json'}
+                  .contains(type)) {
+            item.chaptersUrl ??=
+                podcastChapterUri(link, base: base)?.toString();
+          } else if (!timedTranscript &&
+              child.name.local == 'transcript' &&
+              const {
                 null,
                 'text/plain',
                 'text/vtt',
@@ -143,26 +162,23 @@ class RssRemoteDataSource {
                 'application/x-subrip',
                 'text/srt'
               }.contains(type)) {
-            continue;
+            final uri = base.resolve(link);
+            if (uri.host.isEmpty ||
+                uri.userInfo.isNotEmpty ||
+                !(uri.isScheme('http') || uri.isScheme('https'))) {
+              continue;
+            }
+            item.transcriptUrl = uri.toString();
+            timedTranscript = type != 'text/plain';
           }
-          final uri = base.resolve(link);
-          if (uri.host.isEmpty ||
-              uri.userInfo.isNotEmpty ||
-              !(uri.isScheme('http') || uri.isScheme('https'))) {
-            continue;
-          }
-          links[audio] = uri.toString();
-          if (type != 'text/plain') break;
+        } on FormatException {
+          // Skip just the malformed link, keeping other optional metadata.
         }
       }
-    } catch (_) {
-      // Optional metadata must never prevent playback of the feed.
     }
-    return links;
   }
 
   FeedParseResult _parseRss(String content, String feedUrl) {
-    final transcripts = _transcripts(content, feedUrl);
     final rssFeed = RssFeed.parse(content);
 
     final feed = ParsedFeed()
@@ -188,7 +204,6 @@ class RssRemoteDataSource {
         final mimeType = rssItem.enclosure!.type ?? '';
         if (mimeType.startsWith('audio/')) {
           item.audioUrl = rssItem.enclosure!.url;
-          item.transcriptUrl = transcripts[item.audioUrl];
           item.contentType = ContentType.audio;
           feed.type = FeedType.podcast;
         } else if (mimeType.startsWith('video/')) {
@@ -213,6 +228,7 @@ class RssRemoteDataSource {
       items.add(item);
     }
 
+    _readPodcastLinks(content, feedUrl, items);
     return FeedParseResult(feed: feed, items: items);
   }
 

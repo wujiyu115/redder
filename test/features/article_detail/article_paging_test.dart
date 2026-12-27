@@ -207,9 +207,9 @@ void main() {
     await tester.tap(image);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(
-        tester.widget<ImageViewerPage>(find.byType(ImageViewerPage)).imageUrls,
-        [url]);
+    final viewer = tester.widget<ImageViewerPage>(find.byType(ImageViewerPage));
+    expect(viewer.imageUrls, [url]);
+    expect(viewer.article?.id, id);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await swipe(tester, -140);

@@ -229,6 +229,14 @@ String excerptsMarkdown(List<Excerpt> entries, {bool includeNotes = true}) {
   return buffer.toString();
 }
 
-Future<void> deleteExcerpt(Excerpt entry) =>
-    AppDatabase.instance.customStatement(
+Future<void> deleteExcerpt(Excerpt entry) async {
+  final db = AppDatabase.instance;
+  await db.transaction(() async {
+    await db.customStatement(
         'DELETE FROM excerpts WHERE scope=? AND id=?', [entry.scope, entry.id]);
+    // Review cards are keyed by excerpt id, so drop the orphan card row too.
+    await db.customStatement(
+        'DELETE FROM home_entries WHERE scope=? AND name LIKE ?',
+        [entry.scope, 'review:${entry.id}:%']);
+  });
+}

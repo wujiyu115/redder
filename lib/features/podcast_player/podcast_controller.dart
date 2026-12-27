@@ -13,12 +13,26 @@ import '../source_list/home_layout.dart';
 import '../excerpts/excerpts.dart';
 import 'auto_downloads.dart';
 import 'episode_queue.dart';
+import 'mixed_queue.dart';
 import '../../core/utils/app_logger.dart';
 import '../../shared/providers/account_provider.dart';
 import 'listening_progress.dart';
 
 import '../../data/services/episode_downloads.dart';
+import '../../data/services/podcast_chapter_service.dart';
 import '../../data/services/podcast_service.dart';
+
+final mixedPlaybackProvider = StateProvider<MixedPlayback?>((_) => null);
+
+class MixedPlayback {
+  const MixedPlayback(this.account, this.items, this.index,
+      {this.failed = false});
+  final int? account;
+  final List<MixedItem> items;
+  final int index;
+  final bool failed;
+  MixedItem get current => items[index];
+}
 
 enum SleepMode { minutes, chapter, episode }
 
@@ -46,13 +60,18 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   late final UsageMeter _meter;
   StreamSubscription<PodcastPlayerState>? _stateSubscription;
   Timer? _ticker;
-  ({int id, int? account, String url})? _episode;
+  ({int id, int? account, String url, int? mixedGeneration})? _episode;
   int _generation = 0;
   bool _started = false;
   int? _feedId;
   PodcastPreference? _prefs;
   bool _skipOutro = false;
   Duration? _rangeEnd;
+  List<PodcastChapter> _chapterSelection = const [];
+  List<PodcastChapter> _remoteChapters = const [];
+  bool _partialEnded = false;
+  bool get _isPartial =>
+      _rangeEnd != null || _chapterSelection.isNotEmpty || _partialEnded;
 
   Future<PodcastPreference?> preferences(int feedId) {
     final db = AppDatabase.instance;
@@ -121,6 +140,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   }
 
   void _sleepNow() {
+    _cancelMixed();
     setSleepTimer(null);
     if (state.isPlaying || state.status == PlaybackStatus.loading) {
       unawaited(pause());
@@ -140,7 +160,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   Future<void> _advance() async {
     final finished = _episode;
     final generation = _generation;
-    if (finished == null) return;
+    if (finished == null || _ref.read(mixedPlaybackProvider) != null) return;
     try {
       final next = await EpisodeQueue(finished.account).next();
       if (!mounted ||
@@ -152,7 +172,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       }
       await playEpisode(
           episode: next,
-          chapters: chaptersFromShowNotes(next.content ?? next.summary));
+          chapters: chaptersFromEpisode(next.content, summary: next.summary));
     } catch (error) {
       const AppLogger('Podcast').error('Unable to advance queue', error: error);
     }
@@ -163,6 +183,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     _service = _ref.read(podcastServiceProvider);
     WidgetsBinding.instance.addObserver(this);
     _ref.listen(accountSwitchProvider, (_, account) {
+      _cancelMixed();
       if (_episode != null && account != _episode!.account) {
         unawaited(_stop(dismiss: false));
       }
@@ -179,8 +200,9 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     final episode = _episode;
     if (episode == null) return;
     final current = _service.currentState;
-    final completed = current.status == PlaybackStatus.completed;
-    if (current.audioUrl != episode.url || (!current.isActive && !completed)) {
+    final finished = current.status == PlaybackStatus.completed;
+    final completed = finished && !_isPartial;
+    if (current.audioUrl != episode.url || (!current.isActive && !finished)) {
       return;
     }
     if (!completed && current.position <= Duration.zero) return;
@@ -207,12 +229,46 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     }
   }
 
+  PodcastPlayerState _withChapters(PodcastPlayerState player) {
+    final chapters = _remoteChapters;
+    return player.copyWith(
+      selectedChapters: state.selectedChapters,
+      chapters: chapters.isEmpty ? null : chapters,
+      currentChapterIndex: chapters.isEmpty
+          ? null
+          : chapters
+              .lastIndexWhere((c) => c.startTime <= player.position)
+              .clamp(0, chapters.length - 1),
+    );
+  }
+
+  Future<void> _loadChapters(FeedItem episode, int generation) async {
+    final chapters =
+        await _ref.read(podcastChapterServiceProvider).load(episode);
+    // A late response must not reinterpret selections made on the local list.
+    if (!mounted ||
+        generation != _generation ||
+        chapters.isEmpty ||
+        _ref.read(accountSwitchProvider) != episode.accountId ||
+        state.selectedChapters.isNotEmpty ||
+        _chapterSelection.isNotEmpty) {
+      return;
+    }
+    _remoteChapters = chapters;
+    if (state.audioUrl == episode.audioUrl) state = _withChapters(state);
+  }
+
   void _listenToState() {
     _stateSubscription = _service.stateStream.listen((playerState) {
       if (!mounted || playerState.audioUrl != _episode?.url) return;
       final previous = state.status;
+      // A failed mixed episode can still emit queued player events.
+      if (_episode?.mixedGeneration != null &&
+          previous == PlaybackStatus.error) {
+        return;
+      }
       final playing = state.isPlaying;
-      state = playerState;
+      state = _withChapters(playerState);
       if (state.isPlaying && _episode != null && _feedId != null) {
         _meter.start(this, _episode!.account, _feedId!, listening: true);
       } else {
@@ -221,16 +277,21 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       if (state.isPlaying) {
         if (!_started && _episode != null) {
           _started = true;
-          unawaited(_removeStarted(_episode!.id, _episode!.account));
+          if (_episode!.mixedGeneration == null) {
+            unawaited(_removeStarted(_episode!.id, _episode!.account));
+          }
         }
         _ticker ??= Timer.periodic(const Duration(milliseconds: 250), (timer) {
-          state = _service.currentState;
-          if (_rangeEnd != null && state.position >= _rangeEnd!) {
+          state = _withChapters(_service.currentState);
+          if (_chapterEnd != null && state.position >= _chapterEnd!) {
+            _sleepNow();
+          } else if (_chapterSelection.isNotEmpty) {
+            _enforceChapterSelection();
+          } else if (_rangeEnd != null && state.position >= _rangeEnd!) {
+            _partialEnded = true;
             _rangeEnd = null;
             unawaited(pause());
-          } else if (_chapterEnd != null && state.position >= _chapterEnd!) {
-            _sleepNow();
-          } else if (_skipOutro && state.duration > Duration.zero) {
+          } else if (!_isPartial && _skipOutro && state.duration > Duration.zero) {
             final outro = Duration(seconds: _prefs!.outro);
             if (state.duration > outro && state.remaining <= outro) {
               _skipOutro = false;
@@ -245,13 +306,25 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       } else {
         _ticker?.cancel();
         _ticker = null;
-        if ((playing && state.status == PlaybackStatus.paused) ||
+        if (state.status == PlaybackStatus.error &&
+            _episode?.mixedGeneration == _generation) {
+          _failMixed();
+        }
+        if (state.status == PlaybackStatus.completed && _isPartial) {
+          // The player can repeat EOF before the next stop or episode change.
+          _partialEnded = true;
+          _rangeEnd = null;
+          _chapterSelection = const [];
+          state = state.copyWith(status: PlaybackStatus.paused);
+          unawaited(_save());
+        } else if ((playing && state.status == PlaybackStatus.paused) ||
             state.status == PlaybackStatus.completed) {
           unawaited(_save());
         }
         if (state.status == PlaybackStatus.completed &&
             previous != PlaybackStatus.completed) {
           if (_ref.read(sleepTimerProvider) != null) {
+            _cancelMixed();
             setSleepTimer(null);
             final generation = _generation;
             scheduleMicrotask(() {
@@ -262,7 +335,18 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
               }
             });
           } else {
-            unawaited(_advance());
+            // Keep ownership even after cancellation: repeated EOF must never
+            // fall through to the ordinary episode queue.
+            final mixed = _episode?.mixedGeneration;
+            if (mixed == null) {
+              unawaited(_advance());
+            } else if (mixed == _generation) {
+              if (_started) {
+                _advanceMixed();
+              } else {
+                _failMixed();
+              }
+            }
           }
         }
       }
@@ -281,7 +365,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   Future<Excerpt?> bookmarkPosition() async {
     final episode = _episode;
-    final player = _service.currentState;
+    final player = _withChapters(_service.currentState);
     if (episode == null ||
         episode.account != _ref.read(accountSwitchProvider) ||
         !player.isActive ||
@@ -303,6 +387,103 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     return entry;
   }
 
+  void _cancelMixed() {
+    _ref.read(mixedPlaybackProvider.notifier).state = null;
+  }
+
+  void _failMixed() {
+    final playback = _ref.read(mixedPlaybackProvider.notifier);
+    final run = playback.state;
+    if (run != null && !run.failed) {
+      ++_generation;
+      playback.state =
+          MixedPlayback(run.account, run.items, run.index, failed: true);
+    }
+  }
+
+  Future<void> playMixed(MixedQueueData queue) async {
+    if (queue.items.isEmpty ||
+        queue.account != _ref.read(accountSwitchProvider)) {
+      return;
+    }
+    await _playMixedItem(
+        MixedPlayback(queue.account, List.unmodifiable(queue.items), 0));
+  }
+
+  void _advanceMixed() {
+    final run = _ref.read(mixedPlaybackProvider);
+    if (run == null || run.failed) return;
+    if (run.index + 1 == run.items.length) {
+      _cancelMixed();
+      return;
+    }
+    unawaited(
+        _playMixedItem(MixedPlayback(run.account, run.items, run.index + 1)));
+  }
+
+  Future<void> _playMixedItem(MixedPlayback run) async {
+    if (run.account != _ref.read(accountSwitchProvider)) return;
+    final playback = _ref.read(mixedPlaybackProvider.notifier);
+    playback.state = run;
+    bool current() =>
+        mounted &&
+        playback.state == run &&
+        _ref.read(accountSwitchProvider) == run.account;
+    try {
+      // Interrupt normal playback (including a pending ordinary queue advance)
+      // before preparing either kind of item.
+      if (_episode == null) {
+        ++_generation;
+      } else {
+        await _stop(dismiss: false);
+      }
+      if (!current()) return;
+      if (_ref.exists(narrationProvider)) {
+        await _ref.read(narrationProvider.notifier).stop();
+        if (!current()) return;
+      }
+      final db = AppDatabase.instance;
+      final item = run.current;
+      final row = await (db.select(db.feedItems)
+            ..where((a) => a.id.equals(item.id)))
+          .getSingleOrNull();
+      if (!current()) return;
+      if (_ref.exists(narrationProvider) &&
+          _ref.read(narrationProvider) != null) {
+        _cancelMixed();
+        return;
+      }
+      if (row == null || row.accountId != run.account) {
+        throw StateError('Missing mixed queue item');
+      }
+      if (item.kind == MixedKind.episode) {
+        if (row.audioUrl?.isNotEmpty != true) throw StateError('Missing audio');
+        await _startEpisode(episode: row, generation: _generation, mixed: true);
+        return;
+      }
+      var completed = false;
+      final content = row.content?.trim().isNotEmpty == true
+          ? row.content!
+          : row.summary ?? '';
+      final ok = await _ref.read(narrationProvider.notifier).read(
+          row.id, content, () async {},
+          scope: run.account ?? 0, onCompleted: () => completed = true);
+      if (!current()) return;
+      if (!ok) throw StateError('Narration unavailable');
+      if (completed) {
+        _advanceMixed();
+      } else {
+        _cancelMixed();
+      }
+    } catch (error) {
+      if (current()) {
+        const AppLogger('Podcast')
+            .error('Cannot play mixed queue', error: error);
+        _failMixed();
+      }
+    }
+  }
+
   /// Plays a podcast episode.
   Future<void> playEpisode({
     required FeedItem episode,
@@ -313,16 +494,48 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   }) async {
     final audioUrl = episode.audioUrl;
     if (audioUrl == null || audioUrl.isEmpty) return;
-    final generation = ++_generation;
+    final pending = _generation;
     final account = await _ref.read(accountSwitchProvider.notifier).resolve();
-    if (!mounted || generation != _generation || episode.accountId != account) {
+    if (!mounted ||
+        pending != _generation ||
+        episode.accountId != account ||
+        _ref.read(accountSwitchProvider) != account) {
       return;
     }
+    final generation = ++_generation;
+    _cancelMixed();
     if (_ref.exists(narrationProvider)) {
       await _ref.read(narrationProvider.notifier).stop();
       if (!mounted || generation != _generation) return;
     }
-    if (_episode?.id == episode.id && state.isActive) {
+    await _startEpisode(
+        episode: episode,
+        generation: generation,
+        feedTitle: feedTitle,
+        chapters: chapters,
+        startPosition: startPosition,
+        rangeEnd: rangeEnd);
+  }
+
+  Future<void> _startEpisode({
+    required FeedItem episode,
+    required int generation,
+    String? feedTitle,
+    List<PodcastChapter>? chapters,
+    Duration? startPosition,
+    Duration? rangeEnd,
+    bool mixed = false,
+  }) async {
+    final audioUrl = episode.audioUrl!;
+    final account = episode.accountId;
+    if (_episode?.id == episode.id &&
+        _episode?.mixedGeneration == null &&
+        state.isActive) {
+      _partialEnded = false;
+      _chapterSelection = const [];
+      if (state.selectedChapters.isNotEmpty) {
+        state = state.copyWith(selectedChapters: const <int>{});
+      }
       _rangeEnd = rangeEnd != null &&
               (startPosition == null || rangeEnd > startPosition)
           ? rangeEnd
@@ -340,6 +553,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       if (!mounted || generation != _generation) return;
       _episode = null;
       _rangeEnd = null;
+      _chapterSelection = const [];
       _ticker?.cancel();
       _ticker = null;
       await _service.stop();
@@ -350,7 +564,18 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       return;
     }
     _started = false;
-    _episode = (id: episode.id, account: account, url: audioUrl);
+    _partialEnded = false;
+    _episode = (
+      id: episode.id,
+      account: account,
+      url: audioUrl,
+      mixedGeneration: mixed ? generation : null
+    );
+    _remoteChapters = const [];
+    _chapterSelection = const [];
+    if (state.selectedChapters.isNotEmpty) {
+      state = state.copyWith(selectedChapters: const <int>{});
+    }
     EpisodeProgress? saved;
     String? localPath;
     PodcastPreference? prefs;
@@ -375,8 +600,13 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
     final duration = episode.audioDuration ?? 0;
     final freshStart =
         Duration(seconds: duration > 0 && intro >= duration ? 0 : intro);
+    // Partial playback can save an unfinished position at the very end.
+    final durationMs =
+        (saved?.durationMs ?? 0) > 0 ? saved!.durationMs : duration * 1000;
+    final atEnd =
+        mixed && durationMs > 0 && (saved?.positionMs ?? 0) >= durationMs;
     final resumeAt = startPosition ??
-        (saved == null || saved.completed
+        (saved == null || saved.completed || atEnd
             ? freshStart
             : Duration(
                 milliseconds: (saved.positionMs - (prefs?.rewind ?? 0) * 1000)
@@ -386,6 +616,10 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
             (startPosition == null || rangeEnd > startPosition)
         ? rangeEnd
         : null;
+    final resolvedChapters = chapters == null || chapters.isEmpty
+        ? chaptersFromEpisode(episode.content, summary: episode.summary)
+        : chapters;
+    unawaited(_loadChapters(episode, generation));
     await _service.play(
       showSpeed: prefs?.speed,
       audioUrl: audioUrl,
@@ -393,17 +627,19 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       episodeTitle: episode.title,
       feedTitle: feedTitle,
       artworkUrl: episode.imageUrl,
-      chapters: chapters,
+      chapters: resolvedChapters,
       startPosition: resumeAt,
     );
     if (mounted &&
         generation == _generation &&
         _service.currentState.status == PlaybackStatus.error) {
       state = _service.currentState;
+      if (mixed) throw StateError('Episode unavailable');
     }
   }
 
   Future<void> pauseForNarration() async {
+    _cancelMixed();
     ++_generation;
     if (_episode != null) await _service.pause();
   }
@@ -412,6 +648,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   Future<void> togglePlayPause() async {
     if (_ref.exists(narrationProvider)) await _ref.read(narrationProvider.notifier).stop();
     if (!mounted) return;
+    if (!state.isPlaying) _partialEnded = false;
     await _service.togglePlayPause();
   }
 
@@ -419,6 +656,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
   Future<void> resume() async {
     if (_ref.exists(narrationProvider)) await _ref.read(narrationProvider.notifier).stop();
     if (!mounted) return;
+    _partialEnded = false;
     await _service.resume();
   }
 
@@ -439,6 +677,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Seeks to a specific position.
   Future<void> seekTo(Duration position) async {
+    _partialEnded = false;
     _skipOutro = (_prefs?.outro ?? 0) > 0 &&
         position < state.duration - Duration(seconds: _prefs!.outro);
     await _service.seekTo(position);
@@ -474,21 +713,102 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
 
   /// Seeks to a specific chapter.
   Future<void> seekToChapter(int chapterIndex) async {
-    await _service.seekToChapter(chapterIndex);
+    _partialEnded = false;
+    if (chapterIndex >= 0 && chapterIndex < state.chapters.length) {
+      await _service.seekTo(state.chapters[chapterIndex].startTime);
+    }
+  }
+
+  /// Checks or unchecks a chapter for partial-chapter playback.
+  void toggleChapterSelected(int index) {
+    if (index < 0 || index >= state.chapters.length) return;
+    final selected = {...state.selectedChapters};
+    if (!selected.remove(index)) selected.add(index);
+    state = state.copyWith(selectedChapters: selected);
+  }
+
+  /// Plays only the checked chapters and stops at the end of the last one.
+  Future<void> playSelectedChapters() async {
+    final chapters = state.chapters;
+    final indexes = state.selectedChapters
+        .where((i) => i >= 0 && i < chapters.length)
+        .toList()
+      ..sort();
+    if (_episode == null || indexes.isEmpty || !state.isActive) return;
+    _cancelMixed();
+    _rangeEnd = null;
+    _partialEnded = false;
+    _chapterSelection = [
+      for (final i in indexes)
+        _withChapterEnd(
+          chapters[i],
+          i + 1 < chapters.length ? chapters[i + 1].startTime : null,
+        ),
+    ];
+    await seekTo(_chapterSelection.first.startTime);
+    if (mounted && !state.isPlaying) await resume();
+  }
+
+  PodcastChapter _withChapterEnd(PodcastChapter chapter, Duration? nextStart) {
+    final end = chapter.endTime;
+    return PodcastChapter(
+      title: chapter.title,
+      startTime: chapter.startTime,
+      endTime: end != null && end > chapter.startTime ? end : nextStart,
+      imageUrl: chapter.imageUrl,
+    );
+  }
+
+  void _enforceChapterSelection() {
+    final position = state.position;
+    PodcastChapter? current;
+    PodcastChapter? next;
+    for (final chapter in _chapterSelection) {
+      if (chapter.startTime <= position) {
+        current = chapter;
+      } else {
+        next = chapter;
+        break;
+      }
+    }
+    if (current == null) {
+      if (next != null) unawaited(_service.seekTo(next.startTime));
+      return;
+    }
+    final end = current.endTime;
+    if (end == null || position < end) return;
+    if (next != null) {
+      unawaited(_service.seekTo(next.startTime));
+      return;
+    }
+    _partialEnded = true;
+    _chapterSelection = const [];
+    unawaited(pause());
   }
 
   /// Explicit stop dismisses the home shortcut, unlike a session interruption.
-  Future<void> stop() => _stop(dismiss: true);
+  Future<void> stop() async {
+    final run = _ref.read(mixedPlaybackProvider);
+    _cancelMixed();
+    if (run?.current.kind == MixedKind.article &&
+        _ref.exists(narrationProvider)) {
+      await _ref.read(narrationProvider.notifier).stop();
+      return;
+    }
+    await _stop(dismiss: true);
+  }
 
   Future<void> _stop({required bool dismiss}) async {
     unawaited(_meter.stop(this));
     setSleepTimer(null);
-    _rangeEnd = null;
     final generation = ++_generation;
     _ticker?.cancel();
     _ticker = null;
     await _save();
     if (!mounted || generation != _generation) return;
+    _rangeEnd = null;
+    _partialEnded = false;
+    _chapterSelection = const [];
     final episode = _episode;
     if (dismiss && episode != null) {
       try {
@@ -506,6 +826,7 @@ class PodcastController extends StateNotifier<PodcastPlayerState>
       if (!mounted || generation != _generation) return;
     }
     _episode = null;
+    _remoteChapters = const [];
     state = const PodcastPlayerState();
     await _service.stop();
   }

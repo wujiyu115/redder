@@ -1,12 +1,15 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_dimensions.dart';
+import '../../core/database/app_database.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../shared/providers/settings_provider.dart';
+import 'image_ocr_page.dart';
 
 /// Full-screen image viewer with pinch-to-zoom and swipe navigation.
 ///
@@ -20,6 +23,8 @@ class ImageViewerPage extends ConsumerStatefulWidget {
   /// List of image URLs to display.
   final List<String> imageUrls;
 
+  final FeedItem? article;
+
   /// Optional captions aligned with [imageUrls].
   final List<String?> imageCaptions;
 
@@ -32,6 +37,7 @@ class ImageViewerPage extends ConsumerStatefulWidget {
   const ImageViewerPage({
     super.key,
     required this.imageUrls,
+    this.article,
     this.initialIndex = 0,
     this.imageCaptions = const [],
     this.heroTag,
@@ -206,6 +212,19 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
         _restoringContinuous = false;
       }
     });
+  }
+
+  void _openOcr(bool cacheImages, CacheManager cacheManager) {
+    final url = widget.imageUrls[_currentIndex];
+    final ImageProvider image;
+    if (cacheImages) {
+      image = CachedNetworkImageProvider(url, cacheManager: cacheManager);
+    } else {
+      image = NetworkImage(url);
+    }
+    Navigator.of(context).push(CupertinoPageRoute<void>(
+      builder: (_) => ImageOcrPage(image: image, article: widget.article),
+    ));
   }
 
   void _showPage(int index) {
@@ -387,6 +406,27 @@ class _ImageViewerPageState extends ConsumerState<ImageViewerPage>
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: Color(0xFFFFFFFF),
+                        ),
+                      ),
+
+                    if (_mode != _ViewerMode.grid &&
+                        widget.imageUrls.isNotEmpty &&
+                        !kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.android ||
+                            defaultTargetPlatform == TargetPlatform.iOS))
+                      CupertinoButton(
+                        padding: EdgeInsets.zero,
+                        onPressed: !_showUI
+                            ? null
+                            : () => _openOcr(cacheImages, cacheManager),
+                        child: Icon(
+                          CupertinoIcons.doc_text_viewfinder,
+                          color: CupertinoColors.white,
+                          semanticLabel:
+                              Localizations.localeOf(context).languageCode ==
+                                      'zh'
+                                  ? '框选识别文字'
+                                  : 'Recognize selected text',
                         ),
                       ),
 

@@ -468,6 +468,18 @@ void main() {
           null, (await ArticleMuteStore.list(null)).single);
       await container.read(sourceListControllerProvider.notifier).reload();
       await expectRecent(5);
+
+      final until = now.add(const Duration(days: 1)).millisecondsSinceEpoch;
+      await db.batch((batch) => batch.insertAll(db.homeEntries, [
+            for (var id = 10000; id < 11050; id++)
+              HomeEntriesCompanion.insert(scope: 0, name: 'mute:source:$id:$until'),
+            HomeEntriesCompanion.insert(
+                scope: 0, name: 'mute:source:$mutedFeed:$until'),
+            HomeEntriesCompanion.insert(
+                scope: 0, name: 'mute:source:$keptFeed:$until'),
+          ]));
+      await container.read(sourceListControllerProvider.notifier).reload();
+      await expectRecent(0);
     });
   });
 }

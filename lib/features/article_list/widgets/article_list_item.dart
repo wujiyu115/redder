@@ -11,6 +11,7 @@ import '../../../data/models/feed_item.dart';
 import '../../../shared/widgets/list_image.dart';
 import '../../../shared/providers/avatar_style_preference.dart';
 import '../../../shared/providers/settings_provider.dart';
+import '../article_list_strings.dart';
 import 'article_image_badge.dart';
 
 /// Standard article list item widget.
@@ -33,6 +34,9 @@ class ArticleListItem extends ConsumerStatefulWidget {
 
   /// The feed icon URL.
   final String? feedIconUrl;
+
+  /// Whether the article's author or feed is marked to stand out.
+  final bool highlighted;
 
   /// Callback when tapped.
   final VoidCallback? onTap;
@@ -58,6 +62,7 @@ class ArticleListItem extends ConsumerStatefulWidget {
     this.onLongPressAt,
     this.index = 0,
     this.readAlpha,
+    this.highlighted = false,
     this.animate = true,
   });
 
@@ -158,6 +163,9 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     // as `<p>` / `<a href="…">查看全文</a>` / `&nbsp;` never leaks into the row.
     final summary = _summary;
     final timeLabel = articleTimeLabel(context, widget.item);
+    final highlightLabel = widget.highlighted
+        ? '${ArticleListStrings.of(context).highlighted}, '
+        : '';
 
     final row = GestureDetector(
       onTapDown: (_) => setState(() => _isPressed = true),
@@ -174,6 +182,13 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
           color: _isPressed
               ? theme.separatorColor.withValues(alpha: 0.3)
               : theme.backgroundColor,
+          foregroundDecoration: widget.highlighted
+              ? BoxDecoration(
+                  border: BorderDirectional(
+                    start: BorderSide(color: _fade(theme.accentColor), width: 3),
+                  ),
+                )
+              : null,
           child: Column(
             children: [
               Padding(
@@ -259,8 +274,7 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
     );
     final fade = _fadeAnimation;
     return Semantics(
-      label:
-          '${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, $timeLabel',
+      label: '$highlightLabel${widget.feedTitle ?? ""}, ${widget.item.title}, $summary, $timeLabel',
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -301,7 +315,10 @@ class _ArticleListItemState extends ConsumerState<ArticleListItem>
             child: Text(
               widget.feedTitle!,
               style: theme.typography.caption.copyWith(
-                color: _fade(theme.secondaryTextColor),
+                color: widget.highlighted
+                    ? _fade(theme.accentColor)
+                    : _fade(theme.secondaryTextColor),
+                fontWeight: widget.highlighted ? FontWeight.w600 : null,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

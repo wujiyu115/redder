@@ -1,0 +1,343 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/services/remote_opml_service.dart';
+import 'package:reeder/features/article_detail/widgets/article_link_preview_fetch.dart';
+
+const _list = 'https://example.org/list';
+const _one = 'https://news.example.org/feed';
+const _two = 'https://other.example.org/feed';
+const _rss = '<rss version="2.0"><channel><title>News</title><item>'
+    '<title>Local item</title><link>https://news.example.org/story</link>'
+    '</item></channel></rss>';
+
+LinkPreviewResponse _ok(String content) =>
+    LinkPreviewResponse(statusCode: 200, body: utf8.encode(content));
+LinkPreviewResponse _opml(List<String> urls) =>
+    _ok('<opml><body><outline text="Group">'
+        '${urls.map((url) => '<outline text="Title" xmlUrl="$url"/>').join()}'
+        '</outline></body></opml>');
+LinkPreviewResponse _redirect(String target) =>
+    LinkPreviewResponse(statusCode: 302, body: Uint8List(0), location: target);
+
+class _Transport implements LinkPreviewTransport {
+  final requests = <String>[];
+  final responses = <LinkPreviewResponse>[];
+  final addresses = <String>[];
+  final limits = <int>[];
+  void Function()? onRequest;
+  Completer<void>? pauseNext;
+
+  @override
+  Future<LinkPreviewResponse> get(Uri url,
+      {required InternetAddress address,
+      required int maxBytes,
+      required String acceptHeader,
+      required Duration timeout}) async {
+    requests.add(url.toString());
+    addresses.add(address.address);
+    limits.add(maxBytes);
+    final response = responses.removeAt(0);
+    final pause = pauseNext;
+    pauseNext = null;
+    onRequest?.call();
+    if (pause != null) await pause.future;
+    return response;
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late _Transport transport;
+  late RemoteOpmlService service;
+  late AppDatabase db;
+  late bool local;
+  final public = InternetAddress('8.8.8.8');
+  final private = InternetAddress('10.0.0.1');
+
+  setUp(() async {
+    await AppDatabase.initializeForTesting();
+    db = AppDatabase.instance;
+    local = true;
+    transport = _Transport();
+    service = RemoteOpmlService(
+        isLocal: () => local,
+        transport: transport,
+        resolve: (host) async => [
+              public,
+              if (host == 'mixed.example.org') private,
+            ]);
+  });
+  tearDown(AppDatabase.shutdown);
+
+  test(
+      'previews only new local feeds, imports selected snapshot once and never prunes',
+      () async {
+    await db.customStatement(
+        'INSERT INTO feeds (title, feed_url, account_id, created_at, updated_at) VALUES '
+        "('Other account','$_one',9,1,1),('Local','$_two',NULL,1,1)");
+    await db
+        .into(db.homeEntries)
+        .insert(HomeEntriesCompanion.insert(scope: 9, name: 'opml:$_list'));
+    const third = 'https://another.example.org/rss';
+    transport.responses.add(_opml([
+      _one,
+      '$_one#new',
+      _two,
+      third,
+      'http://example.org',
+      'https://127.0.0.1/rss',
+      'https://user:secret@example.org/',
+      'file:///tmp/feed',
+    ]));
+    final preview = await service.check(_list, add: true);
+    expect(preview.additions.map((e) => e.feedUrl), [_one, third]);
+    expect(transport.requests, [_list]);
+    expect(await service.lists(), [_list]);
+    expect(await db.select(db.feeds).get(), hasLength(2));
+    transport.responses.add(_ok(_rss));
+    expect(
+        await service
+            .importSelected(preview, {_one, 'https://unlisted.example.org'}),
+        1);
+    expect(await service.importSelected(preview, {_one}), 0);
+    expect(transport.requests, [_list, _one]);
+    expect(transport.limits,
+        [RemoteOpmlService.maxBytes, 2 * RemoteOpmlService.maxBytes]);
+    final item = await db.select(db.feedItems).getSingle();
+    expect(item.title, 'Local item');
+    expect(item.accountId, isNull);
+    transport.responses.add(_opml([third]));
+    final next = await service.check(_list);
+    expect(next.additions.single.feedUrl, third);
+    await service.stop(_list);
+    expect(await service.lists(), isEmpty);
+    expect((await db.select(db.homeEntries).getSingle()).scope, 9);
+    expect(await service.importSelected(next, {third}), 0);
+    expect(await db.select(db.feeds).get(), hasLength(3));
+    expect(await db.select(db.feedItems).get(), hasLength(1));
+  });
+
+  test('replacing tracking invalidates old previews before and during import',
+      () async {
+    transport.responses.addAll([
+      _opml([_one]),
+      _ok(_rss),
+      _opml([_one]),
+      _ok(_rss)
+    ]);
+    final original = await service.check(_list, add: true);
+    expect(
+        original.trackingId, (await db.select(db.homeEntries).getSingle()).id);
+    final started = Completer<void>();
+    final pause = transport.pauseNext = Completer<void>();
+    transport.onRequest = started.complete;
+    final pending = service.importSelected(original, {_one});
+    await started.future;
+    transport.onRequest = null;
+    await service.stop(_list);
+    final replacement = await service.check(_list, add: true);
+    expect(replacement.trackingId, isNot(original.trackingId));
+    pause.complete();
+    expect(await pending, 0);
+    expect(await service.importSelected(original, {_one}), 0);
+    expect(await db.select(db.feeds).get(), isEmpty);
+    expect(transport.requests, [_list, _one, _list]);
+    expect(await service.importSelected(replacement, {_one}), 1);
+  });
+
+  test('in-flight check cannot attach the old response to a replacement list',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one]),
+      _opml([_two])
+    ]);
+    await service.check(_list, add: true);
+    final started = Completer<void>();
+    final pause = transport.pauseNext = Completer<void>();
+    transport.onRequest = started.complete;
+    final pending = service.check(_list);
+    await started.future;
+    transport.onRequest = null;
+    await service.stop(_list);
+    final fresh = await service.check(_list, add: true);
+    pause.complete();
+    await expectLater(pending, throwsStateError);
+    expect(fresh.additions.single.feedUrl, _two);
+  });
+
+  test(
+      'filters sensitive feed keys including redirects and keeps normal RSS queries',
+      () async {
+    const normal = '$_one?feed=rss2&author=42';
+    transport.responses.addAll([
+      _opml([
+        normal.replaceAll('&', '&amp;'),
+        _two,
+        for (final key in [
+          'token',
+          'access_token',
+          '%61Pi-Key',
+          'auth',
+          'password',
+          'X-Amz-Signature',
+          'secret',
+          'key'
+        ])
+          '$_one?$key=private',
+      ]),
+      _ok(_rss),
+      _redirect('/rss?access%5Ftoken=secret'),
+    ]);
+    final preview = await service.check(_list, add: true);
+    expect(preview.additions.map((item) => item.feedUrl), [normal, _two]);
+    expect(await service.importSelected(preview, {normal, _two}), 1);
+    expect(transport.requests, [_list, normal, _two]);
+    expect((await db.select(db.feeds).getSingle()).feedUrl, normal);
+  });
+
+  test(
+      'rejects empty RSS and Atom shells while accepting metadata-only and item-only feeds',
+      () async {
+    final urls = [for (var i = 0; i < 5; i++) '$_one/$i'];
+    transport.responses.addAll([
+      _opml(urls),
+      _ok('<rss version="2.0"><channel/></rss>'),
+      _ok('<feed xmlns="http://www.w3.org/2005/Atom"/>'),
+      _ok('<rss version="2.0"><channel><title>  </title></channel></rss>'),
+      _ok('<rss version="2.0"><channel><title>Weekly</title></channel></rss>'),
+      _ok('<rss version="2.0"><channel><item><title>Story</title><link>https://example.org/story</link></item></channel></rss>'),
+    ]);
+    final preview = await service.check(_list, add: true);
+    expect(await service.importSelected(preview, urls.toSet()), 2);
+    expect((await db.select(db.feeds).get()).map((row) => row.feedUrl),
+        urls.skip(3));
+  });
+
+  test(
+      'rejects credentials, query secrets, private and mixed destinations before GET',
+      () async {
+    for (final url in [
+      'file:///etc/passwd',
+      'http://example.org/',
+      'https://user:p@example.org/',
+      '$_list?access_token=secret',
+      '$_list?%61pi_key=x',
+      'https://localhost/list',
+      'https://[::1]/',
+      'https://[::ffff:127.0.0.1]/',
+      'https://169.254.169.254/',
+      'https://mixed.example.org/list',
+    ]) {
+      await expectLater(service.check(url, add: true), throwsFormatException,
+          reason: url);
+    }
+    expect(transport.requests, isEmpty);
+    expect(await service.lists(), isEmpty);
+  });
+
+  test(
+      'pins a fresh verified IP on every redirect and stops after three redirects',
+      () async {
+    var calls = 0;
+    final pinned = RemoteOpmlService(
+        isLocal: () => true,
+        transport: transport,
+        resolve: (_) async =>
+            [calls++ == 0 ? public : InternetAddress('2606:4700:4700::1111')]);
+    transport.responses.addAll([_redirect('/second'), _opml([])]);
+    await pinned.check(_list, add: true);
+    expect(transport.requests, [_list, 'https://example.org/second']);
+    expect(transport.addresses, ['8.8.8.8', '2606:4700:4700::1111']);
+    for (final target in [
+      'http://example.org/',
+      '/?sig=a',
+      'https://mixed.example.org/',
+      '//192.168.1.1/'
+    ]) {
+      transport.responses.add(_redirect(target));
+      await expectLater(service.check(_list), throwsFormatException);
+    }
+    transport.responses.addAll(List.filled(4, _redirect('/loop')));
+    await expectLater(service.check(_list), throwsFormatException);
+    expect(transport.requests, hasLength(10));
+    expect(await service.lists(), [_list]);
+  });
+
+  test(
+      'checks feed DNS and redirects after confirmation, skipping unsafe and oversized feeds',
+      () async {
+    final urls = [
+      'https://mixed.example.org/rss',
+      _one,
+      _two,
+      'https://safe.example.org/feed'
+    ];
+    transport.responses.addAll([
+      _opml(urls),
+      _redirect('https://[::1]/private'),
+      LinkPreviewResponse(
+          statusCode: 200, body: Uint8List(2 * RemoteOpmlService.maxBytes + 1)),
+      _ok(_rss),
+    ]);
+    final preview = await service.check(_list, add: true);
+    expect(transport.requests, [_list]);
+    expect(await service.importSelected(preview, urls.toSet()), 1);
+    expect((await db.select(db.feeds).getSingle()).feedUrl, urls.last);
+    expect(transport.requests, [_list, _one, _two, urls.last]);
+  });
+
+  test(
+      'malformed, excessive and empty non-OPML documents cannot create tracking rows',
+      () async {
+    for (final response in [
+      _ok('<html><body/></html>'),
+      _ok('<opml/>'),
+      _ok('<opml><body>'),
+      _ok('<!DOCTYPE opml><opml><body/></opml>'),
+      _ok('<opml><body>${'<outline>' * 65}${'</outline>' * 65}</body></opml>'),
+      _opml(List.filled(201, _one)),
+      _ok('<opml><body>${'<outline/>' * 1001}</body></opml>'),
+      LinkPreviewResponse(
+          statusCode: 200, body: Uint8List(RemoteOpmlService.maxBytes + 1)),
+    ]) {
+      transport.responses.add(response);
+      await expectLater(service.check(_list, add: true), throwsFormatException);
+    }
+    expect(await service.lists(), isEmpty);
+  });
+
+  test('bounds DNS time and rejects account switches during add and import',
+      () async {
+    final slow = RemoteOpmlService(
+        isLocal: () => true,
+        transport: transport,
+        resolve: (_) => Completer<List<InternetAddress>>().future,
+        timeout: const Duration(milliseconds: 15));
+    await expectLater(
+        slow.check(_list, add: true), throwsA(isA<TimeoutException>()));
+    expect(transport.requests, isEmpty);
+    transport.responses.addAll([
+      _opml([_one]),
+      _opml([_one]),
+      _ok(_rss)
+    ]);
+    transport.onRequest = () => local = false;
+    await expectLater(service.check(_list, add: true), throwsStateError);
+    await expectLater(service.lists(), throwsStateError);
+    await expectLater(service.stop(_list), throwsStateError);
+    local = true;
+    expect(await service.lists(), isEmpty);
+    transport.onRequest = null;
+    final preview = await service.check(_list, add: true);
+    transport.onRequest = () => local = false;
+    await expectLater(
+        service.importSelected(preview, {_one}), throwsStateError);
+    expect(await db.select(db.feeds).get(), isEmpty);
+  });
+}

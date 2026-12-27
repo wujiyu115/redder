@@ -105,6 +105,27 @@ void main() {
 
   tearDown(() => db.close());
 
+  test(
+      'publishedTagIds keeps broken targets private and rejects a corrupt index',
+      () async {
+    final tag = await tagRepository.createTag(name: 'Publish', accountId: 1);
+    final config = await service.enable(
+        accountId: 1,
+        tagId: tag.id,
+        directoryUrl: 'https://dav.example.test/public/reeder');
+    const storage = FlutterSecureStorage();
+    await storage.write(key: config.storageKey, value: 'invalid');
+    expect(await service.publishedTagIds(1), {tag.id});
+    expect(await service.publishedTagIds(null), isEmpty);
+    expect(await service.publishedTagIds(2), isEmpty);
+    for (final invalid in ['broken', '{}', '[null]', '["wrong-scope"]']) {
+      await storage.write(
+          key: '${JsonFeedAutoPublishService.keyPrefix}.index.account-1',
+          value: invalid);
+      await expectLater(service.publishedTagIds(1), throwsFormatException);
+    }
+  });
+
   test('stores explicit opt-in and credentials only in secure storage',
       () async {
     final tag = await tagRepository.createTag(name: 'Shared', accountId: 1);

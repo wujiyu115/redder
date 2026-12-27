@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/datasources/local/article_local_ds.dart';
+import 'package:reeder/data/datasources/local/article_search.dart';
 import 'package:reeder/data/models/search_options.dart';
 import 'package:reeder/features/filter/filter_controller.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
@@ -53,6 +54,24 @@ void main() {
         'INSERT INTO tagged_items(tag_id,item_id,tagged_at) VALUES(1,1,1)');
   });
   tearDown(AppDatabase.shutdown);
+  test('matchingIds merges pending and indexed matches in bounded ID order',
+      () async {
+    final search = ArticleSearch(db);
+    await search.indexBatch();
+    await db.customStatement(
+        "UPDATE feed_items SET content='Flutter new' WHERE id=2");
+    const options = SearchOptions(field: SearchField.content);
+    Future<List<int>> page(int after, int through, int limit) =>
+        search.matchingIds('flutter', null, options,
+            insertedAfter: after, throughId: through, limit: limit);
+    expect(await page(0, 3, 5), [1, 2]);
+    expect(await page(0, 3, 1), [1]);
+    expect(await page(1, 3, 5), [2]);
+    expect(await page(0, 1, 5), [1]);
+    expect(await page(2, 3, 5), isEmpty);
+    expect(await search.pendingCount(), 1);
+  });
+
   test('full text snippets, literal operators, scope, changes and isolation',
       () async {
     for (final term in [

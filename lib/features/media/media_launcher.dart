@@ -75,10 +75,9 @@ Future<void> launchMedia(
             episode: item,
             startPosition: startPosition,
             feedTitle: feedTitle,
-            // Chapter markers live in the show notes; the player's chapter
-            // list was never fed by anyone before.
-            chapters: chaptersFromShowNotes(
-              notes?.isNotEmpty == true ? notes : item.summary,
+            chapters: chaptersFromEpisode(
+              notes?.isNotEmpty == true ? notes : item.content,
+              summary: item.summary,
             ),
           );
       context.pushNamed('podcastPlayer');

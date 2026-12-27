@@ -41,4 +41,17 @@ class ExcerptStrings {
   String get rangeSaved => _zh ? '已保存区间摘录' : 'Range excerpt saved';
   String get rangeUnavailable =>
       _zh ? '这段逐字稿没有时间轴' : 'This transcript has no timestamps';
+  String get addToReview => _zh ? '加入复习卡' : 'Add to review';
+  String get addedToReview => _zh ? '已加入复习卡' : 'Added to review';
+  String get alreadyInReview => _zh ? '已在复习卡中' : 'Already in review';
+  String get dueReviewCards => _zh ? '到期复习卡' : 'Due review cards';
+  String get showPrivateNotesOnCards =>
+      _zh ? '显示私人笔记' : 'Show private notes';
+  String get showAnswer => _zh ? '显示答案' : 'Show answer';
+  String answer(String value) => _zh ? '答案：$value' : 'Answer: $value';
+  String get reviewRemembered => _zh ? '记住了' : 'Got it';
+  String get reviewAgain => _zh ? '再看一次' : 'Again';
+  String get removeReviewCard => _zh ? '退卡' : 'Remove card';
+  String get reviewCardRemoved =>
+      _zh ? '已退卡，原摘录保留' : 'Card removed, excerpt kept';
 }

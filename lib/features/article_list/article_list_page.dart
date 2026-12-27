@@ -20,18 +20,23 @@ import '../../shared/widgets/reeder_popup_menu.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
+import '../../data/services/article_duplicates.dart';
 import '../../data/services/scroll_position_service.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/models/tag.dart';
+import '../../data/models/search_options.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
+import '../filter/filter_editor_strings.dart';
 import '../mutes/mute_ui.dart';
 import '../source_list/source_list_controller.dart';
 import '../source_list/smart_lists.dart';
+import 'article_highlights.dart';
 import 'article_list_controller.dart';
 import '../../shared/widgets/feed_icon.dart';
+import 'article_list_strings.dart';
 import 'article_sources.dart';
 import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_dialog.dart';
@@ -76,6 +81,10 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   int _rowCount = 0;
   List<FeedItem>? _loadedItems;
   late ArticleSources _sources;
+  late DuplicateVisibility _visibility;
+  DuplicateArticleGroups _duplicateGroups = DuplicateArticleGroups.empty;
+  ArticleSources? _duplicateGroupsSource;
+  Map<int, int?>? _duplicateGroupsFolders;
 
   /// Cached reference to avoid using ref after dispose.
   late final ScrollPositionService _scrollService;
@@ -185,9 +194,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         if (!active() || !_scrollController.hasClients) return;
         final pos = _scrollController.position;
         if (!pos.hasContentDimensions) continue;
-        final index = _rowIndices[target.id];
+        final anchorId =
+            _visibility.anchorFor(_sources.indices[target.id] ?? target.id);
+        final index = _rowIndices[anchorId];
         if (index == null || _rowCount == 0) return;
-        final top = _scrollPast.topOf(target.id);
+        final top = _scrollPast.topOf(anchorId);
         final rowHeight = (pos.maxScrollExtent + pos.viewportDimension) / _rowCount;
         final first = _scrollPast.firstVisible();
         final firstIndex = first == null ? null : _rowIndices[first.$1];
@@ -386,13 +397,22 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _removeOffscreen());
       }
     });
-    final listState = ref.watch(provider.select((value) {
+    final layoutState = ref.watch(provider.select((value) {
       final layout = value.asData?.value.layout;
       return layout == null ? value : AsyncData(layout);
     }));
     final length = ref.watch(readingLengthProvider(widget.timelineId));
     final isCompact = ref.watch(compactModeProvider);
     final syncStatus = ref.watch(syncStatusProvider);
+    final highlightProvider = articleHighlightsProvider(_listController.accountId);
+    final layout = layoutState.asData?.value;
+    final highlights = layout == null ? null : ref.watch(highlightProvider);
+    // Restore the anchor only after we know which folded members remain visible.
+    final listState = layout != null &&
+            layout.items.isNotEmpty &&
+            layout.foldedGroups.isNotEmpty
+        ? highlights!.whenData((_) => layout)
+        : layoutState;
     if (listState.hasValue && !listState.isLoading) _startWindow();
     final updates = _listController.updateCount;
 
@@ -416,12 +436,13 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             errorMessage: l10n.refreshFailed,
             onSync: _onRefresh,
           ),
-          TimelineControlButton(
-            timelineId: widget.timelineId,
-            title: title,
-            onScrollToTop: _scrollToTop,
-            firstVisibleId: () => _scrollPast.firstVisible()?.$1,
-          ),
+          if (listState.hasValue)
+            TimelineControlButton(
+              timelineId: widget.timelineId,
+              title: title,
+              onScrollToTop: _scrollToTop,
+              firstVisibleId: () => _scrollPast.firstVisible()?.$1,
+            ),
         ],
       ),
       body: Column(
@@ -493,17 +514,28 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                     child: AnimatedSwitcher(
                       duration: _readFade,
                       child: _buildList(context, state, theme, isCompact,
+                          highlights: highlights?.valueOrNull,
                           unreadOnly: showReadFilter && unreadOnly),
                     ),
                   ),
                 ),
               ),
               loading: () => ShimmerLoading(compact: isCompact),
-              error: (e, _) => ErrorState(
-                message: l10n.failedToLoadArticles,
-                details: '$e',
-                onRetry: _pullToRefresh,
-              ),
+              error: (e, _) => e is InvalidSavedSearch
+                  ? ErrorState(
+                      message: FilterEditorStrings.of(context).invalidTimeline,
+                      retryLabel: l10n.editFilter,
+                      onRetry: () => context
+                          .push('/filter/${widget.timelineId.substring(7)}'),
+                    )
+                  : ErrorState(
+                      message: l10n.failedToLoadArticles,
+                      details: '$e',
+                      retryLabel: l10n.retry,
+                      onRetry: highlights?.hasError == true
+                          ? () => ref.invalidate(highlightProvider)
+                          : _pullToRefresh,
+                    ),
             ),
           ),
         ],
@@ -516,6 +548,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     ArticleListState state,
     ReederThemeData theme,
     bool isCompact, {
+    required HighlightRules? highlights,
     required bool unreadOnly,
   }) {
     final l10n = AppLocalizations.of(context)!;
@@ -549,7 +582,16 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         });
       }
     }
-    final visible = _sources.rows;
+    if (!identical(_duplicateGroupsSource, _sources) ||
+        !identical(_duplicateGroupsFolders, state.feedFolders)) {
+      _duplicateGroupsSource = _sources;
+      _duplicateGroupsFolders = state.feedFolders;
+      _duplicateGroups =
+          DuplicateArticleGroups.build(_sources.rows, state.feedFolders);
+    }
+    _visibility = DuplicateVisibility(
+        _duplicateGroups, state.foldedGroups, highlights ?? HighlightRules.empty);
+    final visible = _sources.rows.where(_visibility.isVisible).toList();
     final groupedRows = ref.watch(groupByFeedProvider) ? _listController.groupedRows(visible) : null;
     final bodyRowCount = groupedRows?.length ?? visible.length;
 
@@ -570,10 +612,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
       }
     }
 
-    _rowIndices = {
-      ...indexById,
-      for (final entry in _sources.indices.entries) entry.key: indexById[entry.value]!,
-    };
+    _rowIndices = indexById;
     _rowCount = bodyRowCount;
     return ListView.custom(
       physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
@@ -597,6 +636,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
                   state,
                   item,
                   isCompact,
+                  highlights,
                 );
             }
           }
@@ -606,6 +646,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             state,
             visible[index],
             isCompact,
+            highlights,
           );
         },
         childCount: bodyRowCount + (state.hasMore ? 1 : 0),
@@ -684,6 +725,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     ArticleListState state,
     FeedItem item,
     bool isCompact,
+    HighlightRules? highlights,
   ) {
     final provider = articleListControllerProvider(widget.timelineId);
     return KeyedSubtree(
@@ -693,13 +735,17 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         reporter: _scrollPast,
         child: Consumer(builder: (context, ref, _) {
           final update = ref.watch(provider.select((s) => s.asData?.value.updates[item.id]));
-          return _itemContent(context, state, update ?? item, isCompact);
+          final current = update ?? item;
+          return _itemContent(context, state, current, isCompact,
+              highlights?.highlights(current) ?? false,
+              highlights == null ? null : _visibility.foldableGroupSizes[item.id]);
         }),
       ),
     );
   }
 
-  Widget _itemContent(BuildContext context, ArticleListState state, FeedItem item, bool isCompact) {
+  Widget _itemContent(BuildContext context, ArticleListState state,
+      FeedItem item, bool isCompact, bool highlighted, int? foldableGroupSize) {
     final l10n = AppLocalizations.of(context)!;
     final audio = resolveMediaKind(item) == MediaKind.audio;
     void openDetails() => context.push('/timeline/${widget.timelineId}/article/${item.id}');
@@ -719,6 +765,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             readAlpha: alpha,
             item: item,
             feedTitle: state.feedTitles[item.feedId],
+            highlighted: highlighted,
             onTap: openItem,
             onLongPressAt: onLongPressAt,
           )
@@ -726,6 +773,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
             item: item,
             feedTitle: state.feedTitles[item.feedId],
             feedIconUrl: state.feedIcons[item.feedId],
+            highlighted: highlighted,
             onTap: openItem,
             onLongPressAt: onLongPressAt,
             readAlpha: alpha,
@@ -752,6 +800,19 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
               })), actions: [ReederDialogAction(label: text.cancel)]));
           if (context.mounted && chosen != null) context.push('/timeline/${widget.timelineId}/article/$chosen');
         }),
+      ]);
+    }
+    if (foldableGroupSize != null) {
+      final strings = ArticleListStrings.of(context);
+      final collapsed = state.foldedGroups.contains(item.id);
+      content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        content,
+        ReederButton.text(
+          label: collapsed
+              ? strings.unfoldDuplicates(foldableGroupSize)
+              : strings.foldDuplicates(foldableGroupSize),
+          onPressed: () => _listController.toggleDuplicateGroup(item.id),
+        ),
       ]);
     }
     final swipeSettings = ref.watch(settingsProvider).valueOrNull;
@@ -874,6 +935,11 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     FeedItem item,
   ) async {
     final l10n = AppLocalizations.of(context)!;
+    final strings = ArticleListStrings.of(context);
+    final accountId = _listController.accountId;
+    final provider = articleHighlightsProvider(accountId);
+    final highlights = ref.read(provider).valueOrNull;
+    final author = item.author?.trim() ?? '';
     final selected = await ReederPopupMenu.show(
       context: context,
       position: position,
@@ -901,6 +967,22 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           label: MuteText.of(context).mute,
           icon: const Text('🔇', style: TextStyle(fontSize: 16)),
         ),
+        if (highlights != null)
+          ReederPopupMenuItem(
+            id: 'highlight_feed',
+            label: highlights.highlightsFeed(item.feedId)
+                ? strings.unhighlightFeed
+                : strings.highlightFeed,
+            icon: const Icon(CupertinoIcons.tag),
+          ),
+        if (highlights != null && author.isNotEmpty)
+          ReederPopupMenuItem(
+            id: 'highlight_author',
+            label: highlights.highlightsAuthor(author)
+                ? strings.unhighlightAuthor
+                : strings.highlightAuthor,
+            icon: const Icon(CupertinoIcons.person),
+          ),
         ReederPopupMenuItem(
           id: 'toggle_read',
           label: item.isRead ? l10n.markUnread : l10n.markRead,
@@ -942,6 +1024,24 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         break;
       case 'toggle_read':
         await _toggleReadState(item.id, item.isRead);
+        break;
+      case 'highlight_feed':
+      case 'highlight_author':
+        if (highlights == null || accountId != _listController.accountId) return;
+        try {
+          if (selected == 'highlight_feed') {
+            await ArticleHighlightStore.setFeed(accountId, item.feedId,
+                highlighted: !highlights.highlightsFeed(item.feedId));
+          } else {
+            await ArticleHighlightStore.setAuthor(accountId, author,
+                highlighted: !highlights.highlightsAuthor(author));
+          }
+          if (mounted) ref.invalidate(provider);
+        } catch (_) {
+          if (context.mounted) {
+            ReederToast.show(context, strings.highlightFailed, isError: true);
+          }
+        }
         break;
     }
   }

@@ -99,6 +99,9 @@ class PodcastPlayerState {
   /// Current chapter index.
   final int? currentChapterIndex;
 
+  /// Chapter indexes checked for partial-chapter playback.
+  final Set<int> selectedChapters;
+
   /// Error message if status is error.
   final String? errorMessage;
 
@@ -115,6 +118,7 @@ class PodcastPlayerState {
     this.volume = 1.0,
     this.chapters = const [],
     this.currentChapterIndex,
+    this.selectedChapters = const <int>{},
     this.errorMessage,
   });
 
@@ -151,6 +155,7 @@ class PodcastPlayerState {
     double? volume,
     List<PodcastChapter>? chapters,
     int? currentChapterIndex,
+    Set<int>? selectedChapters,
     String? errorMessage,
   }) {
     return PodcastPlayerState(
@@ -166,6 +171,7 @@ class PodcastPlayerState {
       volume: volume ?? this.volume,
       chapters: chapters ?? this.chapters,
       currentChapterIndex: currentChapterIndex ?? this.currentChapterIndex,
+      selectedChapters: selectedChapters ?? this.selectedChapters,
       errorMessage: errorMessage ?? this.errorMessage,
     );
   }
@@ -181,7 +187,7 @@ class PodcastPlayerState {
 /// - Chapter marker parsing
 /// - Position/duration/buffered streams
 class PodcastService {
-  final AudioPlayer _player = AudioPlayer();
+  final AudioPlayer _player;
 
   /// Live-reads the persisted playback speed, applied at play/resume start.
   double? _showSpeed;
@@ -198,10 +204,12 @@ class PodcastService {
   /// Creates the service. Injects settings read-through callbacks so the
   /// player respects the persisted playback speed and skip durations.
   PodcastService({
+    AudioPlayer? player,
     double Function()? getPlaybackSpeed,
     int Function()? getSkipForwardSeconds,
     int Function()? getSkipBackwardSeconds,
-  })  : _getPlaybackSpeed = getPlaybackSpeed,
+  })  : _player = player ?? AudioPlayer(),
+        _getPlaybackSpeed = getPlaybackSpeed,
         _getSkipForwardSeconds = getSkipForwardSeconds,
         _getSkipBackwardSeconds = getSkipBackwardSeconds;
 
@@ -219,45 +227,69 @@ class PodcastService {
 
   /// Available playback speeds.
   static const List<double> availableSpeeds = [
-    0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0,
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    2.5,
+    3.0,
   ];
 
   /// Creates a combined stream of all player state changes.
-  Stream<PodcastPlayerState> _createStateStream() async* {
-    // Listen to player state changes
-    await for (final playerState in _player.playerStateStream) {
-      PlaybackStatus status;
-      switch (playerState.processingState) {
-        case ProcessingState.idle:
-          status = PlaybackStatus.idle;
-          break;
-        case ProcessingState.loading:
-        case ProcessingState.buffering:
-          status = PlaybackStatus.loading;
-          break;
-        case ProcessingState.ready:
-          status = playerState.playing
-              ? PlaybackStatus.playing
-              : PlaybackStatus.paused;
-          break;
-        case ProcessingState.completed:
-          status = PlaybackStatus.completed;
-          break;
-      }
+  Stream<PodcastPlayerState> _createStateStream() => Stream.multi((sink) {
+        // just_audio 0.9 filters playback errors out of playerStateStream.
+        final failures =
+            _player.playbackEventStream.listen(null, onError: (Object error) {
+          if (_state.audioUrl == null || _state.status == PlaybackStatus.error) {
+            return;
+          }
+          _state = _state.copyWith(
+            status: PlaybackStatus.error,
+            errorMessage: error.toString(),
+          );
+          sink.add(_state);
+        });
+        final states = _player.playerStateStream.listen((playerState) {
+          if (_state.status == PlaybackStatus.error) return;
+          PlaybackStatus status;
+          switch (playerState.processingState) {
+            case ProcessingState.idle:
+              status = PlaybackStatus.idle;
+              break;
+            case ProcessingState.loading:
+            case ProcessingState.buffering:
+              status = PlaybackStatus.loading;
+              break;
+            case ProcessingState.ready:
+              status = playerState.playing
+                  ? PlaybackStatus.playing
+                  : PlaybackStatus.paused;
+              break;
+            case ProcessingState.completed:
+              status = PlaybackStatus.completed;
+              break;
+          }
 
-      _state = _state.copyWith(
-        status: status,
-        position: _player.position,
-        duration: _player.duration ?? _state.duration,
-        bufferedPosition: _player.bufferedPosition,
-        speed: _player.speed,
-        volume: _player.volume,
-        currentChapterIndex: _getCurrentChapterIndex(),
-      );
+          _state = _state.copyWith(
+            status: status,
+            position: _player.position,
+            duration: _player.duration ?? _state.duration,
+            bufferedPosition: _player.bufferedPosition,
+            speed: _player.speed,
+            volume: _player.volume,
+            currentChapterIndex: _getCurrentChapterIndex(),
+          );
 
-      yield _state;
-    }
-  }
+          sink.add(_state);
+        }, onDone: sink.close);
+        sink.onCancel = () async {
+          await failures.cancel();
+          await states.cancel();
+        };
+      });
 
   /// Loads and plays an audio episode.
   Future<void> play({
@@ -286,7 +318,8 @@ class PodcastService {
 
       final duration = localPath == null
           ? await _player.setUrl(audioUrl, initialPosition: startPosition)
-          : await _player.setFilePath(localPath, initialPosition: startPosition);
+          : await _player.setFilePath(localPath,
+              initialPosition: startPosition);
       if (generation != _generation) return;
       _state = _state.copyWith(duration: duration ?? Duration.zero);
 

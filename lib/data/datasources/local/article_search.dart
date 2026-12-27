@@ -86,8 +86,99 @@ class ArticleSearch {
       ReadingLength? readingLength,
       List<int>? excludeFeedIds}) async {
     if (text.isEmpty || limit < 1) return [];
+    final where = await _buildWhere(
+      text: text,
+      accountId: accountId,
+      options: options,
+      after: after,
+      oldestFirst: oldestFirst,
+      insertedAfter: insertedAfter,
+      readingLength: readingLength,
+      excludeFeedIds: excludeFeedIds,
+    );
+    final columns = db.feedItems.$columns
+        .where((c) =>
+            c != db.feedItems.content &&
+            c != db.feedItems.imageUrls &&
+            c != db.feedItems.summary)
+        .map((c) => 'a.${c.name}')
+        .join(',');
+    where.variables.add(Variable<int>(limit));
+    final order = oldestFirst ? 'ASC' : 'DESC';
+    final sql =
+        'SELECT $columns,${where.summary} AS summary FROM feed_items a ${where.join} WHERE ${where.conditions.join(' AND ')} ORDER BY a.published_at $order,a.id $order LIMIT ?${where.variables.length}';
+    return db
+        .customSelect(sql, variables: where.variables)
+        .map((r) => db.feedItems.map(r.data))
+        .get();
+  }
+
+  /// Page matches in insertion order without materializing snippets or bodies.
+  Future<List<int>> matchingIds(
+    String text,
+    int? accountId,
+    SearchOptions options, {
+    required int insertedAfter,
+    required int throughId,
+    required int limit,
+  }) async {
+    if (text.isEmpty || limit < 1) return [];
+    final where = await _buildWhere(
+      text: text,
+      accountId: accountId,
+      options: options,
+      insertedAfter: insertedAfter,
+      throughId: throughId,
+    );
+    where.variables.add(Variable<int>(limit));
+    return db
+        .customSelect(
+          'SELECT a.id FROM feed_items a WHERE ${where.conditions.join(' AND ')} '
+          'ORDER BY a.id LIMIT ?${where.variables.length}',
+          variables: where.variables,
+        )
+        .map((row) => row.read<int>('id'))
+        .get();
+  }
+
+  /// Exact match count for the same query [find] would page through.
+  Future<int> count(
+    String text,
+    int? accountId,
+    SearchOptions options, {
+    int? insertedAfter,
+    ReadingLength? readingLength,
+    List<int>? excludeFeedIds,
+  }) async {
+    if (text.isEmpty) return 0;
+    final where = await _buildWhere(
+      text: text,
+      accountId: accountId,
+      options: options,
+      insertedAfter: insertedAfter,
+      readingLength: readingLength,
+      excludeFeedIds: excludeFeedIds,
+    );
+    final sql =
+        'SELECT COUNT(*) AS count FROM feed_items a ${where.join} WHERE ${where.conditions.join(' AND ')}';
+    final row =
+        await db.customSelect(sql, variables: where.variables).getSingle();
+    return row.read<int>('count');
+  }
+
+  Future<_SearchWhere> _buildWhere({
+    required String text,
+    required int? accountId,
+    required SearchOptions options,
+    FeedItem? after,
+    bool oldestFirst = false,
+    int? insertedAfter,
+    int? throughId,
+    ReadingLength? readingLength,
+    List<int>? excludeFeedIds,
+  }) async {
     final titleOnly = options.field == SearchField.title;
-    if (!titleOnly) await indexBatch();
+    if (!titleOnly && throughId == null) await indexBatch();
     final fields = options.field == SearchField.all
         ? ['title', 'summary', 'content']
         : [options.field.name];
@@ -98,12 +189,14 @@ class ArticleSearch {
     }
 
     final since = options.since(DateTime.now());
-    final order = oldestFirst ? 'ASC' : 'DESC';
     final compare = oldestFirst ? '>' : '<';
+    final lower = insertedAfter == null ? null : bindInt(insertedAfter);
+    final upper = throughId == null ? null : bindInt(throughId);
     final conditions = [
       if (after != null)
         '(a.published_at,a.id) $compare (${bindInt(after.publishedAt.millisecondsSinceEpoch ~/ 1000)},${bindInt(after.id)})',
-      if (insertedAfter != null) 'a.id > ${bindInt(insertedAfter)}',
+      if (lower != null) 'a.id > $lower',
+      if (upper != null) 'a.id <= $upper',
       if (readingLength != null) ...[
         'a.content_type = 0 AND a.audio_url IS NULL AND a.video_url IS NULL',
         readingLength == ReadingLength.short
@@ -130,13 +223,6 @@ class ArticleSearch {
     String hit(String column) => 'instr(lower($column),lower($term))';
     String snippet(String column) =>
         'substr($column,max(1,${hit(column)}-24),140)';
-    final columns = db.feedItems.$columns
-        .where((c) =>
-            c != db.feedItems.content &&
-            c != db.feedItems.imageUrls &&
-            c != db.feedItems.summary)
-        .map((c) => 'a.${c.name}')
-        .join(',');
     var join = '';
     var summary = 'a.summary';
     if (titleOnly) {
@@ -159,9 +245,14 @@ class ArticleSearch {
         match = fields.map((f) => '${hit(f)}>0').join(' OR ');
       }
       final pending = fields.map((f) => '${hit('p.$f')}>0').join(' OR ');
+      // Bound both arms of the search to avoid rebuilding the entire result
+      // set for every page. Pending articles remain searchable during backfill.
+      String range(String id) => lower != null && upper != null
+          ? 'AND $id > $lower AND $id <= $upper'
+          : '';
       conditions.add('''a.id IN (
-        SELECT rowid FROM article_search WHERE $match
-        UNION ALL SELECT p.id FROM feed_items p WHERE p.id IN (SELECT id FROM search_pending) AND ($pending)
+        SELECT rowid FROM article_search WHERE ($match) ${range('rowid')}
+        UNION ALL SELECT p.id FROM feed_items p WHERE p.id IN (SELECT id FROM search_pending) ${range('p.id')} AND ($pending)
       )''');
       const body = 'coalesce(s.content,a.content)';
       const preview = 'coalesce(s.summary,a.summary)';
@@ -169,11 +260,25 @@ class ArticleSearch {
           'CASE ${fields.contains('summary') ? 'WHEN ${hit(preview)}>0 THEN ${snippet(preview)}' : ''} '
           '${fields.contains('content') ? 'WHEN ${hit(body)}>0 THEN ${snippet(body)}' : ''} ELSE $preview END';
     }
-    final sql =
-        'SELECT $columns,$summary AS summary FROM feed_items a $join WHERE ${conditions.join(' AND ')} ORDER BY a.published_at $order,a.id $order LIMIT ${bindInt(limit)}';
-    return db
-        .customSelect(sql, variables: variables)
-        .map((r) => db.feedItems.map(r.data))
-        .get();
+    return _SearchWhere(
+      conditions: conditions,
+      variables: variables,
+      join: join,
+      summary: summary,
+    );
   }
+}
+
+class _SearchWhere {
+  _SearchWhere({
+    required this.conditions,
+    required this.variables,
+    required this.join,
+    required this.summary,
+  });
+
+  final List<String> conditions;
+  final List<Variable> variables;
+  final String join;
+  final String summary;
 }

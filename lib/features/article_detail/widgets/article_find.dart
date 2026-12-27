@@ -37,9 +37,7 @@ class ArticleMatches {
     }
     _prefix = prefix;
     // Match across inline emphasis but never across paragraph boundaries.
-    final nodes = <dom.Text>[];
-    void flush() {
-      if (nodes.isEmpty) return;
+    visitBlocks(body, (nodes) {
       final textBlock = nodes.map((t) => t.data).join();
       final matches = pattern.allMatches(textBlock).toList();
       final start = count;
@@ -75,6 +73,23 @@ class ArticleMatches {
         if (from > 0) node.data = text.substring(from);
         offset = end;
       }
+    });
+    if (_offsets.isNotEmpty) content = body.innerHtml;
+  }
+
+  bool selectBodyOffset(int offset) {
+    final hit = _offsets.indexOf(offset);
+    if (hit < 0) return false;
+    index = _titleHits.length + hit;
+    return true;
+  }
+
+  /// Keep summary offsets and find hits in the same text coordinate space.
+  static void visitBlocks(dom.Node body, void Function(List<dom.Text>) onBlock) {
+    final nodes = <dom.Text>[];
+    void flush() {
+      if (nodes.isEmpty) return;
+      onBlock(nodes);
       nodes.clear();
     }
 
@@ -114,8 +129,10 @@ class ArticleMatches {
       if (block) flush();
     }
 
-    visit(body);
-    if (_offsets.isNotEmpty) content = body.innerHtml;
+    for (final child in body.nodes.toList()) {
+      visit(child);
+    }
+    flush();
   }
 
   void move(int delta) {

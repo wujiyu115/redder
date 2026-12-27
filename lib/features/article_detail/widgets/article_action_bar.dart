@@ -4,6 +4,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/reeder_popup_menu.dart';
+import 'reading_shortcuts.dart';
 
 class ArticleActionBar extends StatelessWidget {
   const ArticleActionBar({
@@ -14,6 +15,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onChooseVoice,
     this.onLayout,
     this.onAutoScroll,
+    this.onSummary,
     this.onEnablePaging,
     this.onReadingFocus,
     this.onReadingStats,
@@ -40,6 +42,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onChooseVoice;
   final VoidCallback? onLayout;
   final VoidCallback? onAutoScroll;
+  final VoidCallback? onSummary;
   final VoidCallback? onEnablePaging;
   final VoidCallback? onReadingFocus;
   final VoidCallback? onReadingStats;
@@ -71,6 +74,12 @@ class ArticleActionBar extends StatelessWidget {
           CupertinoIcons.arrow_up_right_square,
           l10n.openOriginal,
           onOpenOriginal!
+        ),
+      if (onSummary != null)
+        (
+          CupertinoIcons.text_quote,
+          readingText(context, '摘录式摘要', 'Extractive summary'),
+          onSummary!
         ),
       if (onAutoScroll != null)
         (CupertinoIcons.arrow_down_circle, l10n.autoScroll, onAutoScroll!),

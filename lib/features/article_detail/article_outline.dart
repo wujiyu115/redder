@@ -126,11 +126,12 @@ class ArticleOutline {
 
   static String _clean(String text) => text.replaceAll(_spaces, ' ').trim();
 
-  static bool _ignored(dom.Element element) {
+  static bool isIgnored(dom.Element element, {bool skipHeadings = false}) {
     dom.Node? node = element;
     while (node is dom.Element) {
       final tag = node.localName;
       if (tag != null && _ignoredTags.contains(tag)) return true;
+      if (skipHeadings && _explicitLevel(node) != null) return true;
       if (node.attributes.containsKey('hidden') ||
           node.attributes['aria-hidden']?.toLowerCase() == 'true' ||
           _hiddenStyle.hasMatch(node.attributes['style'] ?? '')) {
@@ -282,7 +283,7 @@ class ArticleOutline {
     final paragraphs = <String, List<(int, int)>>{};
     var count = 0;
     for (final element in document.querySelectorAll(_candidateSelector)) {
-      if (_ignored(element)) continue;
+      if (isIgnored(element)) continue;
       final explicit = _explicitLevel(element);
       if (explicit == null && !_isLeafBlock(element)) continue;
       final title = _clean(element.text);

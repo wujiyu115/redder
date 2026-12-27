@@ -10,7 +10,8 @@ import 'filter_matcher.dart';
 /// Separated from filter.dart to avoid circular dependency:
 /// filter.dart is imported by app_database.dart, so it cannot import
 /// app_database.dart back. This file can safely import app_database.dart.
-export 'filter_matcher.dart' show FilterJsonLists;
+export 'filter_matcher.dart'
+    show FilterJsonLists, FilterMatchMode, encodeFilterIncludeKeywords;
 
 extension FilterHelpers on Filter {
   /// Checks if a feed item matches this filter's criteria.

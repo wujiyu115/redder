@@ -186,7 +186,8 @@ class _AccountTile extends ConsumerWidget {
         title: logout ? l10n.logout : l10n.deleteAccount,
         message: logout
             ? l10n.logoutConfirm(name)
-            : l10n.deleteAccountConfirm(name, detail),
+            : '${l10n.deleteAccountConfirm(name, detail)}\n\n'
+                '${Localizations.localeOf(context).languageCode == 'zh' ? '此账号的本机正文归档也会被删除。' : 'This also deletes this account’s local article archive.'}',
         actions: [
           ReederDialogAction(label: l10n.cancel, isDefault: true),
           ReederDialogAction(

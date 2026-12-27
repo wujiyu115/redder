@@ -316,7 +316,8 @@ class TagRepository {
           '''INSERT INTO tagged_items (tag_id, item_id, account_id, tagged_at)
              SELECT ?, id, account_id, ? FROM feed_items
              WHERE account_id IS ? AND id IN (${List.filled(chunk.length, '?').join(',')})
-               AND id NOT IN (SELECT item_id FROM tagged_items WHERE tag_id = ?)''',
+               AND NOT EXISTS (SELECT 1 FROM tagged_items
+                               WHERE tag_id = ? AND item_id = feed_items.id)''',
           variables: [
             Variable(tagId),
             Variable(now),
@@ -554,8 +555,15 @@ class TagRepository {
   }
 
   /// Gets the "Later" built-in tag (app-global; [accountId] ignored).
-  Future<Tag?> getLaterTag({int? accountId}) =>
-      getTagByName(TagNames.laterName);
+  Future<Tag?> getLaterTag({int? accountId}) => (_db.select(_db.tags)
+        ..where(
+            (t) => t.isBuiltIn.equals(true) & t.name.equals(TagNames.laterName))
+        ..orderBy([
+          (t) => OrderingTerm.asc(t.accountId),
+          (t) => OrderingTerm.asc(t.id)
+        ])
+        ..limit(1))
+      .getSingleOrNull();
 
   /// Gets the "Bookmarks" built-in tag (app-global; [accountId] ignored).
   Future<Tag?> getBookmarksTag({int? accountId}) =>

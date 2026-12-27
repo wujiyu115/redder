@@ -115,7 +115,7 @@ class _TranscriptViewState extends ConsumerState<TranscriptView> {
       return;
     }
     final start = Duration(seconds: payload.startSecond);
-    final chapter = chaptersFromShowNotes(item.content ?? item.summary)
+    final chapter = chaptersFromEpisode(item.content, summary: item.summary)
             .where((c) =>
                 c.startTime <= start && (c.endTime == null || start < c.endTime!))
             .lastOrNull
@@ -240,8 +240,9 @@ class _TranscriptViewState extends ConsumerState<TranscriptView> {
                                                         startPosition:
                                                             cue.start,
                                                         chapters:
-                                                            chaptersFromShowNotes(
-                                                                item.content ??
+                                                            chaptersFromEpisode(
+                                                                item.content,
+                                                                summary:
                                                                     item.summary)),
                                             child: Text(
                                                 '${inRange ? '● ' : ''}${DateFormatter.duration(cue.start!.inSeconds)}  ${cue.text}',

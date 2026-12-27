@@ -1,7 +1,12 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/utils/app_logger.dart';
+import '../../data/services/notification_service.dart';
+import '../../data/services/reading_goal_service.dart';
+import 'reading_goal.dart';
 
 enum UsageGroup { day, week, feed }
 
@@ -88,6 +93,16 @@ final readingReportProvider = FutureProvider.autoDispose
 });
 
 final usageMeterProvider = Provider((_) => UsageMeter(DateTime.now));
+final readingGoalServiceProvider = Provider(
+    (ref) => ReadingGoalService(now: ref.read(usageMeterProvider).now));
+final readingGoalProvider = FutureProvider.autoDispose
+    .family<ReadingGoalSettings, int?>(
+        (ref, account) => ref.watch(readingGoalServiceProvider).load(account));
+final readingGoalProgressProvider = FutureProvider.autoDispose
+    .family<ReadingGoalProgress, int?>((ref, account) async {
+  await ref.read(usageMeterProvider).flush();
+  return ref.read(readingGoalServiceProvider).todayProgress(account);
+});
 final usageProvider = FutureProvider.autoDispose
     .family<List<({String label, int read, int listen})>, (int?, UsageGroup)>(
         (ref, key) async {
@@ -208,8 +223,26 @@ class UsageMeter {
           start = until;
         }
       });
+      if (!session.listening) await _notifyGoal(db, session.account);
     } catch (e) {
       const AppLogger('Usage').error('Could not save usage', error: e);
+    }
+  }
+
+  Future<void> _notifyGoal(AppDatabase db, int? account) async {
+    try {
+      final progress = await ReadingGoalService(db: db, now: now)
+          .claimCompletionReminder(account);
+      if (progress == null) return;
+      final text = ReadingGoalText(
+          PlatformDispatcher.instance.locale.languageCode == 'zh');
+      await NotificationService.instance.showArticleNotification(
+        title: text.notificationTitle,
+        body: text.notificationBody(progress.goalMinutes),
+      );
+    } catch (e) {
+      const AppLogger('Usage')
+          .error('Could not send reading goal reminder', error: e);
     }
   }
 

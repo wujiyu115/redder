@@ -67,6 +67,52 @@ class EpisodeQueue {
             QueuedEpisode(articleId: id, sortOrder: order + (first ? -1 : 1)));
       });
 
+  /// Appends episodes after the current queue in one atomic write. Episodes
+  /// already queued are left where the user put them.
+  Future<void> appendAll(Iterable<int> ids) async {
+    final wanted = <int>[];
+    for (final id in ids) {
+      if (!wanted.contains(id)) wanted.add(id);
+    }
+    if (wanted.isEmpty) return;
+    await db.transaction(() async {
+      final a = db.feedItems;
+      final rows = await (db.selectOnly(a)
+            ..addColumns([a.id])
+            ..where(a.id.isIn(wanted))
+            ..where(a.audioUrl.isNotNull() & a.audioUrl.equals('').not())
+            ..where(account == null
+                ? a.accountId.isNull()
+                : a.accountId.equals(account!)))
+          .get();
+      final valid = {for (final row in rows) row.read(a.id)!};
+      if (valid.length != wanted.length) {
+        throw StateError('No audio in this account');
+      }
+      final q = db.queuedEpisodes;
+      final queuedIds = {
+        for (final row in await (db.selectOnly(q)..addColumns([q.articleId]))
+            .get())
+          row.read(q.articleId)!,
+      };
+      final fresh = [
+        for (final id in wanted)
+          if (!queuedIds.contains(id)) id,
+      ];
+      if (fresh.isEmpty) return;
+      final edge = q.sortOrder.max();
+      var order = await (db.selectOnly(q)..addColumns([edge]))
+          .map((row) => row.read(edge) ?? 0)
+          .getSingle();
+      await db.batch((batch) {
+        for (final id in fresh) {
+          batch.insert(
+              q, QueuedEpisode(articleId: id, sortOrder: ++order));
+        }
+      });
+    });
+  }
+
   Future<void> remove(int id) async {
     final a = db.feedItems;
     final ids = db.selectOnly(a)

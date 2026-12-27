@@ -10,12 +10,17 @@ import '../../core/constants/app_dimensions.dart';
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings_helpers.dart';
+import '../../data/services/notification_service.dart';
+import '../../data/services/reading_goal_service.dart';
+import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_slider.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../article_detail/widgets/voice_picker.dart';
+import '../history/reading_goal.dart';
+import '../history/usage_meter.dart';
 import 'settings_list.dart';
 
 class ReadingSettingsPage extends ConsumerStatefulWidget {
@@ -140,6 +145,9 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
                     last: true,
                   ),
                 ]),
+                if (ref.watch(activeAccountIdProvider)
+                    case AsyncData(value: final account))
+                  _ReadingGoalSection(account: account),
                 SettingsSection(title: l10n.podcastPlayback, children: [
                   SettingsPicker<double>(
                     title: l10n.playbackSpeedDefault,
@@ -202,5 +210,59 @@ class _ReadingSettingsPageState extends ConsumerState<ReadingSettingsPage> {
         ),
       ]),
     );
+  }
+}
+
+class _ReadingGoalSection extends ConsumerWidget {
+  const _ReadingGoalSection({required this.account});
+
+  final int? account;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = ReadingGoalText.of(context);
+    final service = ref.watch(readingGoalServiceProvider);
+    final goal = ref.watch(readingGoalProvider(account)).valueOrNull ??
+        const ReadingGoalSettings();
+    final progress =
+        ref.watch(readingGoalProgressProvider(account)).valueOrNull;
+
+    Future<void> save(ReadingGoalSettings next) async {
+      await service.save(account, next);
+      ref.invalidate(readingGoalProvider(account));
+      ref.invalidate(readingGoalProgressProvider(account));
+    }
+
+    final options = {
+      ...ReadingGoalService.minuteOptions,
+      goal.dailyMinutes,
+    }.toList()
+      ..sort();
+    final subtitle = progress == null
+        ? null
+        : '${text.progressValue(progress.readMinutes, progress.goalMinutes)}'
+            '${progress.completed ? ' · ${text.completed}' : ''}';
+    return SettingsSection(title: text.sectionTitle, children: [
+      SettingsPicker<int>(
+        title: text.goal,
+        subtitle: subtitle,
+        value: goal.dailyMinutes,
+        options: options,
+        label: text.minutes,
+        onChanged: (minutes) => save(goal.copyWith(dailyMinutes: minutes)),
+      ),
+      SettingsToggle(
+        title: text.reminder,
+        subtitle: text.reminderDesc,
+        value: goal.reminderEnabled,
+        last: true,
+        onChanged: (enabled) async {
+          await save(goal.copyWith(reminderEnabled: enabled));
+          if (enabled) {
+            await NotificationService.instance.requestPermissions();
+          }
+        },
+      ),
+    ]);
   }
 }

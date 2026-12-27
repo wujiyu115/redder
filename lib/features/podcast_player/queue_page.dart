@@ -14,6 +14,9 @@ import '../../shared/widgets/reeder_toast.dart';
 import '../media/media_launcher.dart';
 import '../source_list/source_list_controller.dart';
 import 'episode_queue.dart';
+import 'listen_plan_page.dart';
+import 'listen_plan_strings.dart';
+import 'mixed_queue_page.dart';
 
 class QueuePage extends ConsumerWidget {
   const QueuePage({super.key});
@@ -44,6 +47,20 @@ class QueuePage extends ConsumerWidget {
           showBackButton: true,
           onBack: () => context.pop(),
           actions: [
+            const MixedQueueButton(),
+            if (queue.valueOrNull != null)
+              ReederButton.icon(
+                  icon: const Icon(CupertinoIcons.time),
+                  label: ListenPlanText.of(context).open,
+                  onPressed: () async {
+                    final account = queue.valueOrNull!.$1;
+                    final added = await Navigator.of(context).push<bool>(
+                        CupertinoPageRoute(
+                            builder: (_) => ListenPlanPage(account: account)));
+                    if (!context.mounted || added != true) return;
+                    ref.invalidate(episodeQueueProvider);
+                    ReederToast.show(context, text.queued);
+                  }),
             if (queue.asData?.value.$2.isNotEmpty == true)
               ReederButton.icon(
                   icon: const Icon(CupertinoIcons.trash),

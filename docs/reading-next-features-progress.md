@@ -2,7 +2,7 @@
 
 方案见 [下一阶段阅读与内容管理方案](reading-next-features-plan.md)。
 
-更新于 2026-12-25。起点基线为 `049b63e`，上一轮收尾提交为 `75e666b`，本轮在 `19a9299` 之后的工作区增量开发。状态只在对应功能的代码、专项测试和验收记录都完成后更新。
+更新于 2026-12-27。最近已发布基线为 `4e96315`，REX-35 起的代码仍在工作区。功能验证、设备验收和发布状态分别记录。
 
 ## 当前总览
 
@@ -15,7 +15,7 @@
 
 已有基础能力包括阅读排版、文章位置恢复、朗读与音频缓存、私人笔记、阅读统计与日历、自动滚动。它们不重复计入本阶段新功能。
 
-2026-12-25 两轮开发按[原始 PRD](../PRD.md)、[候选池](reading-podcast-prd.md#候选池与参考)和审查补完 12 项增量功能并修正 REX-01、REX-07 等既有项；均为工作区未提交代码，真机与外部服务验收另列。
+2026-12-25 两轮开发按[原始 PRD](../PRD.md)、[候选池](reading-podcast-prd.md#候选池与参考)和审查补完 12 项增量功能并修正 REX-01、REX-07 等既有项。下表保留各批次开发时的验收状态，REX-34 及以前的改动已包含在发布基线中。
 
 ## P0 · 阅读效率
 
@@ -68,9 +68,9 @@
 | REX-27 | 账号凭据和发布授权安全 | 待验收（工作区） | `edit_account_page.dart`、`sync_provider.dart` 及对应 2 项专项；换账号/服务/路径必须重新输入密码，OAuth 重授权不沿用旧发布授权，账号编辑或删除清理自动发布发布凭据和配置，自动同步支持删除墓碑 | 已覆盖账号隔离与身份变更；真实账号和服务联调待做 |
 | REX-28 | 数据库与历史文章统一清理 | 待验收（工作区） | `database_cleanup_dialog.dart`、`storage_section.dart`、`article_retention.dart`、`storage_cleanup.dart`、`data_settings_page.dart`；保留/账号/同步防重导专项与设置交互 Test 通过，全量 1,119 项通过 | 数据库（含预取正文）点击后统一选择全部/7/30/90/180 天、是否包含未读、清理后压缩或仅压缩；保留收藏、标签、笔记与划线、稍后阅读、阅读进度、音视频和朗读队列，自动保留期限仍只清理过期已读文章；待真机容量和 VACUUM 回归 |
 
-## 2026-12-26 调研首批实现（工作区）
+## 2026-12-26 调研首批实现（已发布）
 
-来源为[竞品调研](reading-competitor-research-2026-12.md)优先建议 1–7。本次未改数据库 schema，持久化均复用 `home_entries` 按账号 scope 隔离；新增界面文案暂用局部中英辅助函数，后续统一迁入 `lib/l10n`。全量 `flutter test --no-pub` 1,170 项通过（含 B11 修复回归），`flutter analyze --no-pub` 无错误或警告，仅 13 条 info。
+来源为[竞品调研](reading-competitor-research-2026-12.md)优先建议 1–7。本次未改数据库 schema，持久化均复用 `home_entries` 按账号 scope 隔离；新增界面文案暂用局部中英辅助函数，后续统一迁入 `lib/l10n`。全量 `flutter test --no-pub` 1,257 项通过（含 REX-35～43 与 B11 修复回归），`flutter analyze --no-pub` 无错误或警告，仅 16 条既有 info。2026-12-27 OCR/归档原生通道已用 MuMu 独立 Release 包实机验证。
 
 | ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
 |---|---|---|---|---|
@@ -81,7 +81,42 @@
 | REX-33 | 搜索分页与章节命中 | 待验收（工作区） | `article_search.dart`、`article_local_ds.dart`、`article_repository.dart`、`search_controller.dart`、`search_page.dart`、`article_outline.dart`、`article_find.dart`、`article_content_view.dart`；B11 修复查找复用静态正文锚点、大跨度跳转按比例分段加载再用锚点精确定位；11,000 条分页、章节芯片、关闭恢复和账号回归通过 | B11 三轮 15/15 次跨章跳转（含末章回首章）目标段落可见且无超标帧；索引中提示不自动重跑查询 |
 | REX-34 | 阅读键盘与无障碍 | 待验收（工作区） | `reading_shortcuts.dart`、`article_paging.dart`、`article_find.dart`、`article_outline_sheet.dart`、`article_detail_page.dart`；`reading_shortcuts_test.dart` 覆盖方向/翻页/PageUp/PageDown/Ctrl/⌘+F/Esc、输入框不抢占和读屏播报 | 方向键按滑动方向映射为后退/前进，未做文末再按前进打开下一篇；未做语义焦点重排 |
 
+## 2026-12-27 调研后续批次（工作区）
+
+来源为[竞品调研](reading-competitor-research-2026-12.md)的“后续值得做”表。新增界面文案仍为局部中英辅助函数，未改 `lib/l10n/*.arb`；未改数据库 schema。
+
+| ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
+|---|---|---|---|---|
+| REX-35 | 跨页近重复文章折叠与当前条目保留 | 待验收（工作区） | `article_duplicates.dart`、`article_list_strings.dart`、`article_list_controller.dart`、`article_list_page.dart`；`article_duplicates_retention_test.dart` 覆盖跨页分组、持久化/账号隔离、折叠展开 UI、不联动已读、隐藏已读/取消星标后保留与离开清理 | 首版仅手动折叠，相似度 0.6、时间窗 48 小时可调；首条 ID 作为折叠键，后续更早新条目可能改变分组键 |
+| REX-36 | 每日阅读分钟目标 | 待验收（工作区） | `reading_goal_service.dart`、`reading_goal.dart`、`usage_meter.dart`、`usage_page.dart`、`reading_settings_page.dart`；`reading_goal_test.dart` 覆盖默认关闭、账号隔离、批量已读不计、目标进度/完成状态和设置持久化 | 提醒复用现有新文章通知通道，在完成目标的阅读会话结束时触发，不是固定时刻每日提醒；未做独立定时调度 |
+| REX-37 | 旧摘录复习卡 | 待验收（工作区） | `excerpt_review_service.dart`、`excerpts_page.dart`、`daily_review_page.dart`、`excerpts.dart`、`excerpt_strings.dart`；`excerpt_review_test.dart` 覆盖填空卡生成、去重入卡、到期复习/重排期、退卡保留原摘录、删除摘录清理孤儿卡、账号隔离和私人笔记开关 | 间隔复习为本地简化算法；私人笔记默认不进入卡面；未接沉浸式/系统通知复习提醒 |
+| REX-38 | 播客结构化章节与勾选播放 | 待验收（工作区） | `podcast_chapters.dart`、`podcast_service.dart`、`chapter_strings.dart`、`podcast_controller.dart`、`full_player_page.dart`、`episode_actions.dart`、`transcript.dart`；`podcast_chapters_test.dart`、`chapter_selection_test.dart` 覆盖 JSON 优先/回退、只播选中章节、跳过未选、结束不标整集、队列/账号隔离和 `rangeEnd` 兼容。后续补全 RSS `<podcast:chapters url>`：`podcast_chapter_service.dart`、`rss_remote_ds.dart`、`feed_refresh_service.dart` 和专项测试覆盖逐跳 IP 校验、DNS 固定、超时、大小、重定向、账号隔离与清理 | 章节 URL 索引存于临时目录，系统清理后需刷新订阅重建；播放异步加载失败时继续使用内嵌 JSON 或说明时间戳 |
+| REX-39 | 筛选规则组合与保存前预览 | 待验收（工作区） | `filter_matcher.dart`、`filter_helpers.dart`、`filter.dart`、`filter_controller.dart`、`filter_editor_page.dart`、`filter_action_strings.dart`、`filter_editor_strings.dart`；`filter_match_mode_test.dart`、`filter_controller_match_mode_test.dart`、`filter_editor_preview_test.dart` 和自动动作回归覆盖 any/all、旧配置兼容、预览计数/样例不写库、账号隔离与安全标签。预览改为 keyset 批次、savedSearch 精确计数和并发/账号失效保护 | 组合模式存入 `includeKeywords` 版本化 envelope，旧纯数组默认 any 保持兼容；预览基于账号全部文章，不套用静音或时间线过期范围；自动动作写回前合并最新配置避免覆盖并发编辑；未新增单独列迁移 |
+
+### 后续四项补齐（工作区）
+
+| ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
+|---|---|---|---|---|
+| REX-40 | 本机正文归档 | 待验收（工作区） | `article_archive_service.dart`、`article_archive_page.dart`、文章详情操作与数据设置入口及专项测试 | 只保存可见文字快照，不下载图片；Android `noBackupFilesDir` / iOS Application Support + `isExcludedFromBackup` 免备份路径；不参与自动清理与 WebDAV；账号删除和清除全部数据时清理，失败时保留账号以便重试 |
+| REX-41 | 按可用时间生成可编辑听单 | 待验收（工作区） | `listen_plan.dart`、`listen_plan_page.dart`、`listen_plan_strings.dart`、`episode_queue.dart`、`queue_page.dart` 及专项测试 | 按剩余时长、有效倍速和节目高/普通优先级选择通勤列表播客；预览可移除/排序/编辑优先级并确认追加，不覆盖手动队列；节目优先级存 `home_entries`，未做定时自动生成 |
+| REX-42 | 作者/栏目重点标记 | 待验收（工作区） | `article_highlights.dart`、`article_list_page.dart`、两种列表行组件及专项测试 | 长按文章可标记/取消作者或栏目，视觉标识与双语读屏语义；按账号存 `home_entries`，原顺序不变，折叠组中带标记成员不被隐藏；未做真机读屏实测 |
+| REX-43 | 图片框选本机 OCR | 待验收（工作区） | `image_viewer_page.dart`、`image_ocr_page.dart`、Android `ImageOcrChannel.kt`/`build.gradle`、iOS `AppDelegate.swift` 及 11 项专项测试；MuMu 实机验证免备份目录与本机中英文识别通过 | 仅裁剪选区像素进入本机识别，不上传图片；支持离线朗读（无在线回退）、复制、关联原文保存摘录；Android 内置 ML Kit 中文模型，iOS Vision 需 iOS 14+，未做 iPhone 编译与双平台真机语音验收 |
+
+### 2026-12-27 小范围验证（工作区）
+
+| ID | 功能与入口 | 范围 | 验证与限制 |
+|---|---|---|---|
+| REX-44 | 文章详情 → 阅读工具 → 摘录式摘要 | 只在用户打开时从当前阅读视图提取至多 3 个完整原句，按文章顺序排列。点击原句可在正文中定位并高亮。20,000 字符及以上使用后台 isolate。 | `article_summary_test.dart`、`article_summary_page_test.dart` 覆盖重复原句、长文反向定位和原文保持。MuMu 已从第三条跳到第六节。规则依赖句末标点，不生成新观点，不翻译。 |
+| REX-45 | 朗读队列或播客队列 → 音符列表 → 混排队列 | 从原队列选入、拖动排序、删除并按账号保存。点播放后自然连播，播放时锁定编辑，可暂停朗读或停止。保留两个原队列和文章已读状态。 | `mixed_queue_test.dart`、`podcast_stream_error_test.dart` 覆盖切号、睡眠定时、延迟到达的播完事件、解码失败和进度落在音频末尾。MuMu 核对选入、排序、重装后恢复、删除与原队列。真实音频连续播放和后台控制待验。 |
+| REX-46 | 本地账号 → 设置 → 数据与存储 → 远程 OPML 订阅 | 添加公开 HTTPS 清单并手动检查。选择新增来源并确认后才导入。停止跟踪或清单删项保留本地订阅。导入时只取订阅源，不复制远程文件夹。 | `remote_opml_service_test.dart`、`remote_opml_page_test.dart`、`opml_account_test.dart` 覆盖取消、重加、账号切换、空文档、订阅去重和导出隔离。MuMu 验证拒绝 HTTP。清单不接受查询参数，最多 200 个源。未连接真实外部清单。 |
+
+本轮还修正自动动作并发写回与 Later 隐私检查、折叠高亮项的区间已读、损坏保存搜索的提示和修复，以及本机文件清理失败时的重试。OPML 导出只包含当前账号，分享完成后删除临时目录。
+
 补充修正：
+
+- 2026-12-27 第二批审查修复：筛选自动动作写回合并最新配置，不再覆盖并发禁用/改标签；savedSearch 自动动作改 keyset 全量扫描；可选中标签一次读取自动发布索引；损坏 savedSearch 在编辑器和列表侧安全降级；听单失败不显示旧追加栏；折叠隐藏保留重点标记成员；阅读目标卡片读屏去重；清理本机归档与章节索引失败时不再误报清理成功；归档列表容忍并发删除；OCR 等待查看器已请求的图片加载，缺图时可重试。
+
+- 2026-12-27 审查修复：筛选时间线扫描加串行锁避免并发分页重复；折叠隐藏成员不再被区间标已读，折叠状态写入失败回滚、滚动锚点优先可见行并缓存分组；筛选预览防并发重入、`FilterMatcher` 非整词模式不再编译正则；阅读目标提醒改为原子领取；复习卡防连点；播客区间结束增加 `_partialEnded` 防后续完成误标，并统一媒体入口与摘录入口的 JSON 章节解析。
 
 - REX-01：长文目录解析延后到首帧后并在后台 isolate 运行；目录打开时读取当前可见段落并按解析时建立的章节索引高亮，重复段落用滚动进度辅助消歧；段落键统一先归一化空白再截取；修复同文重复跳转不生效，新增回归。
 - REX-01 / 图片查看器：画廊改用同一 DOM 解析图片 URL 和图注，覆盖相对地址、单双引号、重复图片和选中索引。
@@ -95,7 +130,7 @@
 
 ## 后续候选调研
 
-已完成四路竞品调研与去重排序，候选功能和来源见[阅读与播客竞品功能调研](reading-competitor-research-2026-12.md)。优先候选为限时静音、筛选自动动作、跨文章摘录合辑与 Obsidian 增量写入、逐字稿区间摘录、搜索增强、分享隐私默认和无障碍/键盘操作；2026-12-26 已在工作区实现为 REX-29～REX-34，详见上节。音效、CarPlay/Android Auto、双语阅读和远端旧文件自动清理已从范围移除。
+已完成四路竞品调研与去重排序，候选功能和来源见[阅读与播客竞品功能调研](reading-competitor-research-2026-12.md)。优先候选为限时静音、筛选自动动作、跨文章摘录合辑与 Obsidian 增量写入、逐字稿区间摘录、搜索增强、分享隐私默认和无障碍/键盘操作；2026-12-26 已在工作区实现为 REX-29～REX-34。2026-12-27 继续实现后续表中的近重复折叠/当前条目保留、每日阅读分钟目标、旧摘录复习卡、章节勾选播放和筛选组合预览（REX-35～REX-39），并补齐本机正文归档、可编辑听单、作者/栏目重点标记、图片框选本机 OCR 和 RSS 章节链接（REX-40～REX-43，详见上节）。音效、CarPlay/Android Auto、双语阅读和远端旧文件自动清理已从范围移除。
 
 ## 性能基准执行记录
 
@@ -113,6 +148,8 @@
 | B10 | 同一工作区 + B11 修复 | MuMu Android 15，`stress26`，三轮 87015 | 查找与打开优化后的首屏、转场、滚动、重排 | 部分通过。光栅化 53.55～60.44 ms，滚动 0 超过 33.3 ms，重排 0 超过 33.3 ms；转场 1/3 轮超标（此前 3/3） | 见[性能报告 B10](reading-next-features-performance.md#b10--2026-12-26-查找与打开优化复测) |
 | B11 | 同一工作区 + B09 修复 | MuMu Android 15，`stress26`，三轮压力测试 | 同 B09 样本复测静音分页、自动动作、预览、摘录、逐字稿和 600 命中跨章跳转 | 通过（功能与压力回归）：静音普通续页 P95 2.27～2.40 ms，保存搜索 13.03～20.61 ms，自动动作 15.89～19.78 ms；跨章 15/15 次目标可见且无超标帧。预览仍 126～157 ms | 见[性能报告 B11](reading-next-features-performance.md#b11--2026-12-26-修复后同条件压力复测)；未重新视觉核对 MuMu 首页 24h 角标 |
 | B12 | 同一工作区 + B11 修复 | MuMu Android 15，`stress26`，三轮补测 | 365 天报告、按日/周/订阅源查询、统计页滚动、自动滚动 1000% 与模拟触摸暂停 | 通过：365 天查询 2.43～2.90 ms，统计滚动 P95 1.42～1.51 ms；自动滚动三轮 313 帧，P95 1.75～1.90 ms、最大 3.68 ms，暂停偏移差 0 | 见[性能基准](performance-baseline.md)与[性能报告 B12](reading-next-features-performance.md#b12--2026-12-26-补测统计查询与自动滚动) |
+| B13 | `4e96315` + REX-35～43 工作区 | Flutter 全量测试 1,257 项；MuMu Android 15 独立 Release 包 `rex43` | 归档/章节清理与原生 `reeder/article_archive`、`reeder/image_ocr` 通道实机验证 | 通过：本机中英文识别 `本机识别Redder2026`，免备份目录可读写；全量测试 1,257 项、`analyze` 仅 16 条既有 info | 未做 iPhone 编译、双平台真机语音/读屏与系统备份恢复；iOS 真机无障碍、真实云盘/OAuth 仍属 B03 待验项 |
+| B14 | `4e96315` + REX-35～46 工作区 | MuMu Android 15 独立 Release 包 `rex46`，Flutter 全量 1,327 项通过，静态分析仅 16 条既有 info | 摘要提取与原句跳转、混排持久化、远程 OPML 入口与地址校验 | 122,089 字符提取 25.95～35.10 ms，第三句查找 31.76～37.08 ms。两组样本共 6/6 命中，未采集页面帧数据 | 见[性能报告 B14](reading-next-features-performance.md#b14--2026-12-27-摘要混排和远程-opml)。外部清单、真实连续播放和 iOS 待验 |
 | B03 | 全部上线候选 | 待执行 | Android Release 与 iPhone 真机 | 待执行 | 发布前执行；iOS Widget 与 icon 未在本机编译 |
 
 ## 更新规则

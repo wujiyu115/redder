@@ -33,12 +33,14 @@ import 'widgets/reading_layout_panel.dart';
 import 'narration.dart';
 import 'narration_queue_page.dart';
 import 'narration_document.dart';
+import 'article_archive_page.dart';
 import 'article_detail_controller.dart';
 import 'article_find_scroll.dart';
 import 'article_outline.dart';
 import 'article_photos.dart';
 import 'widgets/article_find.dart';
 import 'widgets/article_outline_sheet.dart';
+import 'widgets/article_summary_sheet.dart';
 import 'widgets/article_header.dart';
 import 'widgets/reader_suggestion.dart';
 import 'widgets/reading_progress.dart';
@@ -153,6 +155,35 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
     position.pointerScroll(direction * position.viewportDimension * .9);
+  }
+
+  String _visibleContent(ArticleDetailState state) => state.isReaderView
+      ? state.readerContent ?? state.displayContent
+      : state.displayContent;
+
+  Future<void> _showSummary(ArticleDetailState state, String content) async {
+    _progress.currentState?.stopAutoScroll();
+    final matches =
+        await showArticleSummary(context, state.article.title, content);
+    if (!mounted || matches == null) return;
+    final current = ref
+        .read(articleDetailControllerProvider((widget.articleId, widget.timelineId)))
+        .valueOrNull;
+    if (current == null ||
+        current.isReaderLoading ||
+        current.article.id != state.article.id ||
+        current.isReaderView != state.isReaderView ||
+        current.article.title != matches.title ||
+        _visibleContent(current) != content) {
+      ReederToast.show(context, AppLocalizations.of(context)!.noArticleHit);
+      return;
+    }
+    _openFind();
+    _findController.text = matches.query;
+    setState(() {
+      _query = matches.query;
+      _matches = matches;
+    });
   }
 
   void _openFind() {
@@ -631,9 +662,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         original.hasAuthority &&
         (original.scheme == 'http' || original.scheme == 'https');
 
-    final content = state.isReaderView
-        ? state.readerContent ?? state.displayContent
-        : state.displayContent;
+    final content = _visibleContent(state);
     if (_query != null &&
         (_matches?.source != content ||
             _matches?.query != _query ||
@@ -774,6 +803,14 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
+                    if (canRead && !state.isReaderLoading && matches == null)
+                      SliverToBoxAdapter(
+                        child: ArticleArchiveButton(
+                          item: state.article,
+                          content: content,
+                          source: state.feedTitle,
+                        ),
+                      ),
                     if (matches == null && highlights.isNotEmpty)
                       SliverToBoxAdapter(
                           child: ReederButton.text(
@@ -957,6 +994,9 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         if (!_isFullscreen && matches == null)
           ArticleActionBar(
             onOpenOriginal: openOriginal,
+            onSummary: article && !state.isReaderLoading
+                ? () => _showSummary(state, content)
+                : null,
             readingAloud: readingAloud,
             onReadAloud:
                 canRead || readingAloud ? () => _readAloud(_marked!.$1) : null,
@@ -1086,6 +1126,7 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
           return FadeTransition(
             opacity: animation,
             child: ImageViewerPage(
+              article: state.article,
               imageUrls: gallery.urls,
               imageCaptions: gallery.captions,
               initialIndex: gallery.initialIndex,

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/models/search_options.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
 import 'package:reeder/features/source_list/source_list_controller.dart';
 import 'package:reeder/shared/providers/account_provider.dart';
@@ -115,6 +116,26 @@ void main() {
     expect(state.items.last.title, 'Flutter 0');
   });
 
+  test('a damaged saved search blocks bulk reads and pending confirmations',
+      () async {
+    final key = 'filter_$filterId';
+    final rows = await settle(key);
+    final controller =
+        container.read(articleListControllerProvider(key).notifier);
+    final ids = await controller.unreadRange(rows.items.first.id, above: false);
+    expect(ids, isNotEmpty);
+    await db.update(db.filters).write(const FiltersCompanion(
+        savedSearch: Value('{'), includeKeywords: Value('[]')));
+    await expectLater(controller.markRangeAsRead(ids, controller.window),
+        throwsA(isA<InvalidSavedSearch>()));
+    await controller.reload();
+    expect(read(key).error, isA<InvalidSavedSearch>());
+    await expectLater(
+        controller.markAllAsRead(), throwsA(isA<InvalidSavedSearch>()));
+    expect((await db.select(db.feedItems).get()).where((item) => item.isRead),
+        isEmpty);
+  });
+
   test('mark all as read updates every filter match across pages', () async {
     final key = 'filter_$filterId';
     await settle(key);
@@ -222,6 +243,21 @@ void main() {
     expect(rows.where((row) => row.isRead), hasLength(205));
     expect(rows.every((row) => row.isRead == row.title.startsWith('New ')),
         isTrue);
+  });
+
+  test('concurrent loadMore and markAllAsRead do not duplicate filter rows',
+      () async {
+    final key = 'filter_$filterId';
+    await settle(key);
+    final controller =
+        container.read(articleListControllerProvider(key).notifier);
+    await Future.wait([
+      controller.loadMore(),
+      controller.markAllAsRead(),
+    ]);
+    await settle(key);
+    final items = read(key).requireValue.items;
+    expect(items.map((item) => item.id).toSet(), hasLength(items.length));
   });
 
   test('reload rebuilds the scan cache from scratch', () async {

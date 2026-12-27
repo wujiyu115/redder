@@ -257,6 +257,28 @@ class JsonFeedAutoPublishService {
     return config;
   }
 
+  /// Privacy checks must not interpret an unreadable index or a broken
+  /// credential as evidence that a tag is private.
+  Future<Set<int>> publishedTagIds(int? accountId) async {
+    final raw = await _storage.read(key: _indexKey(accountId));
+    if (raw == null) return {};
+    final keys = jsonDecode(raw);
+    final prefix = '${_accountPrefix(accountId)}.';
+    if (keys is! List) throw const FormatException('Invalid publish index');
+    final ids = <int>{};
+    for (final key in keys) {
+      if (key is! String || !key.startsWith(prefix)) {
+        throw const FormatException('Invalid publish key');
+      }
+      final parts = key.substring(prefix.length).split('.');
+      if (parts.length != 2 || parts.last.isEmpty) {
+        throw const FormatException('Invalid publish target');
+      }
+      ids.add(int.parse(parts.first));
+    }
+    return ids;
+  }
+
   /// Lists auto-publish configs for one tag in one account scope.
   Future<List<JsonFeedAutoPublishConfig>> listForTag({
     required int? accountId,

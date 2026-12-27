@@ -10,6 +10,7 @@ import '../../core/utils/html_parser.dart';
 import '../models/feed_item.dart';
 import '../repositories/settings_repository.dart';
 import 'notification_service.dart';
+import 'podcast_chapter_service.dart';
 
 /// Service for refreshing feed subscriptions.
 ///
@@ -24,6 +25,7 @@ class FeedRefreshService {
   final FeedLocalDataSource _feedDs;
   final ArticleLocalDataSource _articleDs;
   final RssRemoteDataSource _remoteDs;
+  final PodcastChapterService _chapters;
 
   /// Maximum number of concurrent feed fetches.
   static const int _maxConcurrent = 10;
@@ -32,9 +34,11 @@ class FeedRefreshService {
     FeedLocalDataSource? feedDs,
     ArticleLocalDataSource? articleDs,
     RssRemoteDataSource? remoteDs,
+    PodcastChapterService? chapters,
   })  : _feedDs = feedDs ?? FeedLocalDataSource(),
         _articleDs = articleDs ?? ArticleLocalDataSource(),
-        _remoteDs = remoteDs ?? RssRemoteDataSource();
+        _remoteDs = remoteDs ?? RssRemoteDataSource(),
+        _chapters = chapters ?? PodcastChapterService();
 
   /// Refreshes all feeds.
   ///
@@ -180,12 +184,14 @@ class FeedRefreshService {
     final newItems = <FeedItemsCompanion>[];
     final seenUrls = <String>{};
     final transcripts = <String, String>{};
+    final chapterLinks = <String, String?>{};
     for (final item in items) {
       // Skip items with empty URL
       if (item.url.isEmpty) continue;
 
       // Skip duplicates within the same batch
       if (!seenUrls.add(item.url)) continue;
+      if (item.audioUrl != null) chapterLinks[item.url] = item.chaptersUrl;
 
       // Skip if already exists in database (deduplication by URL)
       if (existing.contains(item.url)) {
@@ -228,6 +234,9 @@ class FeedRefreshService {
       await _articleDs.upsertAll(newItems, accountId: accountId);
     }
 
+    if (chapterLinks.isNotEmpty) {
+      await _chapters.update(feedId, accountId, chapterLinks);
+    }
     if (transcripts.isNotEmpty) {
       await _articleDs.updateTranscripts(feedId, accountId, transcripts);
     }

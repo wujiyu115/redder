@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/data/repositories/sync_repository.dart';
+import 'package:reeder/data/services/article_archive_service.dart';
+import 'package:reeder/data/services/podcast_chapter_service.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import '../../test_mocks.mocks.dart';
 
@@ -110,13 +114,38 @@ void main() {
     });
 
     group('removeAccount()', () {
+      test('a chapter storage failure prevents account removal', () async {
+        final failing = SyncRepository(
+          localDs: mockLocalDs,
+          authService: mockAuthService,
+          chapters: PodcastChapterService(
+              directory: () async => throw const FileSystemException('denied')),
+        );
+        await expectLater(failing.removeAccount(1), throwsA(isA<FileSystemException>()));
+        verifyNever(mockLocalDs.deleteAccount(1));
+        verifyNever(mockAuthService.deleteCredentials(1));
+      });
+
       test('should delete credentials first then delete account', () async {
         when(mockAuthService.deleteCredentials(any))
             .thenAnswer((_) async {});
         when(mockLocalDs.deleteAccount(any))
             .thenAnswer((_) async => true);
 
+        final directory = await Directory.systemTemp.createTemp('archives-');
+        addTearDown(() => directory.delete(recursive: true));
+        final snapshots = await Directory('${directory.path}/snapshots').create();
+        final removed = await Directory('${snapshots.path}/account-1').create();
+        final kept = await Directory('${snapshots.path}/account-2').create();
+        repository = SyncRepository(
+          localDs: mockLocalDs,
+          authService: mockAuthService,
+          archives: ArticleArchiveService(directory: directory),
+          chapters: PodcastChapterService(directory: () async => directory),
+        );
         await repository.removeAccount(1);
+        expect(await removed.exists(), isFalse);
+        expect(await kept.exists(), isTrue);
 
         verifyInOrder([
           mockAuthService.deleteCredentials(1),

@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/podcast_chapters.dart';
 import '../../data/datasources/local/article_local_ds.dart';
 import '../../data/services/excerpt_obsidian.dart';
+import '../../data/services/excerpt_review_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/widgets/reeder_button.dart';
@@ -68,7 +69,8 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
               feedTitle: entry.source,
               startPosition: Duration(seconds: entry.second!),
               rangeEnd: Duration(seconds: end),
-              chapters: chaptersFromShowNotes(item.content ?? item.summary),
+              chapters: chaptersFromEpisode(item.content,
+                  summary: item.summary),
             );
         context.pushNamed('podcastPlayer');
         return;
@@ -81,6 +83,17 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
       context.push('/timeline/all/article/${entry.articleId}',
           extra: {'excerptId': entry.id, 'forceReader': entry.reader});
     }
+  }
+
+  Future<void> _addReviewCard(Excerpt entry) async {
+    final s = ExcerptStrings.of(context);
+    if ((ref.read(accountSwitchProvider) ?? 0) != entry.scope) return;
+    final added = await addReviewCard(entry);
+    if (!mounted || (ref.read(accountSwitchProvider) ?? 0) != entry.scope) {
+      return;
+    }
+    ReederToast.show(context, added ? s.addedToReview : s.alreadyInReview);
+    ref.invalidate(dueReviewCardsProvider);
   }
 
   Future<void> _shareCard(Excerpt entry) async {
@@ -551,6 +564,12 @@ class _ExcerptsPageState extends ConsumerState<ExcerptsPage> {
                                                     .join(' · '),
                                                 style: detail)),
                                         if (!selecting) ...[
+                                          ReederButton.icon(
+                                              label: s.addToReview,
+                                              icon: const Icon(
+                                                  CupertinoIcons.bookmark),
+                                              onPressed: () =>
+                                                  _addReviewCard(e)),
                                           ReederButton.icon(
                                               label: t.shareExcerptCard,
                                               icon: const Icon(

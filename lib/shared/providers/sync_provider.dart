@@ -7,7 +7,9 @@ import '../../data/datasources/local/sync_local_ds.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/sync_repository.dart';
+import '../../data/services/article_archive_service.dart';
 import '../../data/services/auth/auth_service.dart';
+import '../../data/services/podcast_chapter_service.dart';
 import '../../data/services/json_feed_auto_publish_service.dart';
 import '../../data/services/auth/oauth_handler.dart';
 import '../../data/services/sync/feedbin_sync_service.dart';
@@ -25,7 +27,10 @@ import 'account_provider.dart';
 
 /// Provider for the [SyncRepository] singleton.
 final syncRepositoryProvider = Provider<SyncRepository>((ref) {
-  return SyncRepository();
+  return SyncRepository(
+    archives: ref.watch(articleArchiveServiceProvider),
+    chapters: ref.watch(podcastChapterServiceProvider),
+  );
 });
 
 /// Provider for the [AuthService] singleton.

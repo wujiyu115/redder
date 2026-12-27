@@ -23,6 +23,7 @@ private val APP_ICON_ALIASES = mapOf(
 )
 
 class MainActivity: AudioServiceActivity() {
+    private var imageOcr: ImageOcrChannel? = null
     private var incomingChannel: MethodChannel? = null
     private var pendingIntent: Intent? = null
 
@@ -33,6 +34,19 @@ class MainActivity: AudioServiceActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        imageOcr = ImageOcrChannel(applicationContext, engine.dartExecutor.binaryMessenger)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "reeder/article_archive").setMethodCallHandler { call, result ->
+            if (call.method != "directory") {
+                result.notImplemented()
+            } else {
+                val directory = noBackupFilesDir.resolve("article_archive")
+                if (directory.mkdirs() || directory.isDirectory) {
+                    result.success(directory.absolutePath)
+                } else {
+                    result.error("archive_directory", "Cannot create archive directory", null)
+                }
+            }
+        }
         incomingChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "reeder/incoming_share")
         incomingChannel?.setMethodCallHandler { call, result ->
             if (call.method == "getInitial") {
@@ -63,6 +77,12 @@ class MainActivity: AudioServiceActivity() {
                 result.error("icon_error", e.message, null)
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        imageOcr?.dispose()
+        imageOcr = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -6,6 +6,7 @@ import '../../../core/database/app_database.dart';
 import 'article_time_label.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/feed_item.dart';
+import '../article_list_strings.dart';
 import 'article_image_badge.dart';
 
 /// Compact article list item widget (no thumbnail mode).
@@ -22,6 +23,9 @@ class ArticleListItemCompact extends StatefulWidget {
   /// The feed title (resolved from feed ID).
   final String? feedTitle;
 
+  /// Whether the article's author or feed is marked to stand out.
+  final bool highlighted;
+
   /// Callback when tapped.
   final VoidCallback? onTap;
 
@@ -36,6 +40,7 @@ class ArticleListItemCompact extends StatefulWidget {
     super.key,
     required this.item,
     this.feedTitle,
+    this.highlighted = false,
     this.onTap,
     this.onLongPressAt,
   });
@@ -82,9 +87,12 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
     final theme = ReederTheme.of(context);
     final isRead = widget.item.isRead;
     final timeLabel = articleTimeLabel(context, widget.item);
+    final highlightLabel = widget.highlighted
+        ? '${ArticleListStrings.of(context).highlighted}, '
+        : '';
 
     return Semantics(
-      label: '${widget.feedTitle ?? ""}, ${widget.item.title}, $timeLabel',
+      label: '$highlightLabel${widget.feedTitle ?? ""}, ${widget.item.title}, $timeLabel',
       button: true,
       enabled: true,
       onTap: widget.onTap,
@@ -103,6 +111,13 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
         color: _isPressed
             ? theme.separatorColor.withValues(alpha: 0.3)
             : theme.backgroundColor,
+        foregroundDecoration: widget.highlighted
+            ? BoxDecoration(
+                border: BorderDirectional(
+                  start: BorderSide(color: _fade(theme.accentColor), width: 3),
+                ),
+              )
+            : null,
         child: Column(
             children: [
               Padding(
@@ -157,7 +172,12 @@ class _ArticleListItemCompactState extends State<ArticleListItemCompact> {
                                   child: Text(
                                     widget.feedTitle!,
                                     style: theme.typography.caption.copyWith(
-                                      color: _fade(theme.secondaryTextColor),
+                                      color: widget.highlighted
+                                          ? _fade(theme.accentColor)
+                                          : _fade(theme.secondaryTextColor),
+                                      fontWeight: widget.highlighted
+                                          ? FontWeight.w600
+                                          : null,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

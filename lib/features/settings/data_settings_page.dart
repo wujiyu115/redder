@@ -11,6 +11,8 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/services/article_archive_service.dart';
+import '../../data/services/podcast_chapter_service.dart';
 import '../../data/services/episode_downloads.dart';
 import '../../data/services/image_cache_manager.dart';
 import '../../data/services/speech_cache.dart';
@@ -26,6 +28,7 @@ import '../../shared/widgets/reeder_list_tile.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_toast.dart';
+import '../article_detail/article_archive_page.dart';
 import '../article_detail/article_detail_controller.dart';
 import '../article_detail/narration.dart';
 import '../article_list/article_list_controller.dart';
@@ -34,6 +37,7 @@ import '../filter/filter_controller.dart';
 import '../mutes/mute_ui.dart';
 import '../search/search_controller.dart' show searchControllerProvider;
 import '../source_list/source_list_controller.dart';
+import 'remote_opml_page.dart';
 import 'settings_list.dart';
 import 'storage_section.dart';
 
@@ -59,8 +63,11 @@ class DataSettingsPage extends ConsumerWidget {
             error: (_, __) => Center(child: Text(l10n.failedToLoadSettings)),
             data: (s) => SettingsList(children: [
               if (ref.watch(activeAccountIdProvider)
-                  case AsyncData(value: final account))
+                  case AsyncData(value: final account)) ...[
                 StorageSection(key: ValueKey(account), account: account),
+                SettingsSection(
+                    children: [ArticleArchiveTile(account: account)]),
+              ],
               SettingsSection(title: l10n.refresh, children: [
                 SettingsPicker<int>(
                   title: l10n.autoRefresh,
@@ -152,22 +159,24 @@ class DataSettingsPage extends ConsumerWidget {
                 ]),
               if (ref.watch(activeAccountIdProvider)
                   case AsyncData(value: final account))
-                SettingsSection(title: MuteText.of(context).manageTitle, children: [
-                  ReederListTile(
-                    title: MuteText.of(context).manage,
-                    showDisclosure: true,
-                    showSeparator: false,
-                    onTap: () async {
-                      final changed =
-                          await showMuteManager(context, accountId: account);
-                      if (!changed || !context.mounted) return;
-                      ref.invalidate(articleListControllerProvider);
-                      await ref
-                          .read(sourceListControllerProvider.notifier)
-                          .reload();
-                    },
-                  ),
-                ]),
+                SettingsSection(
+                    title: MuteText.of(context).manageTitle,
+                    children: [
+                      ReederListTile(
+                        title: MuteText.of(context).manage,
+                        showDisclosure: true,
+                        showSeparator: false,
+                        onTap: () async {
+                          final changed = await showMuteManager(context,
+                              accountId: account);
+                          if (!changed || !context.mounted) return;
+                          ref.invalidate(articleListControllerProvider);
+                          await ref
+                              .read(sourceListControllerProvider.notifier)
+                              .reload();
+                        },
+                      ),
+                    ]),
               if (accountInfo != null &&
                   accountInfo.serviceType == SyncServiceType.reader)
                 SettingsSection(title: l10n.syncMaintenance, children: [
@@ -186,6 +195,7 @@ class DataSettingsPage extends ConsumerWidget {
                   showDisclosure: true,
                   onTap: () => _importOpml(context, ref),
                 ),
+                const RemoteOpmlTile(),
                 ReederListTile(
                   title: l10n.webDavBackup,
                   subtitle: l10n.webDavBackupDesc,
@@ -306,16 +316,26 @@ class DataSettingsPage extends ConsumerWidget {
   Future<void> _exportOpml(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
     try {
+      final account = await ref.read(accountSwitchProvider.notifier).resolve();
+      if (!context.mounted || ref.read(accountSwitchProvider) != account) {
+        return;
+      }
       final opml =
           await ref.read(sourceListControllerProvider.notifier).exportOpml();
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/reeder_subscriptions.opml');
-      await file.writeAsString(opml);
-      if (!context.mounted) return;
-      final box = context.findRenderObject() as RenderBox;
-      await Share.shareXFiles([XFile(file.path)],
-          subject: l10n.exportOpml,
-          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size);
+      final dir = await (await getTemporaryDirectory()).createTemp('opml-');
+      try {
+        final file = File('${dir.path}/reeder_subscriptions.opml');
+        await file.writeAsString(opml, flush: true);
+        if (!context.mounted || ref.read(accountSwitchProvider) != account) {
+          return;
+        }
+        final box = context.findRenderObject() as RenderBox;
+        await Share.shareXFiles([XFile(file.path)],
+            subject: l10n.exportOpml,
+            sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size);
+      } finally {
+        await dir.delete(recursive: true);
+      }
     } catch (_) {
       if (context.mounted) {
         ReederToast.show(context, l10n.opmlExportFailed, isError: true);
@@ -329,7 +349,8 @@ class DataSettingsPage extends ConsumerWidget {
       context: context,
       builder: (_) => ReederDialog(
         title: l10n.clearAllDataConfirmTitle,
-        message: l10n.clearAllDataConfirmMessage,
+        message:
+            '${l10n.clearAllDataConfirmMessage}\n${ArchiveText.of(context).reset}',
         actions: [
           ReederDialogAction(label: l10n.cancel, isDefault: true),
           ReederDialogAction(
@@ -357,6 +378,9 @@ class DataSettingsPage extends ConsumerWidget {
         await container.read(episodeDownloadsProvider).clear();
         await clearImages(container.read(reederImageCacheManagerProvider));
         await container.read(clearExportsProvider)(true);
+        await container.read(podcastChapterServiceProvider).clearAll();
+        await container.read(articleArchiveServiceProvider).clearAll();
+        container.invalidate(articleArchivesProvider);
         await AppDatabase.instance.clearAll();
         container.invalidate(storageBytesProvider);
         container.invalidate(prefetchLimitProvider);

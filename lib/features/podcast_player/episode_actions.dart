@@ -117,8 +117,7 @@ class EpisodeActions extends ConsumerWidget {
             .toList()
         : null;
     final chapters = showChapters
-        ? chaptersFromShowNotes(
-            item.content?.isNotEmpty == true ? item.content : item.summary)
+        ? chaptersFromEpisode(item.content, summary: item.summary)
         : null;
     return Column(children: [
       Padding(

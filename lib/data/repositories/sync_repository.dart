@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 
 import '../datasources/local/sync_local_ds.dart';
+import '../services/article_archive_service.dart';
+import '../services/podcast_chapter_service.dart';
 import '../services/auth/auth_service.dart';
 import '../services/speech_cache.dart';
 import '../services/sync/sync_models.dart';
@@ -14,11 +16,17 @@ import '../../core/database/app_database.dart';
 class SyncRepository {
   final SyncLocalDataSource _localDs;
   final AuthService _authService;
+  final ArticleArchiveService _archives;
+  final PodcastChapterService _chapters;
 
   SyncRepository({
     SyncLocalDataSource? localDs,
     AuthService? authService,
-  })  : _localDs = localDs ?? SyncLocalDataSource(),
+    ArticleArchiveService? archives,
+    PodcastChapterService? chapters,
+  })  : _archives = archives ?? ArticleArchiveService(),
+        _chapters = chapters ?? PodcastChapterService(),
+        _localDs = localDs ?? SyncLocalDataSource(),
         _authService = authService ?? AuthService();
 
   /// Gets all sync accounts.
@@ -64,6 +72,8 @@ class SyncRepository {
   /// and clears all associated feeds, articles, folders, tags, etc.
   Future<void> removeAccount(int accountId) async {
     // Clear all associated data first
+    await _chapters.clearAccount(accountId);
+    await _archives.clearAccount(accountId);
     await SpeechCache.clear(accountId);
     await _localDs.clearAccountData(accountId);
     // Delete credentials

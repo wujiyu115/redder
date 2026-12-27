@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/database/app_database.dart';
+import '../../data/datasources/local/article_search.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/search_options.dart';
 import '../../data/models/filter_helpers.dart';
@@ -22,15 +23,25 @@ final filtersProvider =
 
 /// Provider family for a single filter by ID.
 final filterByIdProvider = FutureProvider.family<Filter?, int>((ref, id) async {
-  final db = AppDatabase.instance;
-  return (db.select(db.filters)..where((t) => t.id.equals(id)))
-      .getSingleOrNull();
+  ref.watch(accountSwitchProvider);
+  final accountId = await ref.read(accountSwitchProvider.notifier).resolve();
+  return _findFilter(id, accountId);
 });
+
+Future<Filter?> _findFilter(int id, int? accountId) {
+  final db = AppDatabase.instance;
+  return (db.select(db.filters)
+        ..where((t) => t.id.equals(id) & t.accountId.equalsNullable(accountId)))
+      .getSingleOrNull();
+}
 
 /// Provider for filter timeline items, keyed by filter ID.
 final filterTimelineProvider = StateNotifierProvider.family<
     FilterTimelineController, AsyncValue<FilterTimelineState>, int>(
-  (ref, filterId) => FilterTimelineController(ref, filterId),
+  (ref, filterId) {
+    ref.watch(accountSwitchProvider);
+    return FilterTimelineController(ref, filterId);
+  },
 );
 
 /// Notifier that manages the list of all filters.
@@ -40,17 +51,26 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
   final Ref _ref;
 
   FiltersNotifier(this._ref) : super(const AsyncValue.loading()) {
+    _ref.listen(accountSwitchProvider, (_, __) {
+      state = const AsyncValue.loading();
+      _load();
+    });
     _load();
   }
 
   Future<void> _load() async {
     try {
+      final accountId =
+          await _ref.read(accountSwitchProvider.notifier).resolve();
       final filters = await (_db.select(_db.filters)
+            ..where((t) => t.accountId.equalsNullable(accountId))
             ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
           .get();
-      state = AsyncValue.data(filters);
+      if (mounted && _ref.read(accountSwitchProvider) == accountId) {
+        state = AsyncValue.data(filters);
+      }
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -59,13 +79,20 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     SavedSearch? search,
     required String name,
     List<String> includeKeywords = const [],
+    FilterMatchMode matchMode = FilterMatchMode.any,
     List<String> excludeKeywords = const [],
     List<String> mediaTypes = const [],
     List<String> feedTypes = const [],
     bool matchWholeWord = false,
   }) async {
     final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
-    final allFilters = await _db.select(_db.filters).get();
+    if (search != null && !search.isValid) throw const InvalidSavedSearch();
+    final allFilters = await (_db.select(_db.filters)
+          ..where((t) => t.accountId.equalsNullable(accountId)))
+        .get();
+    if (!mounted || _ref.read(accountSwitchProvider) != accountId) {
+      throw StateError('Account changed');
+    }
     final maxOrder = allFilters.isEmpty
         ? 0
         : allFilters.map((f) => f.sortOrder).reduce((a, b) => a > b ? a : b);
@@ -76,7 +103,8 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
             name: name,
             accountId: Value(accountId),
             savedSearch: Value(search?.encode()),
-            includeKeywords: Value(jsonEncode(includeKeywords)),
+            includeKeywords:
+                Value(encodeFilterIncludeKeywords(includeKeywords, matchMode)),
             excludeKeywords: Value(jsonEncode(excludeKeywords)),
             mediaTypes: Value(jsonEncode(mediaTypes)),
             feedTypes: Value(jsonEncode(feedTypes)),
@@ -100,35 +128,53 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
     SavedSearch? search,
     required String name,
     List<String> includeKeywords = const [],
+    FilterMatchMode matchMode = FilterMatchMode.any,
     List<String> excludeKeywords = const [],
     List<String> mediaTypes = const [],
     List<String> feedTypes = const [],
     bool matchWholeWord = false,
   }) async {
-    await (_db.update(_db.filters)..where((t) => t.id.equals(filterId)))
+    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+    final filter = await _findFilter(filterId, accountId);
+    if (!mounted ||
+        _ref.read(accountSwitchProvider) != accountId ||
+        filter == null) {
+      throw StateError('Filter unavailable for this account');
+    }
+    if (search != null && !search.isValid) throw const InvalidSavedSearch();
+    if (search == null && filter.savedSearch != null) {
+      SavedSearch.decode(filter.savedSearch!);
+    }
+    final updated = await (_db.update(_db.filters)
+          ..where((t) =>
+              t.id.equals(filterId) & t.accountId.equalsNullable(accountId)))
         .write(FiltersCompanion(
       name: Value(name),
       savedSearch:
           search == null ? const Value.absent() : Value(search.encode()),
-      includeKeywords: Value(jsonEncode(includeKeywords)),
+      includeKeywords:
+          Value(encodeFilterIncludeKeywords(includeKeywords, matchMode)),
       excludeKeywords: Value(jsonEncode(excludeKeywords)),
       mediaTypes: Value(jsonEncode(mediaTypes)),
       feedTypes: Value(jsonEncode(feedTypes)),
       matchWholeWord: Value(matchWholeWord),
       updatedAt: Value(DateTime.now()),
     ));
+    if (updated == 0) throw StateError('Filter unavailable for this account');
     await _refreshHome(filterId);
   }
 
   /// Deletes a filter by ID.
   Future<void> deleteFilter(int filterId) async {
-    final existing = await (_db.select(_db.filters)
-          ..where((t) => t.id.equals(filterId)))
-        .getSingleOrNull();
-    await (_db.delete(_db.filters)..where((t) => t.id.equals(filterId))).go();
-    if (existing != null) {
+    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+    if (!mounted || _ref.read(accountSwitchProvider) != accountId) return;
+    final deleted = await (_db.delete(_db.filters)
+          ..where((t) =>
+              t.id.equals(filterId) & t.accountId.equalsNullable(accountId)))
+        .go();
+    if (deleted > 0) {
       await FilterActionService(db: _db).deleteConfig(
-        accountId: existing.accountId,
+        accountId: accountId,
         filterId: filterId,
       );
     }
@@ -137,6 +183,7 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
 
   Future<void> _refreshHome(int filterId) async {
     _ref.invalidate(filterByIdProvider(filterId));
+    _ref.invalidate(filterTimelineProvider(filterId));
     _ref.invalidate(articleListControllerProvider('filter_$filterId'));
     _ref.invalidate(sourceListControllerProvider);
     await _load();
@@ -144,12 +191,15 @@ class FiltersNotifier extends StateNotifier<AsyncValue<List<Filter>>> {
 
   /// Reorders filters by updating their sortOrder.
   Future<void> reorderFilters(List<int> filterIds) async {
+    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
+    if (!mounted || _ref.read(accountSwitchProvider) != accountId) return;
     await _db.batch((batch) {
       for (int i = 0; i < filterIds.length; i++) {
         batch.update(
           _db.filters,
           FiltersCompanion(sortOrder: Value(i)),
-          where: ($FiltersTable t) => t.id.equals(filterIds[i]),
+          where: ($FiltersTable t) =>
+              t.id.equals(filterIds[i]) & t.accountId.equalsNullable(accountId),
         );
       }
     });
@@ -191,9 +241,10 @@ class FilterTimelineController
   Future<void> _loadInitial() async {
     try {
       _currentOffset = 0;
-      final filter = await (_db.select(_db.filters)
-            ..where((t) => t.id.equals(filterId)))
-          .getSingleOrNull();
+      final accountId =
+          await _ref.read(accountSwitchProvider.notifier).resolve();
+      final filter = await _findFilter(filterId, accountId);
+      if (!mounted) return;
       if (filter == null) {
         state = const AsyncValue.data(FilterTimelineState(
           items: [],
@@ -206,7 +257,8 @@ class FilterTimelineController
 
       final items =
           await _loadFilteredItems(filter, offset: 0, limit: _pageSize);
-      final feedMeta = await _loadFeedMetadata(items);
+      final feedMeta = await _loadFeedMetadata(items, accountId);
+      if (!mounted) return;
 
       state = AsyncValue.data(FilterTimelineState(
         items: items,
@@ -215,7 +267,7 @@ class FilterTimelineController
         hasMore: items.length >= _pageSize,
       ));
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (mounted) state = AsyncValue.error(e, st);
     }
   }
 
@@ -229,9 +281,10 @@ class FilterTimelineController
     _currentOffset += _pageSize;
 
     try {
-      final filter = await (_db.select(_db.filters)
-            ..where((t) => t.id.equals(filterId)))
-          .getSingleOrNull();
+      final accountId =
+          await _ref.read(accountSwitchProvider.notifier).resolve();
+      final filter = await _findFilter(filterId, accountId);
+      if (!mounted) return;
       if (filter == null) return;
 
       final newItems = await _loadFilteredItems(
@@ -239,7 +292,8 @@ class FilterTimelineController
         offset: _currentOffset,
         limit: _pageSize,
       );
-      final feedMeta = await _loadFeedMetadata(newItems);
+      final feedMeta = await _loadFeedMetadata(newItems, accountId);
+      if (!mounted) return;
 
       state = AsyncValue.data(FilterTimelineState(
         items: [...currentState.items, ...newItems],
@@ -247,6 +301,8 @@ class FilterTimelineController
         feedIcons: {...currentState.feedIcons, ...feedMeta.icons},
         hasMore: newItems.length >= _pageSize,
       ));
+    } on InvalidSavedSearch catch (e, st) {
+      if (mounted) state = AsyncValue.error(e, st);
     } catch (e) {
       _currentOffset -= _pageSize;
     } finally {
@@ -265,16 +321,27 @@ class FilterTimelineController
     required int offset,
     required int limit,
   }) async {
+    if (filter.savedSearch != null) {
+      final search = SavedSearch.decode(filter.savedSearch!);
+      final rows = await ArticleSearch(_db)
+          .find(search.query, offset + limit, filter.accountId, search.options);
+      return rows.skip(offset).toList();
+    }
     // Load a larger batch and filter in memory
     final batchSize = (offset + limit) * 3;
-    final allItems = await _articleRepo.getArticles(
+    // getTimelinePage scopes a null account to local articles.
+    final allItems = await _articleRepo.getTimelinePage(
       limit: batchSize,
       offset: 0,
+      oldestFirst: false,
+      unreadOnly: false,
+      includeContent: true,
+      accountId: filter.accountId,
     );
 
     // Build a feed type map for matching
     final feedTypeMap = <int, FeedType>{};
-    final feeds = await _feedRepo.getAllFeeds();
+    final feeds = await _feedRepo.getAllFeeds(accountId: filter.accountId);
     for (final feed in feeds) {
       feedTypeMap[feed.id] = feed.type;
     }
@@ -292,11 +359,11 @@ class FilterTimelineController
   }
 
   /// Loads feed titles and icons for the given items.
-  Future<_FeedMeta> _loadFeedMetadata(List<FeedItem> items) async {
+  Future<_FeedMeta> _loadFeedMetadata(
+      List<FeedItem> items, int? accountId) async {
     final titles = <int, String>{};
     final icons = <int, String?>{};
     final feedIds = items.map((i) => i.feedId).toSet();
-    final accountId = await _ref.read(accountSwitchProvider.notifier).resolve();
     // Per-account session cache so pagination doesn't re-fetch feeds already
     // seen. Keyed by accountId because feeds are account-scoped.
     final cache = _feedMetaCacheByAccount.putIfAbsent(

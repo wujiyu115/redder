@@ -30,6 +30,30 @@ void main() {
     expect(items.last.transcriptUrl, isNull);
   });
 
+  test('RSS chapter links are per item and independent of transcripts',
+      () async {
+    const url = 'https://example.com/show/feed';
+    when(mockClient.getString(url)).thenAnswer((_) async =>
+        '''<rss version="2.0" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:pc="https://podcastindex.org/namespace/1.0">
+      <channel><title>Talk</title>
+      <item><title>A</title><description>Show notes</description><enclosure url="one.mp3" type="audio/mpeg" length="300"/>
+      <podcast:transcript url="a.vtt" type="text/vtt"/><podcast:chapters url="../a.json" type="application/json+chapters; charset=utf-8"/></item>
+      <item><title>B</title><enclosure url="one.mp3" type="audio/mpeg" length="300"/>
+      <pc:chapters url="http://[bad"/><pc:chapters url="b.json"/></item>
+      <item><title>C</title><enclosure url="three.mp3" type="audio/mpeg" length="300"/>
+      <pc:chapters url="file:///etc/test"/><pc:chapters url="http://localhost/"/><pc:chapters url="c.xml" type="text/xml"/></item>
+      </channel></rss>''');
+    final items = (await ds.fetchFeed(url)).items;
+    expect(items.map((i) => i.chaptersUrl), [
+      'https://example.com/a.json',
+      'https://example.com/show/b.json',
+      null
+    ]);
+    expect(items.first.transcriptUrl, 'https://example.com/show/a.vtt');
+    expect(items.first.toCompanion().content.value, isNull);
+    expect(items.first.toCompanion().summary.value, 'Show notes');
+  });
+
   group('Atom parsing', () {
     test('parses <published> date without throwing (regression)', () async {
       // AtomItem.published is a String in webfeed_plus; the code previously

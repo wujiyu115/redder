@@ -50,11 +50,12 @@ final recentUnreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
   final since = ref.watch(timelineSinceProvider);
   final mutes = await ArticleMuteStore.rules(sources.accountId);
   return repo.recentUnreadCount(
-        asOf,
-        accountId: sources.accountId,
-        since: since,
-        excludeFeedIds: mutes.sqlFeedIds,
-      );
+    asOf,
+    accountId: sources.accountId,
+    since: since,
+    // This count uses integer constants, so the SQL bind limit does not apply.
+    excludeFeedIds: mutes.feedIds.toList(growable: false),
+  );
 });
 
 /// Provider for the feed repository.
@@ -155,7 +156,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     try {
       final accountId = _activeAccountId;
       final since = _ref.read(timelineSinceProvider);
-      final rawFeeds = await _feedRepo.getAllFeeds(accountId: accountId);
+      final rawFeeds = await _scopedFeeds(accountId);
       // Built-in tags (Later/Bookmarks/Favorites) are app-global, not per
       // account — Reader sync uses server tags for folders, not these.
       // Fetch them unscoped so the entry stays visible under any account;
@@ -163,7 +164,8 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       // ponytail: multi-account users may see built-in tag rows from other
       // accounts — merge is fine until per-account built-in tags are a real need.
       final builtInTags = await _tagRepo.getBuiltInTags();
-      final customTags = await _tagRepo.getCustomTags(accountId: accountId);
+      final customTags = (await _tagRepo.getCustomTags(accountId: accountId))
+          .where((tag) => tag.accountId == accountId);
       // Recount tagged items live (joined against existing articles) instead of
       // trusting the incrementally maintained `itemCount` column, which drifts
       // as soon as articles are deleted. Built-in tags are global, so their
@@ -200,23 +202,24 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
         }
       }
       final feeds = rawFeeds.map((f) {
-        final unread = mutedFeeds.contains(f.id) ? 0 : (counts.feeds[f.id] ?? 0);
+        final unread =
+            mutedFeeds.contains(f.id) ? 0 : (counts.feeds[f.id] ?? 0);
         return unread == f.unreadCount ? f : f.copyWith(unreadCount: unread);
       }).toList();
 
       final filterQuery = _db.select(_db.filters)
         ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
-      if (accountId != null) {
-        filterQuery.where((t) => t.accountId.equals(accountId));
-      }
+      filterQuery.where((t) => accountId == null
+          ? t.accountId.isNull()
+          : t.accountId.equals(accountId));
       final filters = await filterQuery.get();
 
       // Read expansion last so a concurrent toggle cannot be overwritten by a stale reload.
       final folderQuery = _db.select(_db.folders)
         ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]);
-      if (accountId != null) {
-        folderQuery.where((t) => t.accountId.equals(accountId));
-      }
+      folderQuery.where((t) => accountId == null
+          ? t.accountId.isNull()
+          : t.accountId.equals(accountId));
       final rawFolders = await folderQuery.get();
 
       // Aggregate folder unread from live feed counts.
@@ -317,7 +320,9 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       feedId: feedId,
       folderId: folderId,
     );
-    if (!mounted || account != _activeAccountId) throw StateError('Account changed');
+    if (!mounted || account != _activeAccountId) {
+      throw StateError('Account changed');
+    }
     final pending = await _syncBridge.markReadBatch(ids, accountId: account);
     if (mounted && account == _activeAccountId) await _loadData();
     return pending;
@@ -407,11 +412,13 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     final owner = _activeAccountId;
     final reader = owner != null &&
         (await _ref.read(syncLocalDataSourceProvider).getAccountById(owner))
-            ?.serviceType == SyncServiceType.reader.index;
+                ?.serviceType ==
+            SyncServiceType.reader.index;
     if (!mounted) return;
     // Reader servers reassign subscriptions when disabling the label.
     if (owner != null && !reader) {
-      final feeds = await _feedRepo.getFeedsByFolder(folderId, accountId: owner);
+      final feeds =
+          await _feedRepo.getFeedsByFolder(folderId, accountId: owner);
       for (final feed in feeds) {
         await _syncBridge.moveFeedWithSync(feed.id, null, accountId: owner);
       }
@@ -431,7 +438,8 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     // Toggle atomically even if a second tap arrives before the first write finishes.
     await (db.update(db.folders)..where(matches)).write(
         FoldersCompanion.custom(isExpanded: db.folders.isExpanded.not()));
-    final folder = await (db.select(db.folders)..where(matches)).getSingleOrNull();
+    final folder =
+        await (db.select(db.folders)..where(matches)).getSingleOrNull();
     if (!mounted || folder == null) return;
     final current = state.asData?.value;
     if (current == null || current.accountId != account) return;
@@ -475,7 +483,8 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   /// Creates folders named "Blogs", "Podcasts", "Videos" etc.
   /// and moves feeds of matching type into them.
   Future<void> autoGroupFeeds() async {
-    final feeds = await _feedRepo.getAllFeeds();
+    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
+    final feeds = await _scopedFeeds(account);
     final ungroupedFeeds = feeds.where((f) => f.folderId == null).toList();
 
     if (ungroupedFeeds.isEmpty) return;
@@ -493,11 +502,17 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       final folderName = _feedTypeFolderName(entry.key);
 
       // Check if folder already exists
+      if (!mounted || _activeAccountId != account) return;
       final existingFolder = await (_db.select(_db.folders)
-            ..where((t) => t.name.equals(folderName)))
+            ..where((t) =>
+                t.name.equals(folderName) &
+                (account == null
+                    ? t.accountId.isNull()
+                    : t.accountId.equals(account))))
           .getSingleOrNull();
 
       int folderId;
+      if (!mounted || _activeAccountId != account) return;
       if (existingFolder != null) {
         folderId = existingFolder.id;
       } else {
@@ -533,6 +548,7 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   ///
   /// Returns the number of feeds successfully imported.
   Future<int> importOpml(String opmlContent) async {
+    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
     final outlines = OpmlParser.parse(opmlContent);
     final flatFeeds = OpmlParser.flatten(outlines);
 
@@ -546,8 +562,13 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
           !folderMap.containsKey(flatFeed.folderName)) {
         // Check if folder already exists
         final existing = await (_db.select(_db.folders)
-              ..where((t) => t.name.equals(flatFeed.folderName!)))
+              ..where((t) =>
+                  t.name.equals(flatFeed.folderName!) &
+                  (account == null
+                      ? t.accountId.isNull()
+                      : t.accountId.equals(account))))
             .getSingleOrNull();
+        if (!mounted || _activeAccountId != account) return imported;
 
         if (existing != null) {
           folderMap[flatFeed.folderName!] = existing.id;
@@ -562,9 +583,12 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     for (final flatFeed in flatFeeds) {
       try {
         // Skip if already subscribed
-        if (await _feedRepo.isSubscribed(flatFeed.feedUrl)) continue;
-
-        final feed = await _feedRepo.addFeed(flatFeed.feedUrl);
+        if (await _feedRepo.isSubscribed(flatFeed.feedUrl, accountId: account)) {
+          continue;
+        }
+        if (!mounted || _activeAccountId != account) return imported;
+        final feed =
+            await _feedRepo.addFeed(flatFeed.feedUrl, accountId: account);
 
         // Move to folder if applicable
         if (flatFeed.folderName != null &&
@@ -586,12 +610,26 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
     return imported;
   }
 
-  /// Exports all feeds as an OPML 2.0 string.
+  // FeedRepository.getAllFeeds(null) is unscoped, while local feeds have a NULL owner.
+  Future<List<Feed>> _scopedFeeds(int? account) => account == null
+      ? (_db.select(_db.feeds)..where((f) => f.accountId.isNull())).get()
+      : _feedRepo.getAllFeeds(accountId: account);
+
+  /// Exports just the active account's feeds and folders.
   Future<String> exportOpml() async {
-    final feeds = await _feedRepo.getAllFeeds();
+    final account =
+        (await _ref.read(syncRepositoryProvider).getActiveAccount())?.id;
+    if (!mounted) throw StateError('Account changed');
+    final feeds = await _scopedFeeds(account);
     final folders = await (_db.select(_db.folders)
+          ..where((t) => account == null
+              ? t.accountId.isNull()
+              : t.accountId.equals(account))
           ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
         .get();
+    if (!mounted || _activeAccountId != account) {
+      throw StateError('Account changed');
+    }
 
     final outlines = <OpmlOutline>[];
 
@@ -614,8 +652,9 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
       ));
     }
 
-    // Add root feeds (not in any folder)
-    final rootFeeds = feeds.where((f) => f.folderId == null);
+    // Orphaned feeds remain exportable without revealing another account's folder.
+    final folderIds = folders.map((folder) => folder.id).toSet();
+    final rootFeeds = feeds.where((f) => !folderIds.contains(f.folderId));
     for (final feed in rootFeeds) {
       outlines.add(OpmlOutline(
         title: feed.title,

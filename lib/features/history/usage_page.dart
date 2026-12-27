@@ -11,6 +11,7 @@ import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import 'reading_stats.dart';
 import 'reading_report_card.dart';
+import 'reading_goal.dart';
 import 'usage_meter.dart';
 
 class UsagePage extends ConsumerStatefulWidget {
@@ -101,11 +102,21 @@ class _UsagePageState extends ConsumerState<UsagePage> {
                                 DateTime.parse('${row.label}T00:00:00Z'):
                                     row.read
                           },
-                          footer: report.when(
-                            loading: () => const SizedBox(height: 8),
-                            error: (_, __) => const SizedBox.shrink(),
-                            data: (value) => ReadingReportCard(report: value),
-                          ),
+                          footer: Column(children: [
+                            ref
+                                .watch(readingGoalProgressProvider(account))
+                                .when(
+                                  loading: () => const SizedBox(height: 8),
+                                  error: (_, __) => const SizedBox.shrink(),
+                                  data: (progress) =>
+                                      ReadingGoalCard(progress: progress),
+                                ),
+                            report.when(
+                              loading: () => const SizedBox(height: 8),
+                              error: (_, __) => const SizedBox.shrink(),
+                              data: (value) => ReadingReportCard(report: value),
+                            ),
+                          ]),
                         )
                       : rows.isEmpty
                           ? Center(child: Text(t.noResultsFound))

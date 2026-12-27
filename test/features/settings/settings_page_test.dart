@@ -10,6 +10,7 @@ import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
 import 'package:reeder/core/router/app_router.dart';
 import 'package:reeder/data/repositories/settings_repository.dart';
+import 'package:reeder/data/services/podcast_chapter_service.dart';
 import 'package:reeder/data/services/storage_cleanup.dart';
 import 'package:reeder/data/services/image_cache_manager.dart';
 import 'package:reeder/features/settings/storage_section.dart';
@@ -29,6 +30,17 @@ import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:reeder/shared/widgets/reeder_dialog.dart';
 import 'package:reeder/shared/widgets/reeder_slider.dart';
 import 'package:reeder/shared/widgets/reeder_switch.dart';
+
+class _Chapters extends Fake implements PodcastChapterService {
+  int clears = 0;
+  bool fail = false;
+
+  @override
+  Future<void> clearAll() async {
+    if (fail) throw StateError('Cannot clear chapter cache');
+    clears++;
+  }
+}
 
 class _Images implements ReederImageCacheManager {
   int clears = 0;
@@ -81,6 +93,7 @@ void main() {
   late _CountingSettings repository;
   late _TestAuth auth;
   late _Images images;
+  late _Chapters chapters;
 
   setUp(() async {
     await AppDatabase.initializeForTesting();
@@ -89,7 +102,9 @@ void main() {
     repository = _CountingSettings();
     auth = _TestAuth();
     images = _Images();
+    chapters = _Chapters();
     container = ProviderContainer(overrides: [
+      podcastChapterServiceProvider.overrideWithValue(chapters),
       clearExportsProvider
           .overrideWithValue((all) async => expect(all, isTrue)),
       reederImageCacheManagerProvider.overrideWithValue(images),
@@ -517,6 +532,35 @@ void main() {
     expect(find.byType(DataSettingsPage), findsOneWidget);
     expect(auth.clears, 1);
     expect(images.clears, 1);
+    expect(chapters.clears, 1);
+    expect(await db.select(db.feeds).get(), isEmpty);
+  });
+
+  testWidgets('failed local cleanup leaves account data available for retry',
+      (tester) async {
+    final l10n = await showSettings(tester);
+    final db = AppDatabase.instance;
+    await db.into(db.feeds).insert(FeedsCompanion.insert(
+        title: 'Local',
+        feedUrl: 'https://example.test/rss',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now()));
+    chapters.fail = true;
+    await tap(tester, l10n.dataAndStorage);
+    await tester.scrollUntilVisible(find.text(l10n.clearAllData), 300);
+    await tap(tester, l10n.clearAllData);
+    await tap(tester, l10n.clearAll);
+    await tester.pumpAndSettle();
+    expect(await db.select(db.feeds).get(), hasLength(1));
+    expect(auth.clears, 0);
+    expect(find.text(l10n.dataCleared), findsNothing);
+    chapters.fail = false;
+    await tap(tester, l10n.clearAllData);
+    await tap(tester, l10n.clearAll);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    BackgroundRefreshService.dispose();
+    expect(auth.clears, 1);
     expect(await db.select(db.feeds).get(), isEmpty);
   });
 

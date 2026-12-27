@@ -92,6 +92,16 @@ void main() {
   });
 
   group('initializeBuiltInTags', () {
+    test('getLaterTag never resolves a custom tag named Later', () async {
+      final custom = await tagRepository.createTag(name: 'Later', accountId: 1);
+      expect(await tagRepository.getLaterTag(accountId: 1), isNull);
+      await tagRepository.initializeBuiltInTags();
+      final later = (await tagRepository.getLaterTag(accountId: 1))!;
+      expect(later.id, isNot(custom.id));
+      expect(later.isBuiltIn, isTrue);
+      expect(later.accountId, isNull);
+    });
+
     test('should create built-in tags when none exist', () async {
       await tagRepository.initializeBuiltInTags();
 

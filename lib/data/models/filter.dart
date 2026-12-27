@@ -14,7 +14,8 @@ class Filters extends Table {
   TextColumn get name => text()();
   IntColumn get accountId => integer().nullable()();
   TextColumn get savedSearch => text().nullable()();
-  /// JSON-encoded List<String> of include keywords.
+  /// JSON-encoded List<String> of include keywords, or an envelope object
+  /// carrying `matchMode: all` (see `encodeFilterIncludeKeywords`).
   TextColumn get includeKeywords => text().withDefault(const Constant('[]'))();
   /// JSON-encoded List<String> of exclude keywords.
   TextColumn get excludeKeywords => text().withDefault(const Constant('[]'))();

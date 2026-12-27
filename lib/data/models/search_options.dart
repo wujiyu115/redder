@@ -16,19 +16,50 @@ class SavedSearch {
         'unread': options.unread,
       });
 
+  bool get isValid =>
+      query.trim().isNotEmpty && options.days >= SearchOptions.thisWeek;
+
   factory SavedSearch.decode(String value) {
-    final data = jsonDecode(value) as Map<String, dynamic>;
-    return SavedSearch(
-        data['query'] as String,
-        SearchOptions(
-            field: SearchField.values.byName(data['field'] as String),
-            feedId: data['feed'] as int?,
-            folderId: data['folder'] as int?,
-            tagId: data['tag'] as int?,
-            days: data['days'] as int,
-            starred: data['starred'] as bool,
-            unread: data['unread'] as bool));
+    final Object? data;
+    try {
+      data = jsonDecode(value);
+    } on FormatException {
+      throw const InvalidSavedSearch();
+    }
+    if (data
+        case {
+          'query': String query,
+          'field': String field,
+          'feed': int? feed,
+          'folder': int? folder,
+          'tag': int? tag,
+          'days': int days,
+          'starred': bool starred,
+          'unread': bool unread,
+        }) {
+      final searchField =
+          SearchField.values.where((f) => f.name == field).firstOrNull;
+      if (searchField != null) {
+        final search = SavedSearch(
+            query,
+            SearchOptions(
+              field: searchField,
+              feedId: feed,
+              folderId: folder,
+              tagId: tag,
+              days: days,
+              starred: starred,
+              unread: unread,
+            ));
+        if (search.isValid) return search;
+      }
+    }
+    throw const InvalidSavedSearch();
   }
+}
+
+class InvalidSavedSearch extends FormatException {
+  const InvalidSavedSearch() : super('Invalid saved search');
 }
 
 enum SearchField { all, title, summary, content }

@@ -10,6 +10,7 @@ import '../../shared/widgets/reeder_button.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
+import '../podcast_player/mixed_queue_page.dart';
 import 'narration_queue.dart';
 
 final narrationQueueItemsProvider =
@@ -43,6 +44,7 @@ class NarrationQueuePage extends ConsumerWidget {
         showBackButton: true,
         onBack: () => context.pop(),
         actions: [
+          const MixedQueueButton(),
           if (queue.valueOrNull?.isNotEmpty == true)
             ReederButton.icon(
               icon: const Icon(CupertinoIcons.trash),

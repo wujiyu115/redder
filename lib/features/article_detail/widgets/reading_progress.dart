@@ -203,6 +203,11 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
     if (oldWidget.finding != widget.finding || widget.followSpeech) {
       _reflow = null;
     }
+    if (!oldWidget.finding && widget.finding) {
+      // The marked document's anchor owns scrolling while its HTML reloads.
+      _stableOffset = _stableMaxExtent = null;
+      _collapsedOffset = _collapsedMaxExtent = null;
+    }
     if (oldWidget.readerView != widget.readerView) {
       _attempts = 0;
       _reflow = null;
@@ -426,7 +431,8 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
   bool _onScroll(ScrollNotification event) {
     if (event.depth != 0) return false;
     final metrics = event.metrics;
-    if (metrics.maxScrollExtent > 0 &&
+    if (!widget.finding &&
+        metrics.maxScrollExtent > 0 &&
         metrics.maxScrollExtent.isFinite &&
         metrics.pixels > 0) {
       _stableOffset = metrics.pixels;
@@ -470,18 +476,20 @@ class ReadingProgressState extends ConsumerState<ReadingProgress>
           if (event.depth == 0) {
             final metrics = event.metrics;
             _updateFraction(metrics, layoutOnly: true);
-            if (!_userScroll &&
+            final canRestore = !_userScroll && !widget.finding;
+            if (canRestore &&
                 metrics.maxScrollExtent <= 0 &&
                 _stableOffset != null) {
               _collapsedOffset ??= _stableOffset;
               _collapsedMaxExtent ??= _stableMaxExtent;
-            } else if (!_userScroll &&
+            } else if (canRestore &&
                 metrics.maxScrollExtent > 0 &&
                 _collapsedOffset != null) {
               final savedOffset = _collapsedOffset!;
               final savedMax = _collapsedMaxExtent ?? 0;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted ||
+                    widget.finding ||
                     _userScroll ||
                     _collapsedOffset != savedOffset ||
                     !widget.controller.hasClients) {

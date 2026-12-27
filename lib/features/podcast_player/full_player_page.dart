@@ -18,6 +18,7 @@ import '../excerpts/article_selection.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import 'sleep_timer_button.dart';
+import 'chapter_strings.dart';
 
 /// Full-screen podcast player page.
 ///
@@ -360,17 +361,38 @@ class _FullPlayerPageState extends ConsumerState<FullPlayerPage> {
             if (_showChapters)
               Consumer(
                 builder: (context, ref, _) {
-                  final currentIndex = ref.watch(podcastControllerProvider
-                      .select((s) => s.currentChapterIndex));
-                  return _ChapterList(
-                    chapters: chapters,
-                    currentIndex: currentIndex,
-                    onChapterTap: (index) {
-                      ref
-                          .read(podcastControllerProvider.notifier)
-                          .seekToChapter(index);
-                    },
-                    theme: theme,
+                  final state = ref.watch(podcastControllerProvider.select(
+                      (s) => (s.currentChapterIndex, s.selectedChapters)));
+                  final selected = state.$2;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (selected.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: ReederButton.text(
+                            label: PodcastChapterStrings.of(context)
+                                .playSelected(selected.length),
+                            onPressed: () => ref
+                                .read(podcastControllerProvider.notifier)
+                                .playSelectedChapters(),
+                          ),
+                        ),
+                      _ChapterList(
+                        chapters: chapters,
+                        currentIndex: state.$1,
+                        selected: selected,
+                        onToggle: (index) => ref
+                            .read(podcastControllerProvider.notifier)
+                            .toggleChapterSelected(index),
+                        onChapterTap: (index) {
+                          ref
+                              .read(podcastControllerProvider.notifier)
+                              .seekToChapter(index);
+                        },
+                        theme: theme,
+                      ),
+                    ],
                   );
                 },
               ),
@@ -618,12 +640,16 @@ class _TransportControls extends StatelessWidget {
 class _ChapterList extends StatelessWidget {
   final List<PodcastChapter> chapters;
   final int? currentIndex;
+  final Set<int> selected;
+  final void Function(int) onToggle;
   final void Function(int) onChapterTap;
   final ReederThemeData theme;
 
   const _ChapterList({
     required this.chapters,
     this.currentIndex,
+    required this.selected,
+    required this.onToggle,
     required this.onChapterTap,
     required this.theme,
   });
@@ -694,6 +720,32 @@ class _ChapterList extends StatelessWidget {
                       _formatDuration(chapters[i].startTime),
                       style: theme.typography.caption.copyWith(
                         color: theme.tertiaryTextColor,
+                      ),
+                    ),
+
+                    // Select for partial playback
+                    const SizedBox(width: AppDimensions.spacingS),
+                    Semantics(
+                      button: true,
+                      checked: selected.contains(i),
+                      label: PodcastChapterStrings.of(context)
+                          .selectChapterNamed(chapters[i].title),
+                      child: GestureDetector(
+                        onTap: () => onToggle(i),
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding:
+                              const EdgeInsets.all(AppDimensions.spacingXS),
+                          child: Icon(
+                            selected.contains(i)
+                                ? CupertinoIcons.check_mark_circled_solid
+                                : CupertinoIcons.circle,
+                            size: 22,
+                            color: selected.contains(i)
+                                ? theme.accentColor
+                                : theme.tertiaryTextColor,
+                          ),
+                        ),
                       ),
                     ),
                   ],

@@ -30,6 +30,7 @@ import '../../shared/widgets/shimmer_loading.dart';
 import 'filter_action_providers.dart';
 import 'filter_action_strings.dart';
 import 'filter_controller.dart';
+import 'filter_editor_strings.dart';
 
 /// Page for creating or editing a content filter.
 ///
@@ -62,22 +63,37 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
 
   List<String> _includeKeywords = [];
   List<String> _excludeKeywords = [];
+  FilterMatchMode _matchMode = FilterMatchMode.any;
   Set<String> _selectedMediaTypes = {};
   Set<String> _selectedFeedTypes = {};
   bool _matchWholeWord = false;
   bool _isLoading = true;
+  bool _unavailable = false;
   SearchOptions? _searchOptions;
+  bool _repairingSearch = false;
   bool _isSaving = false;
   bool _actionsEnabled = false;
   bool _addToLater = false;
   Set<int> _selectedActionTagIds = {};
   List<Tag> _actionTags = [];
   int? _actionAccountId;
-  FilterActionPreview? _actionPreview;
-  bool _actionPreviewLoading = false;
-  bool _actionPreviewFailed = false;
+  bool _accountResolved = false;
+  FilterActionPreview? _preview;
+  bool _previewLoading = false;
+  bool _previewFailed = false;
+  int _previewRequest = 0;
 
   bool get _isEditing => widget.filterId != null;
+  SavedSearch? get _draftSearch => _searchOptions == null
+      ? null
+      : SavedSearch(_includeKeywordController.text.trim(), _searchOptions!);
+  bool get _canUseDraft =>
+      !_isLoading && !_unavailable && (_draftSearch?.isValid ?? true);
+
+  bool get _sameAccount =>
+      mounted &&
+      !_unavailable &&
+      ref.read(accountSwitchProvider) == _actionAccountId;
 
   @override
   void initState() {
@@ -87,44 +103,75 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
       _includeKeywordController.text = widget.search!.query;
       _searchOptions = widget.search!.options;
     }
-    if (_isEditing) {
-      _loadFilter();
-    } else {
+    _loadFilter();
+  }
+
+  void _showUnavailable() {
+    setState(() {
+      _clearPreview();
+      _unavailable = true;
       _isLoading = false;
-    }
+    });
   }
 
   Future<void> _loadFilter() async {
-    final filter = await ref.read(filterByIdProvider(widget.filterId!).future);
-    if (filter == null || !mounted) return;
-    final accountId = await ref.read(accountSwitchProvider.notifier).resolve();
-    final actionService = ref.read(filterActionServiceProvider);
-    final actionConfig = await actionService.loadConfig(
-      accountId: accountId,
-      filterId: widget.filterId!,
-    );
-    final actionTags = await actionService.listSelectableTags(accountId);
-    if (!mounted) return;
-    setState(() {
-      _nameController.text = filter.name;
-      if (filter.savedSearch != null) {
-        final saved = SavedSearch.decode(filter.savedSearch!);
-        _includeKeywordController.text = saved.query;
-        _searchOptions = saved.options;
+    try {
+      _actionAccountId =
+          await ref.read(accountSwitchProvider.notifier).resolve();
+      if (!mounted) return;
+      _accountResolved = true;
+      if (!_sameAccount) return _showUnavailable();
+      final id = widget.filterId;
+      if (id == null) {
+        setState(() => _isLoading = false);
+        return;
       }
-      _includeKeywords = List.from(filter.includeKeywordsList);
-      _excludeKeywords = List.from(filter.excludeKeywordsList);
-      _selectedMediaTypes = Set.from(filter.mediaTypesList);
-      _selectedFeedTypes = Set.from(filter.feedTypesList);
-      _matchWholeWord = filter.matchWholeWord;
-      _actionAccountId = accountId;
-      _actionsEnabled = actionConfig.enabled;
-      _addToLater = actionConfig.addToLater;
-      _selectedActionTagIds = actionConfig.tagIds.toSet();
-      _actionTags = actionTags;
-      _isLoading = false;
-    });
-    unawaited(_loadActionPreview());
+      final filter = await ref.read(filterByIdProvider(id).future);
+      if (!mounted) return;
+      if (!_sameAccount ||
+          filter == null ||
+          filter.accountId != _actionAccountId) {
+        return _showUnavailable();
+      }
+      final actionService = ref.read(filterActionServiceProvider);
+      final actionConfig = await actionService.loadConfig(
+        accountId: _actionAccountId,
+        filterId: id,
+      );
+      if (!_sameAccount) return;
+      final actionTags =
+          await actionService.listSelectableTags(_actionAccountId);
+      if (!_sameAccount) return;
+      setState(() {
+        _nameController.text = filter.name;
+        if (filter.savedSearch != null) {
+          try {
+            final saved = SavedSearch.decode(filter.savedSearch!);
+            _includeKeywordController.text = saved.query;
+            _searchOptions = saved.options;
+          } on InvalidSavedSearch {
+            // Keep the search form open. An empty keyword filter matches every row.
+            _repairingSearch = true;
+            _includeKeywordController.clear();
+            _searchOptions = const SearchOptions();
+          }
+        }
+        _includeKeywords = List.from(filter.includeKeywordsList);
+        _excludeKeywords = List.from(filter.excludeKeywordsList);
+        _matchMode = filter.matchMode;
+        _selectedMediaTypes = Set.from(filter.mediaTypesList);
+        _selectedFeedTypes = Set.from(filter.feedTypesList);
+        _matchWholeWord = filter.matchWholeWord;
+        _actionsEnabled = actionConfig.enabled;
+        _addToLater = actionConfig.addToLater;
+        _selectedActionTagIds = actionConfig.tagIds.toSet();
+        _actionTags = actionTags;
+        _isLoading = false;
+      });
+      unawaited(_loadPreview());
+    } catch (_) {
+      if (mounted) _showUnavailable();
+    }
   }
 
   @override
@@ -138,8 +185,14 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   @override
   Widget build(BuildContext context) {
     final theme = ReederTheme.of(context);
-    ref.listen(accountSwitchProvider, (_, __) {
-      if (ModalRoute.of(context)?.isCurrent == true) context.pop();
+    ref.listen(accountSwitchProvider, (previous, next) {
+      if (!_accountResolved && previous == null) return;
+      if (next == _actionAccountId || _unavailable) return;
+      _showUnavailable();
+      if (ModalRoute.of(context)?.isCurrent == true &&
+          GoRouter.maybeOf(context)?.canPop() == true) {
+        context.pop();
+      }
     });
     final l10n = AppLocalizations.of(context)!;
 
@@ -151,15 +204,21 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
         actions: [
           ReederButton.text(
             label: l10n.save,
-            onPressed: _isSaving ? null : _saveFilter,
+            disabled: _isSaving || !_canUseDraft,
+            onPressed: _saveFilter,
           ),
         ],
       ),
-      body: _isLoading ? const ShimmerLoading() : _buildForm(theme, l10n),
+      body: _unavailable
+          ? Center(child: Text(FilterEditorStrings.of(context).unavailable))
+          : _isLoading
+              ? const ShimmerLoading()
+              : _buildForm(theme, l10n),
     );
   }
 
   Widget _buildForm(ReederThemeData theme, AppLocalizations l10n) {
+    final editorStrings = FilterEditorStrings.of(context);
     return ListView(
       padding: const EdgeInsets.symmetric(
         vertical: AppDimensions.spacing,
@@ -179,12 +238,20 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
 
         if (_searchOptions != null) ...[
           ReederSectionHeader(title: l10n.search),
+          if (_repairingSearch && !_canUseDraft)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.listItemPaddingH),
+              child: Text(editorStrings.invalidSearch,
+                  style: theme.typography.body),
+            ),
           Padding(
               padding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.listItemPaddingH),
               child: ReederTextField(
                   controller: _includeKeywordController,
-                  placeholder: l10n.searchArticles)),
+                  placeholder: l10n.searchArticles,
+                  onChanged: (_) => setState(_clearPreview))),
           ReederListTile(
               title: l10n.searchFilters,
               showDisclosure: true,
@@ -194,7 +261,10 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
                     _searchOptions!,
                     ref.read(sourceListControllerProvider).valueOrNull);
                 if (mounted && options != null) {
-                  setState(() => _searchOptions = options);
+                  setState(() {
+                    _searchOptions = options;
+                    _clearPreview();
+                  });
                 }
               }),
         ] else ...[
@@ -216,10 +286,16 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
             controller: _includeKeywordController,
             keywords: _includeKeywords,
             onAdd: (keyword) {
-              setState(() => _includeKeywords.add(keyword));
+              setState(() {
+                _includeKeywords.add(keyword);
+                _clearPreview();
+              });
             },
             onRemove: (index) {
-              setState(() => _includeKeywords.removeAt(index));
+              setState(() {
+                _includeKeywords.removeAt(index);
+                _clearPreview();
+              });
             },
             theme: theme,
             l10n: l10n,
@@ -243,10 +319,16 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
             controller: _excludeKeywordController,
             keywords: _excludeKeywords,
             onAdd: (keyword) {
-              setState(() => _excludeKeywords.add(keyword));
+              setState(() {
+                _excludeKeywords.add(keyword);
+                _clearPreview();
+              });
             },
             onRemove: (index) {
-              setState(() => _excludeKeywords.removeAt(index));
+              setState(() {
+                _excludeKeywords.removeAt(index);
+                _clearPreview();
+              });
             },
             theme: theme,
             l10n: l10n,
@@ -277,6 +359,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
                 } else {
                   _selectedMediaTypes.add(value);
                 }
+                _clearPreview();
               });
             },
             theme: theme,
@@ -307,6 +390,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
                 } else {
                   _selectedFeedTypes.add(value);
                 }
+                _clearPreview();
               });
             },
             theme: theme,
@@ -314,6 +398,45 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
 
           // ─── Options ──────────────────────────────────────
           ReederSectionHeader(title: l10n.options),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+              vertical: AppDimensions.spacingS,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  editorStrings.matchModeTitle,
+                  style: theme.typography.body.copyWith(
+                    color: theme.primaryTextColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  editorStrings.matchModeDescription,
+                  style: theme.typography.caption.copyWith(
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          _buildChipGroup(
+            options: FilterMatchMode.values.map((m) => m.name).toList(),
+            labels: [editorStrings.matchAnyLabel, editorStrings.matchAllLabel],
+            selected: {_matchMode.name},
+            onToggle: (value) {
+              setState(() {
+                _matchMode = value == FilterMatchMode.all.name
+                    ? FilterMatchMode.all
+                    : FilterMatchMode.any;
+                _clearPreview();
+              });
+            },
+            theme: theme,
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: AppDimensions.listItemPaddingH,
@@ -344,13 +467,19 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
                 ReederSwitch(
                   value: _matchWholeWord,
                   onChanged: (value) {
-                    setState(() => _matchWholeWord = value);
+                    setState(() {
+                      _matchWholeWord = value;
+                      _clearPreview();
+                    });
                   },
                 ),
               ],
             ),
           ),
         ],
+
+        // ─── Match Preview (before saving) ────────────────
+        _buildPreviewSection(theme),
 
         // ─── Auto Actions (saved filters only) ────────────
         if (_isEditing) _buildActionSection(theme),
@@ -473,15 +602,13 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
   }
 
   Filter _draftFilter() {
-    final query = _includeKeywordController.text.trim();
-    final search =
-        _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
     return Filter(
       id: widget.filterId ?? 0,
       name: _nameController.text.trim(),
       accountId: _actionAccountId,
-      savedSearch: search?.encode(),
-      includeKeywords: jsonEncode(_includeKeywords),
+      savedSearch: _draftSearch?.encode(),
+      includeKeywords:
+          encodeFilterIncludeKeywords(_includeKeywords, _matchMode),
       excludeKeywords: jsonEncode(_excludeKeywords),
       mediaTypes: jsonEncode(_selectedMediaTypes.toList()),
       feedTypes: jsonEncode(_selectedFeedTypes.toList()),
@@ -492,26 +619,104 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
     );
   }
 
-  Future<void> _loadActionPreview() async {
-    if (!mounted) return;
+  /// Drops any shown preview because the draft rules changed.
+  void _clearPreview() {
+    _previewRequest++;
+    _preview = null;
+    _previewFailed = false;
+  }
+
+  Future<void> _loadPreview() async {
+    if (!_sameAccount || !_canUseDraft || _previewLoading) return;
+    final request = ++_previewRequest;
+    final criteria = _draftFilter();
     setState(() {
-      _actionPreviewLoading = true;
-      _actionPreviewFailed = false;
+      _previewLoading = true;
+      _previewFailed = false;
     });
     try {
       final preview =
           await ref.read(filterActionServiceProvider).previewMatches(
                 accountId: _actionAccountId,
-                criteria: _draftFilter(),
+                criteria: criteria,
               );
-      if (!mounted) return;
-      setState(() => _actionPreview = preview);
+      if (!_sameAccount || request != _previewRequest) return;
+      setState(() => _preview = preview);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _actionPreviewFailed = true);
+      if (!mounted || request != _previewRequest) return;
+      setState(() => _previewFailed = true);
     } finally {
-      if (mounted) setState(() => _actionPreviewLoading = false);
+      if (mounted) setState(() => _previewLoading = false);
     }
+  }
+
+  Widget _buildPreviewSection(ReederThemeData theme) {
+    final strings = FilterEditorStrings.of(context);
+    final captionStyle =
+        theme.typography.caption.copyWith(color: theme.secondaryTextColor);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ReederSectionHeader(title: strings.previewSectionTitle),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.listItemPaddingH,
+          ),
+          child: Text(strings.previewDescription, style: captionStyle),
+        ),
+        const SizedBox(height: AppDimensions.spacingS),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppDimensions.listItemPaddingH,
+          ),
+          child: Row(
+            children: [
+              ReederButton.text(
+                label: strings.previewButton,
+                disabled: _previewLoading || !_canUseDraft,
+                onPressed: _loadPreview,
+              ),
+              const SizedBox(width: AppDimensions.spacingM),
+              if (_previewLoading)
+                Flexible(
+                    child: Text(strings.previewLoading, style: captionStyle)),
+            ],
+          ),
+        ),
+        if (_previewFailed)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Text(strings.previewError, style: captionStyle),
+          )
+        else if (_preview != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.listItemPaddingH,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppDimensions.spacingS),
+                Text(
+                  strings.previewCount(_preview!.matchCount),
+                  style: captionStyle,
+                ),
+                if (_preview!.sampleTitles.isEmpty)
+                  Text(strings.noMatches, style: captionStyle)
+                else ...[
+                  const SizedBox(height: AppDimensions.spacingXS),
+                  Text(strings.previewSamples, style: captionStyle),
+                  for (final title in _preview!.sampleTitles)
+                    Text('• $title', style: captionStyle),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _buildActionSection(ReederThemeData theme) {
@@ -613,70 +818,15 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
             ),
           ),
         const SizedBox(height: AppDimensions.spacingM),
-        Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.listItemPaddingH,
-          ),
-          child: Row(
-            children: [
-              ReederButton.text(
-                label: strings.previewButton,
-                disabled: _actionPreviewLoading,
-                onPressed: _loadActionPreview,
-              ),
-              const SizedBox(width: AppDimensions.spacingM),
-              if (_actionPreviewLoading)
-                Text(strings.previewLoading, style: captionStyle),
-            ],
-          ),
-        ),
-        if (_actionPreviewFailed)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.listItemPaddingH,
-            ),
-            child: Text(strings.previewError, style: captionStyle),
-          )
-        else if (_actionPreview != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppDimensions.listItemPaddingH,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: AppDimensions.spacingS),
-                Text(
-                  strings.previewCount(_actionPreview!.matchCount),
-                  style: captionStyle,
-                ),
-                if (_actionPreview!.sampleTitles.isEmpty)
-                  Text(strings.noMatches, style: captionStyle)
-                else ...[
-                  const SizedBox(height: AppDimensions.spacingXS),
-                  Text(strings.previewSamples, style: captionStyle),
-                  for (final title in _actionPreview!.sampleTitles)
-                    Text('• $title', style: captionStyle),
-                ],
-                const SizedBox(height: AppDimensions.spacingXS),
-                Text(strings.saveHint, style: captionStyle),
-              ],
-            ),
-          ),
       ],
     );
   }
 
   /// Saves the filter (create or update).
   Future<void> _saveFilter() async {
+    if (!_sameAccount || !_canUseDraft || _isSaving) return;
     final l10n = AppLocalizations.of(context)!;
-    final query = _includeKeywordController.text.trim();
-    if (_searchOptions != null && query.isEmpty) {
-      _showError(l10n.searchArticles);
-      return;
-    }
-    final search =
-        _searchOptions == null ? null : SavedSearch(query, _searchOptions!);
+    final search = _draftSearch;
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       _showError(l10n.pleaseEnterFilterName);
@@ -694,15 +844,15 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           search: search,
           name: name,
           includeKeywords: _includeKeywords,
+          matchMode: _matchMode,
           excludeKeywords: _excludeKeywords,
           mediaTypes: _selectedMediaTypes.toList(),
           feedTypes: _selectedFeedTypes.toList(),
           matchWholeWord: _matchWholeWord,
         );
-        final accountId = _actionAccountId ??
-            await ref.read(accountSwitchProvider.notifier).resolve();
+        if (!_sameAccount) return;
         await ref.read(filterActionServiceProvider).saveConfig(
-              accountId: accountId,
+              accountId: _actionAccountId,
               filterId: widget.filterId!,
               enabled: _actionsEnabled,
               tagIds: _selectedActionTagIds.toList(),
@@ -713,6 +863,7 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
           search: search,
           name: name,
           includeKeywords: _includeKeywords,
+          matchMode: _matchMode,
           excludeKeywords: _excludeKeywords,
           mediaTypes: _selectedMediaTypes.toList(),
           feedTypes: _selectedFeedTypes.toList(),
@@ -720,9 +871,9 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
         );
       }
 
-      if (mounted) context.pop(true);
+      if (mounted && _sameAccount) context.pop(true);
     } catch (e) {
-      _showError(l10n.failedToSaveFilter(e.toString()));
+      if (_sameAccount) _showError(l10n.failedToSaveFilter(e.toString()));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -745,13 +896,13 @@ class _FilterEditorPageState extends ConsumerState<FilterEditorPage> {
             label: l10n.delete,
             isDestructive: true,
             onPressed: () async {
+              if (!_sameAccount) return;
               // ReederDialog dismisses itself after invoking the action.
               final navigator = Navigator.of(context);
               await ref
                   .read(filtersProvider.notifier)
                   .deleteFilter(widget.filterId!);
-              if (!mounted) return;
-              navigator.pop(true);
+              if (_sameAccount) navigator.pop(true);
             },
           ),
         ],

@@ -13,6 +13,7 @@ import '../../data/models/filter_matcher.dart';
 import '../../data/repositories/article_repository.dart';
 import '../../data/repositories/feed_repository.dart';
 import '../../data/repositories/tag_repository.dart';
+import '../../data/services/article_duplicates.dart';
 import '../../data/services/article_mutes.dart';
 import '../../data/services/feed_refresh_service.dart';
 import '../../data/services/sync/sync_bridge.dart';
@@ -21,6 +22,8 @@ import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../filter/filter_action_providers.dart';
 import '../source_list/source_list_controller.dart';
+import 'article_highlights.dart';
+import 'article_sources.dart';
 import 'grouped_items.dart';
 import 'scroll_read_buffer.dart';
 
@@ -58,7 +61,9 @@ final articleListControllerProvider = StateNotifierProvider.family<
     ref.onDispose(() => changes?.cancel());
     ref.onCancel(() {
       unawaited(controller._flushScrollReads());
-      if (importing || controller._hasHiddenReads || controller.updateCount > 0) {
+      final hadRetained = controller.leaveList();
+      if (importing || controller._hasHiddenReads || controller.updateCount > 0 ||
+          hadRetained) {
         ref.invalidateSelf();
       } else if (AppDatabase.isInitialized) {
         final db = AppDatabase.instance;
@@ -115,6 +120,7 @@ class ArticleListController
   FeedItem? _filterCursor;
   bool _filterExhausted = false;
   int? _filterCacheId;
+  Future<void> _filterScan = Future<void>.value();
 
   /// How many raw rows one scan step pulls.
   static const int _filterScanStep = 200;
@@ -184,8 +190,97 @@ class ArticleListController
   final _opened = <int>{};
   final pendingRemoval = <int>{};
 
+  /// Article currently open in the reader; kept in this list until we leave it.
+  int? _currentId;
+  FeedItem? _retainedItem;
+  bool _retainedPinned = false;
+
   // Next replaces the detail route. Collect visits until the final pop.
-  void openedArticle(int id) => _opened.add(id);
+  void openedArticle(int id) {
+    _opened.add(id);
+    _currentId = id;
+    final item = state.valueOrNull?.items.where((row) => row.id == id).firstOrNull;
+    if (item != null) {
+      _retainedItem = item;
+      _retainedPinned = false;
+    } else if (_retainedItem?.id != id) {
+      _retainedItem = null;
+      _retainedPinned = false;
+    }
+  }
+
+  /// Leaving the list drops the retained row and lets the next visit reload.
+  bool leaveList() {
+    final hadRetained = _currentId != null && _retainedItem != null;
+    _currentId = null;
+    _retainedItem = null;
+    _retainedPinned = false;
+    return hadRetained;
+  }
+
+  Future<void> toggleDuplicateGroup(int groupId) async {
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final folded = {...current.foldedGroups};
+    final collapse = folded.add(groupId);
+    if (!collapse) folded.remove(groupId);
+    state = AsyncData(current.withFolded(folded));
+    try {
+      await DuplicateFoldStore.setFolded(_accountId, groupId, folded: collapse);
+    } catch (e, st) {
+      _log.error('Failed to persist duplicate fold', error: e, stackTrace: st);
+      if (mounted) state = AsyncData(current.withFolded(current.foldedGroups));
+    }
+  }
+
+  List<FeedItem> _insertOrdered(List<FeedItem> items, FeedItem item) {
+    final oldest = _ref.read(sortOrderProvider) == SortOrder.oldest;
+    final ascendingId = oldest || timelineId.startsWith('tag_');
+    int compare(FeedItem a, FeedItem b) {
+      final byDate = oldest
+          ? a.publishedAt.compareTo(b.publishedAt)
+          : b.publishedAt.compareTo(a.publishedAt);
+      if (byDate != 0) return byDate;
+      return ascendingId ? a.id.compareTo(b.id) : b.id.compareTo(a.id);
+    }
+    final index = items.indexWhere((row) => compare(item, row) < 0);
+    return [...items.take(index < 0 ? items.length : index), item,
+      ...items.skip(index < 0 ? items.length : index)];
+  }
+
+  /// Reinserts the opened article after a reload excluded it (hide-read,
+  /// unstarred favorites) so the visible list does not jump while reading.
+  Future<List<FeedItem>> _withRetained(
+      List<FeedItem> items, int generation) async {
+    final id = _currentId;
+    final cached = _retainedItem;
+    if (id == null || cached == null) return items;
+    if (items.any((row) => row.id == id)) {
+      _retainedPinned = false;
+      return items;
+    }
+    try {
+      final row = await _articleRepo.getArticleById(id);
+      if (!mounted || generation != _loadGeneration) return items;
+      if (row == null || row.accountId != cached.accountId) return items;
+      final item = row.content == null
+          ? row
+          : row.copyWith(content: const Value(null));
+      _retainedItem = item;
+      _retainedPinned = true;
+      return _insertOrdered(items, item);
+    } catch (e, st) {
+      _log.error('Failed to retain current article', error: e, stackTrace: st);
+      return items;
+    }
+  }
+
+  void _rememberRetained(ArticleListState next) {
+    final id = _currentId;
+    if (id == null) return;
+    final item = next.items.where((row) => row.id == id).firstOrNull;
+    if (item != null) _retainedItem = item;
+  }
 
   Future<void> finishReading() async {
     if (!mounted || _opened.isEmpty || !hasItems) return;
@@ -217,6 +312,19 @@ class ArticleListController
         if (!mounted || generation != _loadGeneration) return;
         for (final row in rows) {
           updated[row.id] = row;
+        }
+      }
+      final currentId = _currentId;
+      if (currentId != null && ids.contains(currentId) && !updated.containsKey(currentId)) {
+        final row = await _articleRepo.getArticleById(currentId);
+        if (!mounted || generation != _loadGeneration) return;
+        final cached = _retainedItem;
+        if (row != null && (cached == null || row.accountId == cached.accountId)) {
+          final item = row.content == null
+              ? row
+              : row.copyWith(content: const Value(null));
+          updated[currentId] = item;
+          _retainedItem = item;
         }
       }
       final current = state.requireValue;
@@ -252,9 +360,11 @@ class ArticleListController
   void _publish(ArticleListState next) {
     if (!next.hasMore && pendingRemoval.isNotEmpty && next.items.every((row) => row.isRead)) {
       next = ArticleListState(items: const [], feedTitles: next.feedTitles,
-          feedIcons: next.feedIcons, hasMore: false);
+          feedIcons: next.feedIcons, feedFolders: next.feedFolders,
+          foldedGroups: next.foldedGroups, hasMore: false);
       pendingRemoval.clear();
     }
+    _rememberRetained(next);
     state = AsyncData(next);
   }
 
@@ -279,10 +389,12 @@ class ArticleListController
     if (fresh.isEmpty) return;
 
     final freshIds = fresh.toSet();
-    state = AsyncData(current.withUpdates({
+    final next = current.withUpdates({
       for (final item in current.items)
         if (freshIds.contains(item.id)) item.id: item.copyWith(isRead: true),
-    }));
+    });
+    _rememberRetained(next);
+    state = AsyncData(next);
 
     _scrollReadBuffer.enqueue(fresh);
     _scrollReadTimer?.cancel();
@@ -363,7 +475,10 @@ class ArticleListController
         accountId: accountId,
         generation: generation,
       );
-      final feedMeta = await _loadFeedMetadata(items, accountId);
+      final hasMore = items.length >= _pageSize;
+      final folded = await DuplicateFoldStore.list(accountId);
+      final visibleItems = await _withRetained(items, generation);
+      final feedMeta = await _loadFeedMetadata(visibleItems, accountId);
       if (!mounted || generation != _loadGeneration) return;
       _accountId = accountId;
       _lastId = newest;
@@ -373,10 +488,12 @@ class ArticleListController
       pendingRemoval.clear();
       window = Object();
       state = AsyncValue.data(ArticleListState(
-        items: items,
+        items: visibleItems,
         feedTitles: feedMeta.titles,
         feedIcons: feedMeta.icons,
-        hasMore: items.length >= _pageSize,
+        feedFolders: feedMeta.folders,
+        foldedGroups: folded,
+        hasMore: hasMore,
       ));
     } catch (e, st) {
       if (mounted && generation == _loadGeneration) {
@@ -400,8 +517,17 @@ class ArticleListController
     _log.info('loadMore: offset=$offset');
 
     try {
+      var cursor = currentState.items.last;
+      final retained = _retainedItem;
+      if (_retainedPinned && retained != null && cursor.id == retained.id) {
+        // The pinned current row may sit older than the last fetched page;
+        // cursor from the newest natural row so paging cannot skip rows.
+        cursor = currentState.items.length > 1
+            ? currentState.items[currentState.items.length - 2]
+            : cursor;
+      }
       final newItems = await _loadItems(
-        after: currentState.items.last,
+        after: cursor,
         offset: offset,
         limit: limit,
         accountId: accountId,
@@ -411,10 +537,18 @@ class ArticleListController
       if (!mounted || generation != _loadGeneration) return;
       // Rows may have been marked read while the page was being fetched.
       final latest = state.requireValue;
+      var merged = [...latest.items, ...newItems];
+      final cached = _retainedItem;
+      if (_retainedPinned && cached != null) {
+        merged.removeWhere((row) => row.id == cached.id);
+        merged = _insertOrdered(merged, cached);
+      }
       _publish(ArticleListState(
-        items: [...latest.items, ...newItems],
+        items: merged,
         feedTitles: {...latest.feedTitles, ...feedMeta.titles},
         feedIcons: {...latest.feedIcons, ...feedMeta.icons},
+        feedFolders: {...latest.feedFolders, ...feedMeta.folders},
+        foldedGroups: latest.foldedGroups,
         hasMore: newItems.length >= limit,
       ));
     } catch (_) {
@@ -476,20 +610,46 @@ class ArticleListController
         if (next.length < _filterScanStep) break;
       }
     }
+    final sources = ArticleSources(rows);
+    var visible = sources.rows;
+    if (current.foldedGroups.isNotEmpty) {
+      final highlights =
+          await _ref.read(articleHighlightsProvider(_accountId).future);
+      if (!mounted || generation != _loadGeneration) return [];
+      final folders = rows.length == current.items.length
+          ? current.feedFolders
+          : (await _loadFeedMetadata(rows, _accountId)).folders;
+      if (!mounted || generation != _loadGeneration) return [];
+      final visibility = DuplicateVisibility(
+          DuplicateArticleGroups.build(visible, folders),
+          current.foldedGroups,
+          highlights);
+      visible = visible.where(visibility.isVisible).toList();
+    }
     final ordered = grouped
-        ? groupedRows(rows).whereType<GroupedArticle>().map((row) => row.item).toList()
-        : rows;
+        ? groupedRows(visible).whereType<GroupedArticle>().map((row) => row.item).toList()
+        : visible;
     final at = ordered.indexWhere((item) => item.id == anchorId);
+    if (at < 0) return [];
     final range = above ? ordered.take(at) : ordered.skip(at + 1);
     final edge = _recentAsOf == null ? null :
         _ref.read(timelineClockProvider)().subtract(const Duration(hours: 24));
     return [for (final item in range)
-      if (!item.isRead && item.accountId == _accountId &&
-          (edge == null || !item.publishedAt.isBefore(edge))) item.id];
+      if (!item.isRead &&
+          item.accountId == _accountId &&
+          (edge == null || !item.publishedAt.isBefore(edge)))
+        item.id];
   }
 
   Future<bool> markRangeAsRead(List<int> ids, Object expectedWindow) async {
     if (!mounted || window != expectedWindow || ids.isEmpty) return false;
+    if (timelineId.startsWith('filter_')) {
+      // The rule can change while the confirmation dialog is open.
+      final filter = await _filterForAccount(
+          int.parse(timelineId.substring(7)), _accountId);
+      if (!mounted || window != expectedWindow || filter == null) return false;
+      if (filter.savedSearch != null) SavedSearch.decode(filter.savedSearch!);
+    }
     final pending = await _syncBridge.markReadBatch(ids, accountId: _accountId);
     if (mounted) await reload();
     if (mounted) await _ref.read(sourceListControllerProvider.notifier).reload();
@@ -679,6 +839,42 @@ class ArticleListController
     required bool oldestFirst,
     required int generation,
   }) async {
+    final previous = _filterScan;
+    final gate = Completer<void>();
+    _filterScan = gate.future;
+    await previous;
+    try {
+      return await _loadFilterItemsLocked(
+        after: after,
+        insertedAfter: insertedAfter,
+        offset: offset,
+        limit: limit,
+        accountId: accountId,
+        oldestFirst: oldestFirst,
+        generation: generation,
+      );
+    } finally {
+      gate.complete();
+    }
+  }
+
+  Future<Filter?> _filterForAccount(int filterId, int? accountId) async {
+    final db = AppDatabase.instance;
+    final filter = await (db.select(db.filters)
+          ..where((t) => t.id.equals(filterId)))
+        .getSingleOrNull();
+    return filter?.accountId == accountId ? filter : null;
+  }
+
+  Future<List<FeedItem>> _loadFilterItemsLocked({
+    FeedItem? after,
+    int? insertedAfter,
+    required int offset,
+    required int limit,
+    required int? accountId,
+    required bool oldestFirst,
+    required int generation,
+  }) async {
     final filterId = int.tryParse(timelineId.substring(7));
     if (filterId == null) return [];
 
@@ -688,12 +884,11 @@ class ArticleListController
     }
 
     final db = AppDatabase.instance;
-    final filter = await (db.select(db.filters)
-          ..where((t) => t.id.equals(filterId)))
-        .getSingleOrNull();
-    if (!mounted || generation != _loadGeneration || filter == null || filter.accountId != accountId) return [];
-    if (filter.savedSearch != null) {
-      final search = SavedSearch.decode(filter.savedSearch!);
+    final filter = await _filterForAccount(filterId, accountId);
+    if (!mounted || generation != _loadGeneration || filter == null) return [];
+    final savedSearch = filter.savedSearch;
+    if (savedSearch != null) {
+      final search = SavedSearch.decode(savedSearch);
       final mutes = await ArticleMuteStore.rules(accountId);
       final visible = <FeedItem>[];
       var cursor = after;
@@ -772,6 +967,7 @@ class ArticleListController
       List<FeedItem> items, int? accountId) async {
     final titles = <int, String>{};
     final icons = <int, String?>{};
+    final folders = <int, int?>{};
     final feedIds = items.map((i) => i.feedId).toSet();
     // Per-account session cache so pagination doesn't re-fetch feeds already
     // seen. Keyed by accountId because feeds are account-scoped — a
@@ -789,10 +985,11 @@ class ArticleListController
       if (feed != null) {
         titles[feedId] = feed.title;
         icons[feedId] = feed.iconUrl;
+        folders[feedId] = feed.folderId;
       }
     }
 
-    return _FeedMetadata(titles: titles, icons: icons);
+    return _FeedMetadata(titles: titles, icons: icons, folders: folders);
   }
 }
 
@@ -801,6 +998,8 @@ class ArticleListState {
   final List<FeedItem> items;
   final Map<int, String> feedTitles;
   final Map<int, String?> feedIcons;
+  final Map<int, int?> feedFolders;
+  final Set<int> foldedGroups;
   final bool hasMore;
 
   // State-only edits leave the list's grouping, deduplication and keys intact.
@@ -811,17 +1010,30 @@ class ArticleListState {
     items: [for (final item in items) changes[item.id] ?? item],
     layout: layout ?? this,
     updates: {...updates, ...changes},
-    feedTitles: feedTitles, feedIcons: feedIcons, hasMore: hasMore,
+    feedTitles: feedTitles, feedIcons: feedIcons, feedFolders: feedFolders,
+    foldedGroups: foldedGroups, hasMore: hasMore,
   );
 
   ArticleListState without(Set<int> ids) => ArticleListState(
     items: items.where((row) => !ids.contains(row.id)).toList(),
-    feedTitles: feedTitles, feedIcons: feedIcons, hasMore: hasMore,
+    updates: updates,
+    feedTitles: feedTitles, feedIcons: feedIcons, feedFolders: feedFolders,
+    foldedGroups: foldedGroups, hasMore: hasMore,
+  );
+
+  /// Folding changes only which rows are shown, never their order.
+  ArticleListState withFolded(Set<int> folded) => ArticleListState(
+    items: items,
+    updates: updates,
+    feedTitles: feedTitles, feedIcons: feedIcons, feedFolders: feedFolders,
+    foldedGroups: folded, hasMore: hasMore,
   );
 
   const ArticleListState({
     this.layout,
     this.updates = const {},
+    this.feedFolders = const {},
+    this.foldedGroups = const {},
     required this.items,
     required this.feedTitles,
     required this.feedIcons,
@@ -832,6 +1044,11 @@ class ArticleListState {
 class _FeedMetadata {
   final Map<int, String> titles;
   final Map<int, String?> icons;
+  final Map<int, int?> folders;
 
-  const _FeedMetadata({required this.titles, required this.icons});
+  const _FeedMetadata({
+    required this.titles,
+    required this.icons,
+    required this.folders,
+  });
 }
