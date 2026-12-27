@@ -64,6 +64,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     this.accountId = accountId;
   }
 
+  ReaderRemoteDataSource createRemote(String serverUrl) =>
+      ReaderRemoteDataSource(serverUrl: serverUrl);
+
   @override
   Future<bool> authenticate(SyncCredentials credentials) async {
     _log.info('authenticate: serverUrl=${credentials.serverUrl}');
@@ -79,9 +82,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     }
 
     try {
-      _remoteDataSource = ReaderRemoteDataSource(
-        serverUrl: credentials.serverUrl!,
-      );
+      _remoteDataSource = createRemote(credentials.serverUrl!);
 
       final success = await _remoteDataSource!.login(
         credentials.username!,
@@ -220,7 +221,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     final previous = feed.categories.firstOrNull?.id;
     if (previous != null && _convertLabelToFolderId(previous) == folderId) return;
     await remote.moveSubscription(streamId, addLabel: label, removeLabel: previous);
-    if (label == null) {
+    if (label == null && serviceType != SyncServiceType.freshRss) {
       // Miniflux requires a category and may silently ignore removing the last one.
       final updated = (await remote.getSubscriptions()).firstWhere((s) => s.id == streamId);
       if (updated.categories.isNotEmpty) throw StateError('Server requires a folder');
@@ -388,7 +389,8 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   /// Both sync modes reconcile the current subscription and folder lists.
   Future<(int, int, int, bool)> _syncSubscriptions(
       int acctId, DateTime now, Set<String> unsubscribed,
-      {(List<SyncFolder>, List<SyncFeed>)? snapshot}) async {
+      {(List<SyncFolder>, List<SyncFeed>)? snapshot,
+      Set<int>? hiddenFeeds}) async {
     final (remoteFolders, subscriptions) = snapshot ?? await (getFolders(), getFeeds()).wait;
     final remoteFeeds = subscriptions.where((f) =>
         !unsubscribed.contains(f.remoteId) && !unsubscribed.contains(f.feedUrl));
@@ -501,6 +503,11 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           if (feedMappings.containsKey(feed.id) && !remoteUrls.contains(feed.feedUrl))
             feed.id,
       ];
+      // FreshRSS omits hidden subscriptions. Absence cannot authorize deletion.
+      if (hiddenFeeds != null) {
+        hiddenFeeds.addAll(missing);
+        missing.clear();
+      }
       if (snapshot != null && missing.isNotEmpty) {
         final protected = await db.customSelect('''SELECT 1 FROM feed_items a
           WHERE a.account_id=? AND a.feed_id IN (${missing.join(',')}) AND (
@@ -529,12 +536,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
             t.accountId.equals(acctId) & t.feedId.isIn(missing))).go();
       }
       if (snapshot != null || missing.isNotEmpty || stale.isNotEmpty) {
-        await db.customStatement('''
-          DELETE FROM remote_id_mappings WHERE account_id = ? AND (
-            (local_type = 'feed' AND NOT EXISTS (SELECT 1 FROM feeds f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
-            (local_type = 'folder' AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
-            (local_type = 'article' AND NOT EXISTS (SELECT 1 FROM feed_items a WHERE a.id = local_id AND a.account_id = remote_id_mappings.account_id)))
-        ''', [acctId]);
+        await _syncLocalDs.deleteOrphanMappings(acctId);
       }
       return (added, updated, removed, foldersChanged);
     });
@@ -632,8 +634,9 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           item.action != SyncQueueAction.addFeed.name &&
           item.action != SyncQueueAction.removeFeed.name);
       // Network reads are independent. Apply subscriptions before resolving item IDs.
+      final hidden = serviceType == SyncServiceType.freshRss ? <int>{} : null;
       final (_, remoteArticles, states) = await (
-        _syncSubscriptions(acctId, startTime, unsubscribed).then((changes) {
+        _syncSubscriptions(acctId, startTime, unsubscribed, hiddenFeeds: hidden).then((changes) {
           (newFeeds, updatedFeeds, removedFeeds, foldersChanged) = changes;
         }),
         getArticles(since: checkMedia ? null : since, limit: 1000),
@@ -641,10 +644,11 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       ).wait;
       _log.info('$operation: syncing ${remoteArticles.length} articles');
       (newArticles, updatedArticles) = await _syncArticles(
-          acctId, startTime, remoteArticles, preserveStates: states == null);
+          acctId, startTime, remoteArticles, preserveStates: states == null,
+          hiddenFeeds: hidden);
       if (states != null) {
         final (added, updated) = await _syncArticleStates(
-            acctId, states, errors, remoteArticles.length);
+            acctId, states, errors, remoteArticles.length, hidden);
         newArticles += added;
         updatedArticles += updated;
       }
@@ -682,6 +686,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     DateTime now,
     List<SyncArticle> remoteArticles, {
     required bool preserveStates,
+    Set<int>? hiddenFeeds,
     bool rebuild = false,
     Set<String>? restoreIds = const {},
   }) async {
@@ -736,7 +741,10 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
           : jsonEncode(HtmlParser.extractImageUrls(article.content!));
       for (final article in remoteArticles) {
         final localFeedId = feedIds['feed/${article.feedRemoteId}'];
-        if (localFeedId == null || article.url.isEmpty) continue;
+        if (localFeedId == null || article.url.isEmpty ||
+            (hiddenFeeds?.contains(localFeedId) ?? false)) {
+          continue;
+        }
         final states = FeedItemsCompanion(
           isRead: Value(article.isRead),
           isStarred: Value(article.isStarred),
@@ -872,18 +880,18 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
 
   Future<(int, int)> _syncArticleStates(int accountId,
       (List<String>, List<String>) states, Map<String, String> errors,
-      int processed) async {
+      int processed, Set<int>? hiddenFeeds) async {
     var added = 0;
     var updated = 0;
     try {
-      final (changed, ids) = await _reconcileStates(accountId, states);
+      final (changed, ids) = await _reconcileStates(accountId, states, hiddenFeeds);
       updated = changed;
       final total = processed + ids.length;
       if (ids.isNotEmpty) onProgress?.call(accountId, processed, total);
       Future<void> store(List<List<SyncArticle>> pages) async {
         for (final page in pages) {
           final counts = await _syncArticles(accountId, DateTime.now(), page,
-              preserveStates: false, restoreIds: null);
+              preserveStates: false, restoreIds: null, hiddenFeeds: hiddenFeeds);
           added += counts.$1;
           updated += counts.$2;
           processed += page.length;
@@ -912,7 +920,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
   }
 
   static Future<(int, List<String>)> _reconcileStates(
-      int accountId, (List<String>, List<String>) states) async {
+      int accountId, (List<String>, List<String>) states, Set<int>? hiddenFeeds) async {
     final db = AppDatabase.instance;
     // Even an empty remote snapshot may mark a large local library as read.
     final large = states.$1.length + states.$2.length >= 1000 ||
@@ -922,17 +930,17 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
                   db.remoteIdMappings.localType.equals('article'))
               ..limit(1, offset: 999))
             .getSingleOrNull() != null;
-    if (!large) return _applyStates(db, accountId, states);
+    if (!large) return _applyStates(db, accountId, states, hiddenFeeds);
     // Drift 2.28 shares the existing connection so rows never cross the UI isolate.
     // ignore: experimental_member_use
     return db.computeWithDatabase(
       connect: AppDatabase.connect,
-      computation: (worker) => _applyStates(worker, accountId, states),
+      computation: (worker) => _applyStates(worker, accountId, states, hiddenFeeds),
     );
   }
 
   static Future<(int, List<String>)> _applyStates(AppDatabase db,
-      int accountId, (List<String>, List<String>) states) async {
+      int accountId, (List<String>, List<String>) states, [Set<int>? hiddenFeeds]) async {
     final unread = states.$1.map(_normalizeItemId).toSet();
     final starred = states.$2.map(_normalizeItemId).toSet();
     // Miniflux filters by publication date. Recover old items outside the window.
@@ -940,7 +948,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
     var updated = 0;
     await db.transaction(() async {
       final rows = await db.customSelect('''
-        SELECT m.remote_id, a.id, a.is_read, a.is_starred
+        SELECT m.remote_id, a.id, a.feed_id, a.is_read, a.is_starred
         FROM remote_id_mappings m JOIN feed_items a ON a.id = m.local_id
         WHERE m.account_id = ? AND m.local_type = 'article' AND a.account_id = ?
       ''', variables: [Variable(accountId), Variable(accountId)]).get();
@@ -948,6 +956,7 @@ class ReaderSyncService implements SyncService, AccountScopedSyncService {
       for (final row in rows) {
         final id = _normalizeItemId(row.read<String>('remote_id'));
         missing.remove(id);
+        if (hiddenFeeds?.contains(row.read<int>('feed_id')) ?? false) continue;
         final state = (!unread.contains(id), starred.contains(id));
         if (row.read<bool>('is_read') == state.$1 &&
             row.read<bool>('is_starred') == state.$2) {

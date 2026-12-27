@@ -109,6 +109,11 @@ class SyncRepository {
     if (existing == null) {
       throw StateError('Account $accountId not found');
     }
+    if (existing.serviceType == SyncServiceType.feedbin.index &&
+        username != null &&
+        username != existing.username) {
+      throw StateError('Add a separate account for a different Feedbin login');
+    }
     await _localDs.upsertAccount(SyncAccountsCompanion(
       id: Value(existing.id),
       serviceType: Value(existing.serviceType),

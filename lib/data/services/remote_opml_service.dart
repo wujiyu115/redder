@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:xml/xml_events.dart';
 
@@ -22,6 +23,64 @@ class RemoteOpmlPreview {
   final List<FlatOpmlFeed> additions;
 }
 
+class RemoteOpmlList {
+  const RemoteOpmlList._(this.id, this.url, this._watch);
+
+  final int id;
+  final String url;
+  final _Watch _watch;
+  bool get enabled => _watch.nextMs != null;
+  int get pendingCount => _watch.pending.length;
+}
+
+// Keep the daily download deadline separate from the next delivery attempt.
+typedef _Unsent = ({int nextCheckMs, Set<String> feeds});
+
+// A new row id invalidates in-flight checks, including off/on round trips.
+class _Watch {
+  const _Watch(
+      {this.revision,
+      this.nextMs,
+      this.seen = const {},
+      this.pending = const {},
+      this.unsent});
+
+  final int? revision;
+  final int? nextMs;
+  final Set<String> seen;
+  final Set<String> pending;
+  final _Unsent? unsent;
+
+  static const prefix = 'opml-watch:';
+  static String key(int id) => '$prefix$id:';
+
+  static _Watch parse(HomeEntry row) {
+    try {
+      final data =
+          jsonDecode(row.name.substring(row.name.lastIndexOf(':') + 1));
+      if (data case [int? next, List seen, List pending, ...var extra]) {
+        _Unsent? unsent;
+        if (extra case [int nextCheckMs, List feeds]) {
+          unsent = (nextCheckMs: nextCheckMs, feeds: Set<String>.from(feeds));
+        } else if (extra.isNotEmpty) {
+          return const _Watch();
+        }
+        return _Watch(
+            revision: row.id,
+            nextMs: next,
+            unsent: unsent,
+            seen: Set<String>.from(seen),
+            pending: Set<String>.from(pending));
+      }
+    } on FormatException {
+      // A damaged or unknown record must never opt a list in.
+    } on TypeError {
+      // Invalid digest lists.
+    }
+    return const _Watch();
+  }
+}
+
 /// Only local subscriptions (home_entries scope 0, feeds.account_id NULL).
 class RemoteOpmlService {
   RemoteOpmlService({
@@ -29,12 +88,14 @@ class RemoteOpmlService {
     this.transport = const IoLinkPreviewTransport(),
     DnsResolver? resolve,
     this.timeout = const Duration(seconds: 8),
+    this.now = DateTime.now,
   }) : resolve = resolve ?? InternetAddress.lookup;
 
   final bool Function() isLocal;
   final LinkPreviewTransport transport;
   final DnsResolver resolve;
   final Duration timeout;
+  final DateTime Function() now;
   static const _prefix = 'opml:';
   static const maxBytes = 1024 * 1024;
   AppDatabase get _db => AppDatabase.instance;
@@ -52,14 +113,195 @@ class RemoteOpmlService {
     return [for (final row in rows) row.name.substring(_prefix.length)];
   }
 
+  SimpleSelectStatement<$HomeEntriesTable, HomeEntry> _rows() =>
+      _db.select(_db.homeEntries)
+        ..where((t) =>
+            t.scope.equals(0) &
+            (t.name.like('$_prefix%') | t.name.like('${_Watch.prefix}%')));
+
+  List<RemoteOpmlList> _decode(List<HomeEntry> rows) {
+    final watches = {
+      for (final row in rows)
+        if (row.name.startsWith(_Watch.prefix))
+          row.name.split(':')[1]: _Watch.parse(row),
+    };
+    return [
+      for (final row in rows)
+        if (row.name.startsWith(_prefix))
+          RemoteOpmlList._(row.id, row.name.substring(_prefix.length),
+              watches['${row.id}'] ?? const _Watch()),
+    ];
+  }
+
+  Future<bool> hasActiveChecks() async {
+    if (!await _localAccount()) return false;
+    // Check the leading deadline without loading or decoding feed digests.
+    final active = await _db.customSelect('''
+      SELECT 1 FROM home_entries AS w JOIN home_entries AS l
+        ON l.id = CAST(substr(w.name, length('${_Watch.prefix}') + 1) AS INTEGER)
+      WHERE w.scope = 0 AND l.scope = 0 AND l.name LIKE '$_prefix%'
+        AND w.name LIKE '${_Watch.prefix}%'
+        AND substr(w.name, instr(w.name, '[') + 1, 1) BETWEEN '0' AND '9'
+      LIMIT 1
+    ''').getSingleOrNull();
+    return active != null && isLocal();
+  }
+
+  Stream<List<RemoteOpmlList>> watchLists() {
+    _requireLocal();
+    return _rows().watch().where((_) => isLocal()).map(_decode);
+  }
+
+  Future<_Watch> _watch(int id) async {
+    final row = await (_db.select(_db.homeEntries)
+          ..where((t) => t.scope.equals(0) & t.name.like('${_Watch.key(id)}%')))
+        .getSingleOrNull();
+    return row == null ? const _Watch() : _Watch.parse(row);
+  }
+
+  Future<int> _clearWatch(int id) => (_db.delete(_db.homeEntries)
+        ..where((t) => t.scope.equals(0) & t.name.like('${_Watch.key(id)}%')))
+      .go();
+
+  Future<int> _save(int id, _Watch value) async {
+    await _clearWatch(id);
+    final data = jsonEncode([
+      value.nextMs,
+      value.seen.toList(),
+      value.pending.toList(),
+      if (value.unsent case final unsent?) ...[
+        unsent.nextCheckMs,
+        unsent.feeds.toList()
+      ],
+    ]);
+    final revision = await _db.into(_db.homeEntries).insert(
+        HomeEntriesCompanion.insert(scope: 0, name: '${_Watch.key(id)}$data'));
+    _requireLocal();
+    return revision;
+  }
+
+  Future<void> setEnabled(RemoteOpmlList list, bool enabled) =>
+      _db.transaction(() async {
+        if (await _trackingId(list.url) != list.id) {
+          throw StateError('List tracking changed');
+        }
+        final current = await _watch(list.id);
+        if ((current.nextMs != null) == enabled) return;
+        await _save(
+            list.id, _Watch(nextMs: enabled ? 0 : null, seen: current.seen));
+      });
+
   Future<void> stop(String list) => _db.transaction(() async {
-        _requireLocal();
-        await (_db.delete(_db.homeEntries)
-              ..where(
-                  (t) => t.scope.equals(0) & t.name.equals('$_prefix$list')))
-            .go();
+        final id = await _trackingId(list);
+        if (id == null) return;
+        await _clearWatch(id);
+        await (_db.delete(_db.homeEntries)..where((t) => t.id.equals(id))).go();
         _requireLocal();
       });
+
+  Set<String> _digests(List<FlatOpmlFeed> feeds) => {
+        for (final feed in feeds)
+          sha256.convert(utf8.encode(feed.feedUrl)).toString(),
+      };
+
+  int get _tomorrow =>
+      now().add(const Duration(days: 1)).millisecondsSinceEpoch;
+
+  Future<bool> _localAccount() async =>
+      isLocal() &&
+      await (_db.select(_db.syncAccounts)
+                ..where((t) => t.isActive.equals(true))
+                ..limit(1))
+              .getSingleOrNull() ==
+          null &&
+      isLocal();
+
+  Future<bool> _current(RemoteOpmlList list, int? revision) async =>
+      await _localAccount() &&
+      await _trackingId(list.url) == list.id &&
+      (await _watch(list.id)).revision == revision &&
+      isLocal();
+
+  /// [notify] must throw if delivery fails or its scheduler has been disposed.
+  Future<void> checkDue(
+      {required Future<void> Function(
+              int trackingId, int count, Future<bool> Function() stillCurrent)
+          notify}) async {
+    if (!await _localAccount()) return;
+    final elapsed = Stopwatch()..start();
+    const totalBudget = Duration(seconds: 12);
+    final due = _decode(await _rows().get())
+        .where((list) =>
+            list.enabled && list._watch.nextMs! <= now().millisecondsSinceEpoch)
+        .toList()
+      ..sort((a, b) => a._watch.nextMs!.compareTo(b._watch.nextMs!));
+    for (final list in due.take(2)) {
+      if (!isLocal() || elapsed.elapsed >= totalBudget) return;
+      final watch = list._watch;
+      try {
+        // Reserve delivery as well as downloads across foreground/headless runs.
+        final retryAt =
+            now().add(const Duration(minutes: 15)).millisecondsSinceEpoch;
+        final claim = await _db.transaction(() async {
+          if (!await _current(list, watch.revision)) return null;
+          return _save(
+              list.id,
+              _Watch(
+                  nextMs: retryAt,
+                  seen: watch.seen,
+                  pending: watch.pending,
+                  unsent: watch.unsent));
+        });
+        if (claim == null) continue;
+        var revision = claim;
+        var state = watch;
+        if (watch.unsent == null ||
+            watch.unsent!.nextCheckMs <= now().millisecondsSinceEpoch) {
+          final budget = totalBudget - elapsed.elapsed;
+          if (budget <= Duration.zero) return;
+          final uri = _uri(list.url, list: true);
+          if (uri == null) continue;
+          final seen = _digests(await _additions(uri, budget: budget));
+          final fresh = seen.difference(watch.seen);
+          final pending = watch.pending.intersection(seen)..addAll(fresh);
+          final unreported =
+              watch.unsent?.feeds.intersection(seen) ?? <String>{};
+          unreported.addAll(fresh);
+          final nextCheckMs = _tomorrow;
+          state = _Watch(
+              nextMs: unreported.isEmpty ? nextCheckMs : retryAt,
+              seen: seen,
+              pending: pending,
+              unsent: unreported.isEmpty
+                  ? null
+                  : (nextCheckMs: nextCheckMs, feeds: unreported));
+          final saved = await _db.transaction(() async {
+            if (!await _current(list, claim)) return null;
+            return _save(list.id, state);
+          });
+          if (saved == null) continue;
+          revision = saved;
+        }
+        final unsent = state.unsent;
+        if (unsent == null) continue;
+        Future<bool> stillCurrent() => _current(list, revision);
+        if (!await stillCurrent()) continue;
+        await notify(list.id, unsent.feeds.length, stillCurrent);
+        // Only a successful callback acknowledges delivery. Keep the page hint.
+        await _db.transaction(() async {
+          if (!await stillCurrent()) return;
+          await _save(
+              list.id,
+              _Watch(
+                  nextMs: unsent.nextCheckMs,
+                  seen: state.seen,
+                  pending: state.pending));
+        });
+      } catch (_) {
+        // A bad list or unavailable notifications must not block the next list.
+      }
+    }
+  }
 
   Future<RemoteOpmlPreview> check(String url, {bool add = false}) async {
     _requireLocal();
@@ -68,7 +310,27 @@ class RemoteOpmlService {
     final name = list.toString();
     final originalId = await _trackingId(name);
     if (!add && originalId == null) throw StateError('List not tracked');
-    final content = await _fetch(list, list: true);
+    final additions = await _additions(list);
+    final id = await _db.transaction(() async {
+      if (await _trackingId(name) != originalId) {
+        throw StateError('List tracking changed');
+      }
+      final id = originalId ??
+          await _db.into(_db.homeEntries).insert(
+              HomeEntriesCompanion.insert(scope: 0, name: '$_prefix$name'));
+      final enabled = (await _watch(id)).nextMs != null;
+      await _save(
+          id,
+          _Watch(
+              nextMs: enabled ? _tomorrow : null, seen: _digests(additions)));
+      return id;
+    });
+    _requireLocal();
+    return RemoteOpmlPreview._(this, name, id, additions);
+  }
+
+  Future<List<FlatOpmlFeed>> _additions(Uri list, {Duration? budget}) async {
+    final content = await _fetch(list, list: true, budget: budget);
     final feeds = OpmlParser.flatten(OpmlParser.parse(content));
     if (feeds.length > 200) throw const FormatException();
     _requireLocal();
@@ -89,19 +351,7 @@ class RemoteOpmlService {
           title: title.isEmpty || title.length > 200 ? uri.host : title,
           feedUrl: uri.toString()));
     }
-    final id = await _db.transaction(() async {
-      if (await _trackingId(name) != originalId) {
-        throw StateError('List tracking changed');
-      }
-      if (originalId != null) return originalId;
-      final id = await _db
-          .into(_db.homeEntries)
-          .insert(HomeEntriesCompanion.insert(scope: 0, name: '$_prefix$name'));
-      _requireLocal();
-      return id;
-    });
-    _requireLocal();
-    return RemoteOpmlPreview._(this, name, id, additions);
+    return additions;
   }
 
   Future<int?> _trackingId(String list) async {
@@ -187,11 +437,12 @@ class RemoteOpmlService {
     return uri;
   }
 
-  Future<String> _fetch(Uri uri, {required bool list}) async {
+  Future<String> _fetch(Uri uri, {required bool list, Duration? budget}) async {
+    final duration = budget != null && budget < timeout ? budget : timeout;
     final limit = list ? maxBytes : 2 * maxBytes;
     final elapsed = Stopwatch()..start();
     Duration remaining() {
-      final left = timeout - elapsed.elapsed;
+      final left = duration - elapsed.elapsed;
       if (left <= Duration.zero) throw const HttpException('OPML timeout');
       return left;
     }

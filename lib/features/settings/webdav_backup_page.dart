@@ -25,6 +25,7 @@ final _progressSettings = FutureProvider.autoDispose((ref) async {
     config: config,
     identity: await service.configuredIdentity(id),
     enabled: await service.isEnabled(id, config: config),
+    timelines: await service.timelineEnabled(id),
     automatic: await service.isEnabled(id, config: config, automatic: true),
   );
 });
@@ -128,7 +129,7 @@ class _WebDavBackupPageState extends ConsumerState<WebDavBackupPage> {
   }
 
   Future<void> _toggleProgressSync(int? id, bool enabled,
-      {bool automatic = false}) async {
+      {bool automatic = false, bool? timelines}) async {
     if (_busy || !_current(id)) return;
     final t = AppLocalizations.of(context)!;
     final config = _config;
@@ -139,6 +140,10 @@ class _WebDavBackupPageState extends ConsumerState<WebDavBackupPage> {
     setState(() => _busy = true);
     try {
       final service = ref.read(readingPositionSyncProvider);
+      if (timelines != null) {
+        await service.setTimelineEnabled(timelines, accountId: id);
+        return;
+      }
       if (enabled) {
         await service.setIdentity(_identity.text, accountId: id);
         if (!_current(id)) return;
@@ -270,6 +275,17 @@ class _WebDavBackupPageState extends ConsumerState<WebDavBackupPage> {
             onChanged: _busy || !ready
                 ? null
                 : (value) => _toggleProgressSync(accountId, value),
+          ),
+          SettingsToggle(
+            title: zh ? '同时同步时间线位置' : 'Include timeline positions',
+            subtitle: zh
+                ? '在其他设备上从同一篇继续浏览。另存列表、订阅源和文章的哈希、显示选项及时间，不传标题和网址。两端需使用相同的排序和筛选。'
+                : 'Resume at the same article with matching filters and sort order. Stores list, feed and article hashes, view options and timestamps separately, without titles or URLs.',
+            value: enabled && settings.timelines,
+            onChanged: _busy || !enabled
+                ? null
+                : (value) =>
+                    _toggleProgressSync(accountId, true, timelines: value),
           ),
           SettingsToggle(
             title: zh ? '自动同步阅读位置' : 'Automatically sync reading positions',

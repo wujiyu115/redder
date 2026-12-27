@@ -4,13 +4,14 @@
 library;
 
 import '../../datasources/remote/feedly_remote_ds.dart';
+import 'subscription_move.dart';
 import 'sync_models.dart';
 import 'sync_service.dart';
 
 /// Feedly sync service implementation.
 class FeedlySyncService implements SyncService {
   /// Feedly remote data source.
-  late final FeedlyRemoteDataSource _dataSource;
+  final FeedlyRemoteDataSource _dataSource;
 
   /// Current credentials.
   SyncCredentials? _credentials;
@@ -19,9 +20,8 @@ class FeedlySyncService implements SyncService {
   String? _userId;
 
   /// Creates a new FeedlySyncService instance.
-  FeedlySyncService() {
-    _dataSource = FeedlyRemoteDataSource();
-  }
+  FeedlySyncService({FeedlyRemoteDataSource? remoteDataSource})
+      : _dataSource = remoteDataSource ?? FeedlyRemoteDataSource();
 
   @override
   SyncServiceType get serviceType => SyncServiceType.feedly;
@@ -134,44 +134,44 @@ class FeedlySyncService implements SyncService {
     await _dataSource.removeSubscription(feedRemoteId);
   }
 
+  Future<FeedlySubscription> _subscription(String feedRemoteId) async =>
+      (await _dataSource.getSubscriptions())
+          .singleWhere((subscription) => subscription.id == feedRemoteId);
+
+  Future<void> _updateSubscription(
+    String id,
+    String title,
+    List<String> categoryIds,
+  ) async {
+    await _dataSource.updateSubscription(id,
+        title: title, categoryIds: categoryIds);
+    final updated = await _subscription(id);
+    if (updated.title != title) throw SubscriptionMoveFailure.unconfirmed;
+    verifySubscriptionCategories(
+        updated.categories.map((category) => category.id), categoryIds);
+  }
+
   @override
   Future<void> renameFeed(String feedRemoteId, String newTitle) async {
-    // Feedly doesn't have a direct rename endpoint for subscriptions.
-    // We need to delete and recreate with the new title.
-    // First, get the current subscription details.
-    final subscriptions = await _dataSource.getSubscriptions();
-    final subscription =
-        subscriptions.firstWhere((sub) => sub.id == feedRemoteId);
-
-    // Remove the old subscription
-    await _dataSource.removeSubscription(feedRemoteId);
-
-    // Add it back with the new title
-    final folderId = subscription.categories.isNotEmpty
-        ? subscription.categories.first.id
-        : null;
-
-    await _dataSource.addSubscription(
-      feedUrl: subscription.feedUrl,
-      title: newTitle,
-      categoryId: folderId,
+    final subscription = await _subscription(feedRemoteId);
+    if (subscription.title == newTitle) return;
+    await _updateSubscription(
+      subscription.id,
+      newTitle,
+      subscription.categories.map((category) => category.id).toList(),
     );
   }
 
   @override
   Future<void> moveFeed(String feedRemoteId, String? folderId) async {
-    // Similar to rename, we need to delete and recreate.
-    final subscriptions = await _dataSource.getSubscriptions();
-    final subscription =
-        subscriptions.firstWhere((sub) => sub.id == feedRemoteId);
-
-    await _dataSource.removeSubscription(feedRemoteId);
-
-    await _dataSource.addSubscription(
-      feedUrl: subscription.feedUrl,
-      title: subscription.title,
-      categoryId: folderId,
+    final subscription = await _subscription(feedRemoteId);
+    final move = SubscriptionMove(
+      subscription.categories.map((category) => category.id).toList(),
+      folderId,
+      segment: 'category',
     );
+    if (move.unchanged) return;
+    await _updateSubscription(subscription.id, subscription.title, move.updated);
   }
 
   // ─── Folder/Category Management ─────────────────────────────────────
@@ -217,6 +217,15 @@ class FeedlySyncService implements SyncService {
   }
 
   // ─── Article Retrieval ──────────────────────────────────────────────
+
+  /// Unlike per-feed refresh, a failed repair request must propagate.
+  Future<List<SyncArticle>> getRepairArticles(int limit) async {
+    final contents = await _dataSource.getStreamContents(
+      streamId: 'user/-/category/global.all',
+      count: limit,
+    );
+    return contents.items.map(_convertFeedlyEntryToSyncArticle).toList();
+  }
 
   @override
   Future<List<SyncArticle>> getArticles({

@@ -58,6 +58,10 @@ class SceneDelegate: FlutterSceneDelegate {
 
   @discardableResult
   fileprivate func handleURL(_ url: URL) -> Bool {
+    if url.scheme?.lowercased() == "reed" {
+      sendOrStore(["kind": "reedLink", "url": url.absoluteString])
+      return true
+    }
     if let action = ReadingAction.allCases.first(where: { $0.url == url }) {
       sendOrStore(["kind": action.rawValue])
       return true
@@ -99,6 +103,13 @@ class SceneDelegate: FlutterSceneDelegate {
         } else {
           result(FlutterMethodNotImplemented)
         }
+      }
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TimeZone") {
+      let zone = FlutterMethodChannel(name: "reeder/timezone", binaryMessenger: registrar.messenger())
+      zone.setMethodCallHandler { call, result in
+        guard call.method == "getTimeZone" else { result(FlutterMethodNotImplemented); return }
+        result(TimeZone.current.identifier)
       }
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ArticleArchive") {

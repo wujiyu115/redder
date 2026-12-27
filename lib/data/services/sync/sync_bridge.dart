@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
+import '../../../core/utils/opml_parser.dart';
 import '../../datasources/local/sync_local_ds.dart';
 import '../../datasources/remote/rss_remote_ds.dart';
 import '../../repositories/feed_repository.dart';
@@ -82,6 +83,120 @@ class SyncBridge {
     return feed;
   }
 
+  /// A file import must not queue an ambiguous remote success for replay.
+  Future<int> importOpmlWithSync(Iterable<FlatOpmlFeed> entries,
+      {required int accountId, required bool Function() isCurrent}) async {
+    final service = await _requireService(accountId);
+    final account = await _syncLocalDs.getActiveAccount();
+    bool active() => isCurrent() && identical(service, _activeService);
+    if (!active() ||
+        account == null ||
+        account.id != accountId ||
+        account.serviceType != service.serviceType.index ||
+        service.serviceType == SyncServiceType.local ||
+        !service.isAuthenticated) {
+      return 0;
+    }
+
+    // A previous attempt may have subscribed remotely before its local commit
+    // failed. Leave existing remote subscriptions to the normal sync.
+    final subscribed = {
+      for (final f in await service.getFeeds())
+        Uri.tryParse(f.feedUrl.trim())?.removeFragment(),
+    };
+    if (!active()) return 0;
+    final folders = <String, String>{
+      if (entries.any((e) => e.folderName != null))
+        for (final folder in await service.getFolders())
+          folder.name: folder.remoteId,
+    };
+    var imported = 0;
+    for (final entry in entries) {
+      if (!active()) break;
+      if (!subscribed.add(Uri.parse(entry.feedUrl))) continue;
+      try {
+        if (await _feedRepo.isSubscribed(entry.feedUrl, accountId: accountId)) {
+          continue;
+        }
+        if (!active()) break;
+        var name = entry.folderName;
+        String? folderId;
+        if (name != null) {
+          folderId = folders[name] ??= switch (service.serviceType) {
+            SyncServiceType.reader || SyncServiceType.freshRss => 'folder/$name',
+            _ => (await service.createFolder(name)).remoteId,
+          };
+          if (folderId.isEmpty) continue;
+        }
+        if (await _getActiveAccountId() != accountId || !active()) break;
+        final remote = await service.addFeed(entry.feedUrl,
+            title: entry.title, folderId: folderId);
+        if (!active()) break;
+        // Reader servers may assign a mandatory default folder to root feeds.
+        if (folderId == null &&
+            (service.serviceType == SyncServiceType.freshRss ||
+                service.serviceType == SyncServiceType.reader) &&
+            remote.folderId?.startsWith('folder/') == true &&
+            remote.folderId!.length > 7) {
+          folderId = remote.folderId;
+          name = folderId!.substring(7);
+        }
+        if (remote.remoteId.trim().isEmpty || remote.folderId != folderId) {
+          continue;
+        }
+        // Feedbin can accept a subscription but fail to create its tagging.
+        if (folderId != null && service.serviceType == SyncServiceType.feedbin) {
+          final confirmed = await service.getFeeds();
+          if (!confirmed.any((f) =>
+              f.remoteId == remote.remoteId && f.folderId == folderId)) {
+            continue;
+          }
+        }
+        if (!active()) break;
+        await _saveOpmlSubscription(accountId, remote, name, active);
+        imported++;
+      } catch (_) {
+        // Report only committed mappings, and continue with the next feed.
+      }
+    }
+    return imported;
+  }
+
+  Future<void> _saveOpmlSubscription(int owner, SyncFeed remote,
+      String? folderName, bool Function() active) async {
+    final db = AppDatabase.instance;
+    await db.transaction(() async {
+      if (await _getActiveAccountId() != owner || !active()) {
+        throw StateError('Account changed');
+      }
+      if (await _feedRepo.isSubscribed(remote.feedUrl, accountId: owner) ||
+          await _syncLocalDs.getLocalId(owner, 'feed', remote.remoteId) != null) {
+        throw StateError('Subscription already synced');
+      }
+      final now = DateTime.now();
+      int? folderId;
+      if (folderName != null) {
+        folderId = await _mappedFolder(owner, folderName, remote.folderId!);
+      }
+      final id = await db.into(db.feeds).insert(FeedsCompanion.insert(
+          accountId: Value(owner),
+          feedUrl: remote.feedUrl,
+          title: remote.title,
+          siteUrl: Value(remote.siteUrl),
+          iconUrl: Value(remote.iconUrl),
+          description: Value(remote.description),
+          folderId: Value(folderId),
+          createdAt: now,
+          updatedAt: now));
+      await _syncLocalDs.upsertMapping(RemoteIdMappingsCompanion.insert(
+          accountId: owner,
+          localType: 'feed',
+          localId: id,
+          remoteId: remote.remoteId));
+      if (!active()) throw StateError('Account changed');
+    });
+  }
+
   Future<SyncService?> _serviceFor(int accountId) async {
     if (_activeService == null && !await _syncEngine.ensureActiveService()) {
       return null;
@@ -136,25 +251,58 @@ class SyncBridge {
       final feed = await _getRemoteId(owner, 'feed', feedId);
       if (feed == null) throw StateError('Subscription has not synced yet');
       final service = await _requireService(owner);
+      final reader = service.serviceType == SyncServiceType.reader ||
+          service.serviceType == SyncServiceType.freshRss;
       String? target;
       if (folderId != null) {
         target = await _getRemoteId(owner, 'folder', folderId);
-        if (target == null && service.serviceType == SyncServiceType.reader) {
+        if (target == null && reader) {
           final db = AppDatabase.instance;
+          final localFolderId = folderId;
           final folder = await (db.select(db.folders)
-                ..where(
-                    (f) => f.id.equals(folderId) & f.accountId.equals(owner)))
+                ..where((f) =>
+                    f.id.equals(localFolderId) & f.accountId.equals(owner)))
               .getSingle();
           target = 'folder/${folder.name}';
         }
         if (target == null) throw StateError('Folder has not synced yet');
       }
       await service.moveFeed(feed, target);
-      if (folderId != null && service.serviceType == SyncServiceType.reader) {
+      if (folderId != null && reader) {
         await _mapFolder(owner, folderId, target!);
+      } else if (folderId == null &&
+          service.serviceType == SyncServiceType.freshRss) {
+        // FreshRSS assigns its default category when the last label is removed.
+        final assigned = (await service.getFeeds())
+            .singleWhere((f) => f.remoteId == feed)
+            .folderId;
+        if (assigned != null) {
+          if (!assigned.startsWith('folder/') || assigned.length <= 7) {
+            throw StateError('Unknown default category');
+          }
+          folderId = await _mappedFolder(owner, assigned.substring(7), assigned);
+        }
       }
     }
     await _feedRepo.moveFeedToFolder(feedId, folderId, accountId: owner);
+  }
+
+  Future<int> _mappedFolder(int owner, String name, String remoteId) async {
+    final db = AppDatabase.instance;
+    return db.transaction(() async {
+      final folder = await (db.select(db.folders)
+            ..where((f) => f.name.equals(name) & f.accountId.equals(owner)))
+          .getSingleOrNull();
+      final now = DateTime.now();
+      final id = folder?.id ??
+          await db.into(db.folders).insert(FoldersCompanion.insert(
+              accountId: Value(owner),
+              name: name,
+              createdAt: now,
+              updatedAt: now));
+      await _mapFolder(owner, id, remoteId);
+      return id;
+    });
   }
 
   Future<void> _mapFolder(int owner, int id, String remoteId) async {
@@ -191,7 +339,8 @@ class SyncBridge {
     final service = _activeService;
     if (service != null &&
         activeAccountId != null &&
-        service.serviceType != SyncServiceType.reader) {
+        service.serviceType != SyncServiceType.reader &&
+        service.serviceType != SyncServiceType.freshRss) {
       _pushRemoteAsync(() async {
         try {
           final syncFolder = await service.createFolder(name);
@@ -240,22 +389,26 @@ class SyncBridge {
       {int? accountId}) async {
     final db = AppDatabase.instance;
     final owner = accountId ?? await _getActiveAccountId();
+    var remap = false;
     if (owner != null) {
       final remoteId = await _getRemoteId(owner, 'folder', folderId);
       if (remoteId != null) {
         final service = await _requireService(owner);
         await service.renameFolder(remoteId, newName);
-        if (service.serviceType == SyncServiceType.reader) {
-          await _mapFolder(owner, folderId, 'folder/$newName');
-        }
+        remap = service.serviceType == SyncServiceType.reader ||
+            service.serviceType == SyncServiceType.freshRss;
       }
     }
-    await (db.update(db.folders)
-          ..where(
-              (t) => t.id.equals(folderId) & t.accountId.equalsNullable(owner)))
-        .write(
-      FoldersCompanion(name: Value(newName), updatedAt: Value(DateTime.now())),
-    );
+    await db.transaction(() async {
+      final updated = await (db.update(db.folders)
+            ..where((t) =>
+                t.id.equals(folderId) & t.accountId.equalsNullable(owner)))
+          .write(FoldersCompanion(
+              name: Value(newName), updatedAt: Value(DateTime.now())));
+      if (updated == 1 && remap) {
+        await _mapFolder(owner!, folderId, 'folder/$newName');
+      }
+    });
   }
 
   // ─── Article State Operations ─────────────────────────────

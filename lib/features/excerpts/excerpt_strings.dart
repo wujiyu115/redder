@@ -44,6 +44,14 @@ class ExcerptStrings {
   String get addToReview => _zh ? '加入复习卡' : 'Add to review';
   String get addedToReview => _zh ? '已加入复习卡' : 'Added to review';
   String get alreadyInReview => _zh ? '已在复习卡中' : 'Already in review';
+  String get focusReview => _zh ? '沉浸复习' : 'Focus review';
+  String get reviewComplete => _zh ? '本轮复习完成' : 'Review session complete';
+  String get exitReview => _zh ? '返回每日回顾' : 'Back to daily review';
+  String reviewReminder(bool enabled) => enabled
+      ? (_zh ? '关闭到期复习提醒' : 'Disable due review reminders')
+      : (_zh ? '开启到期复习提醒' : 'Enable due review reminders');
+  String get notificationsDenied =>
+      _zh ? '请在系统设置中允许通知。' : 'Allow notifications in system settings.';
   String get dueReviewCards => _zh ? '到期复习卡' : 'Due review cards';
   String get showPrivateNotesOnCards =>
       _zh ? '显示私人笔记' : 'Show private notes';

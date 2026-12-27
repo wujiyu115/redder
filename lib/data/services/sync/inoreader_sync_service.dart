@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../datasources/remote/inoreader_remote_ds.dart';
 import '../../datasources/remote/google_reader_api.dart';
+import 'subscription_move.dart';
 import 'sync_models.dart';
 import 'sync_service.dart';
 
@@ -108,7 +109,7 @@ class InoreaderSyncService implements SyncService {
       return SyncFeed(
         remoteId: sub.id,
         title: sub.title,
-        feedUrl: _extractFeedUrl(sub.id),
+        feedUrl: sub.url ?? _extractFeedUrl(sub.id),
         siteUrl: sub.htmlUrl,
         iconUrl: sub.iconUrl,
         folderId: folderId,
@@ -163,25 +164,28 @@ class InoreaderSyncService implements SyncService {
 
   @override
   Future<void> moveFeed(String feedRemoteId, String? folderId) async {
-    // Inoreader doesn't have a direct "move" API
-    // We need to remove and re-add the subscription with the new label
-    final subscriptions = await _remoteDataSource.getSubscriptionList();
-    final sub = subscriptions.firstWhere((s) => s.id == feedRemoteId);
-
-    String? label;
-    if (folderId != null) {
-      label = _extractLabelFromFolderId(folderId);
-    }
-
-    // Remove the subscription
-    await _remoteDataSource.removeSubscription(feedRemoteId);
-
-    // Re-add with new label
-    await _remoteDataSource.addSubscription(
-      _extractFeedUrl(feedRemoteId),
-      title: sub.title,
-      label: label,
+    Future<GReaderSubscription> read() async =>
+        (await _remoteDataSource.getSubscriptionList())
+            .singleWhere((subscription) => subscription.id == feedRemoteId);
+    // A newly created label uses user/- until Inoreader returns the user ID.
+    String labelKey(String id) =>
+        id.replaceFirst(RegExp(r'^user/[^/]+/label/'), 'user/-/label/');
+    final subscription = await read();
+    final move = SubscriptionMove(
+      subscription.categories.map((category) => labelKey(category.id)).toList(),
+      folderId == null ? null : labelKey(folderId),
+      segment: 'label',
     );
+    if (move.unchanged) return;
+
+    await _remoteDataSource.moveSubscription(
+      feedRemoteId,
+      addLabel: move.current.contains(move.destination) ? null : folderId,
+      removeLabel: subscription.categories.firstOrNull?.id,
+    );
+    final updated = await read();
+    verifySubscriptionCategories(
+        updated.categories.map((category) => labelKey(category.id)), move.updated);
   }
 
   // ─── Folder/Category Management ─────────────────────────────────────
@@ -193,8 +197,9 @@ class InoreaderSyncService implements SyncService {
     // Filter for label tags (folders)
     final folders = <SyncFolder>[];
     for (final tag in tags) {
-      if (tag.id.startsWith('user/-/label/')) {
-        final name = tag.id.substring('user/-/label/'.length);
+      final label = tag.id.indexOf('/label/');
+      if (label >= 0) {
+        final name = tag.id.substring(label + '/label/'.length);
         folders.add(SyncFolder(
           remoteId: tag.id,
           name: name,
@@ -406,8 +411,10 @@ class InoreaderSyncService implements SyncService {
     final feedRemoteId = item.origin?.streamId ?? '';
 
     // Determine if article is read or starred
-    final isRead = item.categories.contains('user/-/state/com.google/read');
-    final isStarred = item.categories.contains('user/-/state/com.google/starred');
+    final isRead =
+        item.categories.any((c) => c.endsWith('/state/com.google/read'));
+    final isStarred =
+        item.categories.any((c) => c.endsWith('/state/com.google/starred'));
 
     // Extract publication date
     DateTime publishedAt = DateTime.now();

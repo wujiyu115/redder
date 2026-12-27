@@ -2,7 +2,7 @@
 
 方案见 [下一阶段阅读与内容管理方案](reading-next-features-plan.md)。
 
-更新于 2026-12-27。最近已发布基线为 `4e96315`，REX-35 起的代码仍在工作区。功能验证、设备验收和发布状态分别记录。
+更新于 2026-12-27。最近已发布基线为 `1.2.0+3`（`92a2f8f`），含 REX-01～46。下表保留各批开发时的验证记录。REX-47 起的本轮改动仍在工作区，发布与设备验收分别记录。
 
 ## 当前总览
 
@@ -81,7 +81,7 @@
 | REX-33 | 搜索分页与章节命中 | 待验收（工作区） | `article_search.dart`、`article_local_ds.dart`、`article_repository.dart`、`search_controller.dart`、`search_page.dart`、`article_outline.dart`、`article_find.dart`、`article_content_view.dart`；B11 修复查找复用静态正文锚点、大跨度跳转按比例分段加载再用锚点精确定位；11,000 条分页、章节芯片、关闭恢复和账号回归通过 | B11 三轮 15/15 次跨章跳转（含末章回首章）目标段落可见且无超标帧；索引中提示不自动重跑查询 |
 | REX-34 | 阅读键盘与无障碍 | 待验收（工作区） | `reading_shortcuts.dart`、`article_paging.dart`、`article_find.dart`、`article_outline_sheet.dart`、`article_detail_page.dart`；`reading_shortcuts_test.dart` 覆盖方向/翻页/PageUp/PageDown/Ctrl/⌘+F/Esc、输入框不抢占和读屏播报 | 方向键按滑动方向映射为后退/前进，未做文末再按前进打开下一篇；未做语义焦点重排 |
 
-## 2026-12-27 调研后续批次（工作区）
+## 2026-12-27 调研后续批次（已发布）
 
 来源为[竞品调研](reading-competitor-research-2026-12.md)的“后续值得做”表。新增界面文案仍为局部中英辅助函数，未改 `lib/l10n/*.arb`；未改数据库 schema。
 
@@ -93,7 +93,7 @@
 | REX-38 | 播客结构化章节与勾选播放 | 待验收（工作区） | `podcast_chapters.dart`、`podcast_service.dart`、`chapter_strings.dart`、`podcast_controller.dart`、`full_player_page.dart`、`episode_actions.dart`、`transcript.dart`；`podcast_chapters_test.dart`、`chapter_selection_test.dart` 覆盖 JSON 优先/回退、只播选中章节、跳过未选、结束不标整集、队列/账号隔离和 `rangeEnd` 兼容。后续补全 RSS `<podcast:chapters url>`：`podcast_chapter_service.dart`、`rss_remote_ds.dart`、`feed_refresh_service.dart` 和专项测试覆盖逐跳 IP 校验、DNS 固定、超时、大小、重定向、账号隔离与清理 | 章节 URL 索引存于临时目录，系统清理后需刷新订阅重建；播放异步加载失败时继续使用内嵌 JSON 或说明时间戳 |
 | REX-39 | 筛选规则组合与保存前预览 | 待验收（工作区） | `filter_matcher.dart`、`filter_helpers.dart`、`filter.dart`、`filter_controller.dart`、`filter_editor_page.dart`、`filter_action_strings.dart`、`filter_editor_strings.dart`；`filter_match_mode_test.dart`、`filter_controller_match_mode_test.dart`、`filter_editor_preview_test.dart` 和自动动作回归覆盖 any/all、旧配置兼容、预览计数/样例不写库、账号隔离与安全标签。预览改为 keyset 批次、savedSearch 精确计数和并发/账号失效保护 | 组合模式存入 `includeKeywords` 版本化 envelope，旧纯数组默认 any 保持兼容；预览基于账号全部文章，不套用静音或时间线过期范围；自动动作写回前合并最新配置避免覆盖并发编辑；未新增单独列迁移 |
 
-### 后续四项补齐（工作区）
+### 后续四项补齐（已发布）
 
 | ID | 交付项 | 状态 | 代码与测试 | 验收缺口或限制 |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@
 | REX-42 | 作者/栏目重点标记 | 待验收（工作区） | `article_highlights.dart`、`article_list_page.dart`、两种列表行组件及专项测试 | 长按文章可标记/取消作者或栏目，视觉标识与双语读屏语义；按账号存 `home_entries`，原顺序不变，折叠组中带标记成员不被隐藏；未做真机读屏实测 |
 | REX-43 | 图片框选本机 OCR | 待验收（工作区） | `image_viewer_page.dart`、`image_ocr_page.dart`、Android `ImageOcrChannel.kt`/`build.gradle`、iOS `AppDelegate.swift` 及 11 项专项测试；MuMu 实机验证免备份目录与本机中英文识别通过 | 仅裁剪选区像素进入本机识别，不上传图片；支持离线朗读（无在线回退）、复制、关联原文保存摘录；Android 内置 ML Kit 中文模型，iOS Vision 需 iOS 14+，未做 iPhone 编译与双平台真机语音验收 |
 
-### 2026-12-27 小范围验证（工作区）
+### 2026-12-27 小范围验证（已发布）
 
 | ID | 功能与入口 | 范围 | 验证与限制 |
 |---|---|---|---|
@@ -128,6 +128,38 @@
 - 第二轮审查修复：不同账号内置标签手动/自动发布不再共用固定文件名（每配置独立随机文件名）；账号身份变化不沿用旧发布授权；发布/停用/自动更新按账号加锁并带修订号，避免并发重新上传；停用或删标签不自动删除远端文件，只清本地授权；账号编辑、删除清理对应自动发布凭据；修复已删除阅读位置被自动同步恢复（本地持久墓碑）；自动同步和自动发布补网络超时。
 - 后续修复：设置页 WebDAV 备份按钮改用命名路由 `webDavBackup`，修复进入 `/settings/data/webdav` 显示 page not found，并补从数据与存储进入、返回的回归；原独立「清理已读文章」与数据库压缩合并为统一的数据库清理入口，支持全部时间、含未读选项和清理后自动压缩。
 
+## 2026-12-27 原始需求与功能补齐（工作区）
+
+本次推进三批共 12 项。REX-53 NewsBlur 和 REX-54 The Old Reader 属于第四批，尚未接入。
+
+| 编号 | 入口 | 实现与约束 |
+|---|---|---|
+| REX-47 | 数据与存储 → 导入 OPML | 预览来源、文件夹、重复项和已订阅项。勾选后确认。本地账号逐源写入，同步账号会在对应服务实际订阅，只有本地映射也写入成功才计入成功数。切号后旧预览失效。 |
+| REX-49 | 首页 → 订阅源行左侧手柄 | 拖入文件夹标题或拖到下方区域移出。点按保留原有移动菜单。同步账号原地修改分类，保护额外分组。 |
+| REX-50 | 添加订阅 → 按内容类型自动分类 | 默认开启，可关闭。只处理本次新增的本地来源，复用或创建 Blogs、Podcasts、Videos、Mixed，不移动已有订阅。 |
+| REX-51 | 时间线和文章详情 | J/K 按新旧跳转，O 外部打开，L/B/F 操作标签与收藏，S/D/A 回到保存位置、最新位置和顶部，Space、Shift+Space 翻页或控制播放。输入和弹窗保留自己的按键。 |
+| REX-52 | Android、iOS 的 `reed://` | 裸地址打开应用，`reed://example.org/news` 预填 HTTPS 地址。需要用户主动发现和确认。保留原有 `reeder://` 分享入口。 |
+| REX-48 | WebDAV 备份 → 同时同步时间线位置 | 先启用阅读位置同步，另行同意时间线同步。单独文件使用条件写入，记录列表、来源和文章哈希、视图选项与时间。以本机文章定位，跳过缺失或身份不明确的视图。同秒冲突采用已接受的远端记录，并保护同步期间的新滚动。 |
+| REX-55 | 阅读目标 → 每日提醒 | 默认关闭。初始时间 20:00，可改为本地时间，目标完成提醒独立保留。Android 采用非精确定时，送达可能延后。 |
+| REX-56 | 摘录复习 | 到期提醒默认关闭，合并相近到期时间，预排最多 8 批。沉浸模式逐张揭晓和评分，隐藏私人笔记。 |
+| REX-58 | 文章阅读与查找 | 改善标题与查找焦点，文末再次按前进键进入下一篇，长按重复事件不自动跨篇。 |
+| REX-57 | 播客队列 → 限时听单 | 可保存多套命名方案，按每日时刻生成草案。只补最近一次。手动编辑后保护草案，过期页面不能覆盖或删除新草案。不自动入队或播放。 |
+| REX-59 | 远程 OPML → 每日检查 | 各清单独立启用，默认关。只提示新增数，保留页面提示，失败 15 分钟后可重试。需打开预览再选择导入。 |
+| REX-60 | 同步账号 → 数据修复 | Feedbin、FreshRSS、Feedly、Inoreader 支持本地重算和可选联网补拉订阅、分组及至多 100 条近期文章。有待同步操作时仅允许本地修复。Reader 保留原有修复路径。 |
+
+听单和远程 OPML 由应用启动、恢复前台及运行中的计时器检查。系统挂起或终止应用时，下一次运行补查。阅读和复习提醒则使用系统本地通知。B16 已用临时账号验证 FreshRSS、Miniflux 和 HTTPS WebDAV。B17 使用 Feedbin 托管试用账号完成 API 联调。Feedly、Inoreader 的 OAuth 登录和同步、iOS 和真实读屏仍需专项验收。
+
+### B16 同步账号专项（工作区）
+
+- FreshRSS 1.31.1 已验证普通同步落库、已读与收藏双向同步、离线重启补发、OPML、分组及 REX-60 补拉。上游隐藏来源后不再清除本地文章和状态。由于上游列表无法区分隐藏与退订，仅在服务端取消的来源可能保留在本地。应用内明确退订已验证。
+- Miniflux 2.3.6 已通过原生 API 核对选择性导入、默认分类、分类改名后移动、离线重放与最终文章数量。
+- WebDAV 时间线与阅读进度使用两套独立数据库及真实 HTTPS 服务复测。备份 v2 会检查登录身份。存在主键或唯一键冲突时整笔回滚。无用户名的登录依赖原设备的安全存储绑定。v1 本地模式备份保留恢复能力，v1 同步账号备份缺少可验证身份，拒绝恢复。使用旧版前请另存 `reeder-backup.json`，避免新备份写入同一路径后覆盖旧文件。
+
+### B17 Feedbin 托管账号（工作区）
+
+- 使用空白试用账号和 NASA 公开 RSS 验证登录、选择性 OPML、重复跳过、订阅 ID 与来源 ID 映射、分组、改名、已读、收藏及退订。修复首刷只返回数量却未写库、增量时间格式错误和文章发布时间读取错误。复测 5 页共 409 篇全部写入。增量与 REX-60 分别补回 1 篇人为移除的本地副本。
+- Feedly 与 Inoreader 注册页要求真人验证。项目尚无已授权的 OAuth 客户端配置，普通网页注册与 Redder 的 API 鉴权分开验收。
+
 ## 后续候选调研
 
 已完成四路竞品调研与去重排序，候选功能和来源见[阅读与播客竞品功能调研](reading-competitor-research-2026-12.md)。优先候选为限时静音、筛选自动动作、跨文章摘录合辑与 Obsidian 增量写入、逐字稿区间摘录、搜索增强、分享隐私默认和无障碍/键盘操作；2026-12-26 已在工作区实现为 REX-29～REX-34。2026-12-27 继续实现后续表中的近重复折叠/当前条目保留、每日阅读分钟目标、旧摘录复习卡、章节勾选播放和筛选组合预览（REX-35～REX-39），并补齐本机正文归档、可编辑听单、作者/栏目重点标记、图片框选本机 OCR 和 RSS 章节链接（REX-40～REX-43，详见上节）。音效、CarPlay/Android Auto、双语阅读和远端旧文件自动清理已从范围移除。
@@ -150,6 +182,9 @@
 | B12 | 同一工作区 + B11 修复 | MuMu Android 15，`stress26`，三轮补测 | 365 天报告、按日/周/订阅源查询、统计页滚动、自动滚动 1000% 与模拟触摸暂停 | 通过：365 天查询 2.43～2.90 ms，统计滚动 P95 1.42～1.51 ms；自动滚动三轮 313 帧，P95 1.75～1.90 ms、最大 3.68 ms，暂停偏移差 0 | 见[性能基准](performance-baseline.md)与[性能报告 B12](reading-next-features-performance.md#b12--2026-12-26-补测统计查询与自动滚动) |
 | B13 | `4e96315` + REX-35～43 工作区 | Flutter 全量测试 1,257 项；MuMu Android 15 独立 Release 包 `rex43` | 归档/章节清理与原生 `reeder/article_archive`、`reeder/image_ocr` 通道实机验证 | 通过：本机中英文识别 `本机识别Redder2026`，免备份目录可读写；全量测试 1,257 项、`analyze` 仅 16 条既有 info | 未做 iPhone 编译、双平台真机语音/读屏与系统备份恢复；iOS 真机无障碍、真实云盘/OAuth 仍属 B03 待验项 |
 | B14 | `4e96315` + REX-35～46 工作区 | MuMu Android 15 独立 Release 包 `rex46`，Flutter 全量 1,327 项通过，静态分析仅 16 条既有 info | 摘要提取与原句跳转、混排持久化、远程 OPML 入口与地址校验 | 122,089 字符提取 25.95～35.10 ms，第三句查找 31.76～37.08 ms。两组样本共 6/6 命中，未采集页面帧数据 | 见[性能报告 B14](reading-next-features-performance.md#b14--2026-12-27-摘要混排和远程-opml)。外部清单、真实连续播放和 iOS 待验 |
+| B15 | `92a2f8f` + 本轮 12 项工作区 | MuMu Android 15 独立 Release 包 `rex60`，Flutter 全量 1,443 项通过，静态分析 15 条 info | 冷热启动订阅预填、拖放入文件夹、翻页与切篇、本地通知排程 | 通过。修复 Android 压缩包读取定时通知失败，重新构建后读回 3 个不同通知 ID，取消后为 0 | 见[性能报告 B15](reading-next-features-performance.md#b15--2026-12-27-订阅整理阅读快捷键与系统排程)。未测实际通知投递、iOS 与外部服务 |
+| B16 | `92a2f8f` + 同步修复工作区 | MuMu Android 15 Release `fresh16`、FreshRSS 1.31.1、Miniflux 2.3.6、WsgiDAV 4.4.1 | 真实账号登录、增量、回写、重放、备份与冲突 | 3 个后端实测，Flutter 全量 1,459 项通过 | 见[同步专项 B16](reading-next-features-performance.md#b16--2026-12-27-真实同步账号专项)。未覆盖 Feedbin、Feedly、Inoreader 及两台实体设备 |
+| B17 | `92a2f8f` + Feedbin 修复工作区 | Feedbin 托管试用账号、Flutter 测试进程和内存 SQLite | 首刷、增量、补拉和双向状态 | 首刷 409 篇全部落库，测试订阅已清理 | 见[同步专项 B17](reading-next-features-performance.md#b17--2026-12-27-feedbin-托管账号)。未测设备 UI 与帧耗时 |
 | B03 | 全部上线候选 | 待执行 | Android Release 与 iPhone 真机 | 待执行 | 发布前执行；iOS Widget 与 icon 未在本机编译 |
 
 ## 更新规则

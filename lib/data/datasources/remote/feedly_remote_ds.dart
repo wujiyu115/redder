@@ -21,7 +21,7 @@ class FeedlyRemoteDataSource {
   String? _accessToken;
 
   /// Creates a new FeedlyRemoteDataSource instance.
-  FeedlyRemoteDataSource() : _dio = DioClient.instance.dio;
+  FeedlyRemoteDataSource({Dio? dio}) : _dio = dio ?? DioClient.instance.dio;
 
   /// Sets the OAuth access token for authentication.
   void setAccessToken(String token) {
@@ -66,28 +66,45 @@ class FeedlyRemoteDataSource {
     String? title,
     String? categoryId,
   }) async {
-    final response = await _dio.post(
-      '$_baseUrl/subscriptions',
-      data: [
-        {
-          'id': 'feed/$feedUrl',
-          'title': title,
-          'categories': categoryId != null
-              ? [
-                  {
-                    'id': categoryId,
-                  }
-                ]
-              : [],
-        }
-      ],
-      options: Options(headers: _authHeaders),
+    final response = await _postSubscription(
+      'feed/$feedUrl',
+      title,
+      [if (categoryId != null) categoryId],
     );
-
     if (response.statusCode == 200 && response.data != null) {
       return FeedlySubscription.fromJson(response.data[0]);
     }
     throw Exception('Failed to add subscription: ${response.statusCode}');
+  }
+
+  /// Existing subscriptions must retain their original, possibly opaque ID.
+  Future<void> updateSubscription(
+    String subscriptionId, {
+    required String title,
+    required List<String> categoryIds,
+  }) async {
+    final response = await _postSubscription(subscriptionId, title, categoryIds);
+    if (response.statusCode != 200 && response.statusCode != 204) {
+      throw StateError('Failed to update subscription: ${response.statusCode}');
+    }
+  }
+
+  Future<Response<dynamic>> _postSubscription(
+    String id,
+    String? title,
+    List<String> categoryIds,
+  ) {
+    return _dio.post(
+      '$_baseUrl/subscriptions',
+      data: [
+        {
+          'id': id,
+          'title': title,
+          'categories': [for (final id in categoryIds) {'id': id}],
+        },
+      ],
+      options: Options(headers: _authHeaders),
+    );
   }
 
   /// Removes a subscription from Feedly.

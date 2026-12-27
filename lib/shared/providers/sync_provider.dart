@@ -214,6 +214,14 @@ class SyncAccountsNotifier
   }) async {
     _log.info(
         'addAccount: starting for ${serviceType.displayName} (user: $username)');
+    if (serviceType == SyncServiceType.feedbin) {
+      if (credentials.serviceType != serviceType ||
+          credentials.username == null ||
+          (username != null && username != credentials.username)) {
+        throw StateError('Feedbin credentials do not match the account');
+      }
+      username = credentials.username;
+    }
     int? accountId;
     try {
       final registry = _ref.read(syncServiceRegistryProvider);
@@ -278,7 +286,20 @@ class SyncAccountsNotifier
     _log.info(
         'updateAccount: starting for account $accountId (user: $username)');
 
+    final account = await _repository.getAccountById(accountId);
+    if (account == null || account.serviceType != credentials.serviceType) {
+      throw StateError('Sync account changed');
+    }
     final previousCredentials = await _authService.getCredentials(accountId);
+    // Feedbin mappings and pending uploads belong to the original login.
+    if (account.serviceType == SyncServiceType.feedbin &&
+        (account.username == null ||
+            credentials.username != account.username ||
+            (username != null && username != account.username) ||
+            (previousCredentials != null &&
+                previousCredentials.username != account.username))) {
+      throw StateError('Add a separate account for a different Feedbin login');
+    }
     // A blank password can reuse the saved login only for its exact identity.
     if (!credentials.serviceType.usesOAuth &&
         credentials.password == null &&

@@ -235,8 +235,8 @@ Future<void> deleteExcerpt(Excerpt entry) async {
     await db.customStatement(
         'DELETE FROM excerpts WHERE scope=? AND id=?', [entry.scope, entry.id]);
     // Review cards are keyed by excerpt id, so drop the orphan card row too.
-    await db.customStatement(
-        'DELETE FROM home_entries WHERE scope=? AND name LIKE ?',
-        [entry.scope, 'review:${entry.id}:%']);
+    await db.customUpdate('DELETE FROM home_entries WHERE scope=? AND name LIKE ?',
+        variables: [Variable(entry.scope), Variable('review:${entry.id}:%')],
+        updates: {db.homeEntries});
   });
 }

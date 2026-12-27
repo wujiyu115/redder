@@ -70,7 +70,7 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
-	<!-- The native incoming_share channel handles reeder URLs, including cold starts. -->
+	<!-- The native incoming_share channel handles reeder and reed URLs, including cold starts. -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>CFBundleURLTypes</key>
@@ -81,6 +81,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>reeder</string>
+				<string>reed</string>
 			</array>
 		</dict>
 	</array>

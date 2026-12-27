@@ -97,6 +97,16 @@ class ReadingPositionAutoSync {
     }
   }
 
+  Future<void> timelineSaved(int? accountId) async {
+    try {
+      if (!_disposed && await service.timelineEnabled(accountId)) {
+        await readingEnded(accountId);
+      }
+    } catch (_) {
+      // A locked secure store cannot authorize timeline sync.
+    }
+  }
+
   void dispose() {
     _disposed = true;
     _timer?.cancel();

@@ -56,6 +56,15 @@ void main() {
   late RemoteOpmlService service;
   late AppDatabase db;
   late bool local;
+  late DateTime now;
+  final notifications = <(int, int)>[];
+
+  Future<RemoteOpmlList> tracked([String url = _list]) async =>
+      (await service.watchLists().first).singleWhere((l) => l.url == url);
+
+  Future<void> runDue() => service.checkDue(notify: (id, count, current) async {
+        if (await current()) notifications.add((id, count));
+      });
   final public = InternetAddress('8.8.8.8');
   final private = InternetAddress('10.0.0.1');
 
@@ -63,8 +72,11 @@ void main() {
     await AppDatabase.initializeForTesting();
     db = AppDatabase.instance;
     local = true;
+    now = DateTime.utc(2026, 1, 1);
+    notifications.clear();
     transport = _Transport();
     service = RemoteOpmlService(
+        now: () => now,
         isLocal: () => local,
         transport: transport,
         resolve: (host) async => [
@@ -73,6 +85,319 @@ void main() {
             ]);
   });
   tearDown(AppDatabase.shutdown);
+
+  test('checks only opted-in lists daily and acknowledges manual previews',
+      () async {
+    await db.customStatement(
+        'INSERT INTO feeds (title, feed_url, account_id, created_at, updated_at) VALUES '
+        "('Other account','$_two',9,1,1),('Local','$_one',NULL,1,1)");
+    const reviewed = 'https://example.org/reviewed';
+    const fresh = 'https://example.org/new';
+    transport.responses.addAll([
+      _opml([reviewed]),
+      _opml([]),
+      _opml([
+        reviewed,
+        _one,
+        _two,
+        '$_two#x',
+        'https://127.0.0.1/rss',
+        '$_one?token=secret'
+      ]),
+      _opml([_two, reviewed]),
+      _opml([reviewed, _two, fresh]),
+      _opml([reviewed, _two, fresh]),
+      _opml([reviewed, _two, fresh]),
+    ]);
+    final preview = await service.check(_list, add: true);
+    await service.check('$_list/other', add: true);
+    expect((await tracked()).enabled, isFalse);
+    await runDue();
+    expect(transport.requests, hasLength(2));
+    await service.setEnabled(await tracked(), true);
+    await runDue();
+    expect(notifications, [(preview.trackingId, 1)]);
+    expect((await tracked()).pendingCount, 1);
+    expect(transport.requests, [_list, '$_list/other', _list]);
+    now = now.add(const Duration(hours: 23));
+    await runDue();
+    expect(transport.requests, hasLength(3));
+    now = now.add(const Duration(hours: 1));
+    await runDue();
+    expect(notifications, hasLength(1));
+    expect((await tracked()).pendingCount, 1);
+    now = now.add(const Duration(days: 1));
+    await runDue();
+    expect(notifications, [(preview.trackingId, 1), (preview.trackingId, 1)]);
+    expect((await tracked()).pendingCount, 2);
+    expect((await service.check(_list)).additions, hasLength(3));
+    expect((await tracked()).pendingCount, 0);
+    now = now.add(const Duration(days: 1));
+    await runDue();
+    expect(notifications, hasLength(2));
+    expect((await tracked()).pendingCount, 0);
+    expect(transport.requests.skip(2), everyElement(_list));
+    expect(transport.responses, isEmpty);
+    expect(await db.select(db.feeds).get(), hasLength(2));
+    expect(
+        (await db.select(db.homeEntries).get()).map((row) => row.name).join(),
+        isNot(contains(_two)));
+  });
+
+  test(
+      'legacy lists stay off until enabled and removal clears the pending hint',
+      () async {
+    final id = await db
+        .into(db.homeEntries)
+        .insert(HomeEntriesCompanion.insert(scope: 0, name: 'opml:$_list'));
+    await runDue();
+    expect(transport.requests, isEmpty);
+    await service.setEnabled(await tracked(), true);
+    transport.responses.addAll([
+      _opml([_one]),
+      _opml([]),
+      _opml([_one])
+    ]);
+    for (final count in [1, 0, 1]) {
+      await runDue();
+      expect((await tracked()).pendingCount, count);
+      now = now.add(const Duration(days: 1));
+    }
+    expect(notifications, [(id, 1), (id, 1)]);
+  });
+
+  test('headless checks reject active sync accounts and drop stale results',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one]),
+      _opml([_one])
+    ]);
+    await service.check(_list, add: true);
+    await service.setEnabled(await tracked(), true);
+    Future<void> activate() => db.customStatement(
+        'INSERT INTO sync_accounts (service_type, is_active, created_at) VALUES (1,1,1)');
+    await activate();
+    await runDue();
+    expect(transport.requests, [_list]);
+    await db.delete(db.syncAccounts).go();
+    final started = Completer<void>();
+    final pause = transport.pauseNext = Completer<void>();
+    transport.onRequest = started.complete;
+    final pending = runDue();
+    await started.future;
+    await runDue();
+    expect(transport.requests, [_list, _list]);
+    await activate();
+    pause.complete();
+    await pending;
+    await db.delete(db.syncAccounts).go();
+    expect(notifications, isEmpty);
+    expect((await tracked()).pendingCount, 0);
+    transport.onRequest = null;
+    now = now.add(const Duration(minutes: 15));
+    await runDue();
+    expect(notifications, hasLength(1));
+  });
+
+  test(
+      'stopping or disabling even briefly invalidates scheduled work and alerts',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one]),
+      _opml([_one]),
+      _opml([]),
+      _opml([_two])
+    ]);
+    await service.check(_list, add: true);
+    await service.setEnabled(await tracked(), true);
+    for (final stop in [false, true]) {
+      final started = Completer<void>();
+      final pause = transport.pauseNext = Completer<void>();
+      transport.onRequest = started.complete;
+      final pending = runDue();
+      await started.future;
+      transport.onRequest = null;
+      if (stop) {
+        await service.stop(_list);
+        expect(await db.select(db.homeEntries).get(), isEmpty);
+        await service.check(_list, add: true);
+      } else {
+        await service.setEnabled(await tracked(), false);
+      }
+      await service.setEnabled(await tracked(), true);
+      pause.complete();
+      await pending;
+      expect(notifications, isEmpty);
+      expect((await tracked()).pendingCount, 0);
+    }
+    final started = Completer<Future<bool> Function()>();
+    final finish = Completer<void>();
+    final delivery = service.checkDue(notify: (id, count, current) async {
+      started.complete(current);
+      await finish.future;
+    });
+    final stillCurrent = await started.future;
+    expect(await stillCurrent(), isTrue);
+    await service.setEnabled(await tracked(), false);
+    expect(await stillCurrent(), isFalse);
+    finish.complete();
+    await delivery;
+    expect(await service.hasActiveChecks(), isFalse);
+    expect((await tracked()).pendingCount, 0);
+  });
+
+  test('only enabled local tracked lists count as active checks', () async {
+    transport.responses.add(_opml([]));
+    final list = await service.check(_list, add: true);
+    await db.into(db.homeEntries).insert(HomeEntriesCompanion.insert(
+        scope: 9, name: 'opml-watch:${list.trackingId}:[0,[],[]]'));
+    await db.into(db.homeEntries).insert(HomeEntriesCompanion.insert(
+        scope: 0, name: 'opml-watch:999:[0,[],[]]'));
+    expect(await service.hasActiveChecks(), isFalse);
+    await service.setEnabled(await tracked(), true);
+    expect(await service.hasActiveChecks(), isTrue);
+    local = false;
+    expect(await service.hasActiveChecks(), isFalse);
+    local = true;
+    await service.stop(_list);
+    expect(await service.hasActiveChecks(), isFalse);
+  });
+
+  test(
+      'failed delivery retries only unsent feeds after restart without downloading again',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one]),
+      _opml([_one, _two]),
+      _opml([_one, _two])
+    ]);
+    final list = await service.check(_list, add: true);
+    await service.setEnabled(await tracked(), true);
+    await runDue();
+    expect(notifications, [(list.trackingId, 1)]);
+    now = now.add(const Duration(days: 1));
+    var attempts = 0;
+    await service.checkDue(notify: (_, __, ___) async {
+      attempts++;
+      throw StateError('scheduler disposed');
+    });
+    expect(attempts, 1);
+    expect((await tracked()).pendingCount, 2);
+    service = RemoteOpmlService(
+        isLocal: () => local,
+        now: () => now,
+        transport: transport,
+        resolve: (_) async => [public]);
+    now = now.add(const Duration(minutes: 14));
+    await runDue();
+    expect(notifications, hasLength(1));
+    now = now.add(const Duration(minutes: 1));
+    await db.customStatement(
+        'INSERT INTO sync_accounts (service_type, is_active, created_at) VALUES (1,1,1)');
+    expect(await service.hasActiveChecks(), isFalse);
+    await runDue();
+    expect(notifications, hasLength(1));
+    await db.delete(db.syncAccounts).go();
+    await Future.wait([runDue(), runDue()]);
+    expect(notifications, [(list.trackingId, 1), (list.trackingId, 1)]);
+    expect((await tracked()).pendingCount, 2);
+    now = now.add(const Duration(minutes: 15));
+    await runDue();
+    expect(transport.requests, hasLength(3));
+    now = now.add(const Duration(hours: 23, minutes: 30));
+    await runDue();
+    expect(transport.requests, hasLength(4));
+    expect(notifications, hasLength(2));
+  });
+
+  test(
+      'rechecks drop removed unsent feeds, merge new ones and respect manual review',
+      () async {
+    const extra = 'https://example.org/extra';
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one, _two]),
+      _opml([_two, extra]),
+      _opml([_two, extra])
+    ]);
+    await service.check(_list, add: true);
+    await service.setEnabled(await tracked(), true);
+    final attempts = <int>[];
+    for (var day = 0; day < 2; day++) {
+      await service.checkDue(notify: (_, count, __) async {
+        attempts.add(count);
+        throw StateError('denied');
+      });
+      if (day == 0) now = now.add(const Duration(days: 1));
+    }
+    expect(attempts, [2, 2]);
+    expect((await tracked()).pendingCount, 2);
+    await service.check(_list);
+    now = now.add(const Duration(minutes: 15));
+    await runDue();
+    expect(notifications, isEmpty);
+    expect((await tracked()).pendingCount, 0);
+    expect(transport.requests, hasLength(4));
+  });
+
+  test('a retry cannot acknowledge or restore a disabled and re-enabled watch',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([_one]),
+      _opml([_one])
+    ]);
+    await service.check(_list, add: true);
+    await service.setEnabled(await tracked(), true);
+    await service.checkDue(
+        notify: (_, __, ___) async => throw StateError('unavailable'));
+    now = now.add(const Duration(minutes: 15));
+    final checks = <bool>[];
+    await service.checkDue(notify: (_, __, current) async {
+      checks.add(await current());
+      await service.setEnabled(await tracked(), false);
+      await service.setEnabled(await tracked(), true);
+      checks.add(await current());
+    });
+    expect(checks, [true, false]);
+    await runDue();
+    expect(transport.requests, hasLength(3));
+    expect(notifications, isEmpty);
+    expect((await tracked()).pendingCount, 0);
+  });
+
+  test(
+      'batches due lists and isolates unsafe redirects and notification failures',
+      () async {
+    transport.responses.addAll([
+      _opml([]),
+      _opml([]),
+      _opml([]),
+      _redirect('https://127.0.0.1/private'),
+      _opml([_one]),
+      _opml([_two])
+    ]);
+    for (final list in [_list, '$_list/b', '$_list/c']) {
+      await service.check(list, add: true);
+      await service.setEnabled(await tracked(list), true);
+    }
+    var attempted = 0;
+    await service.checkDue(notify: (_, __, ___) async {
+      attempted++;
+      throw StateError('denied');
+    });
+    expect(attempted, 1);
+    expect(transport.requests, hasLength(5));
+    await runDue();
+    expect(transport.requests.skip(3).toSet(), {_list, '$_list/b', '$_list/c'});
+    expect(notifications, hasLength(1));
+    expect((await service.watchLists().first).map((l) => l.pendingCount),
+        unorderedEquals([0, 1, 1]));
+    expect(await db.select(db.feeds).get(), isEmpty);
+  });
 
   test(
       'previews only new local feeds, imports selected snapshot once and never prunes',
@@ -132,7 +457,11 @@ void main() {
     ]);
     final original = await service.check(_list, add: true);
     expect(
-        original.trackingId, (await db.select(db.homeEntries).getSingle()).id);
+        original.trackingId,
+        (await (db.select(db.homeEntries)
+                  ..where((r) => r.name.equals('opml:$_list')))
+                .getSingle())
+            .id);
     final started = Completer<void>();
     final pause = transport.pauseNext = Completer<void>();
     transport.onRequest = started.complete;

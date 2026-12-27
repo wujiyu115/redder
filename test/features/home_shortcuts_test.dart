@@ -1,15 +1,19 @@
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show GestureDetector, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reeder/app.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/core/network/dio_client.dart';
 import 'package:reeder/data/services/incoming_share.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/article_detail_page.dart';
 import 'package:reeder/features/article_list/article_list_page.dart';
 import 'package:reeder/shared/providers/account_provider.dart';
+import 'package:reeder/shared/widgets/reeder_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +46,93 @@ void main() {
     }
   }
 
+  Future<void> disposeApp(WidgetTester tester) async {
+    // Drift schedules stream cleanup after the provider scope is disposed.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(Duration.zero);
+  }
+
+  Future<void> sendReedLink(WidgetTester tester, String url) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      IncomingShareService.channel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        MethodCall(IncomingShareService.reedLink, {'url': url}),
+      ),
+      (_) {},
+    );
+    await settle(tester);
+  }
+
+  List<String> recordDiscoveryRequests() {
+    final requests = <String>[];
+    final interceptor = InterceptorsWrapper(onRequest: (options, handler) {
+      requests.add(options.path);
+      handler.resolve(Response<String>(
+        requestOptions: options,
+        data:
+            '<rss version="2.0"><channel><title>First feed</title></channel></rss>',
+      ));
+    });
+    final interceptors = DioClient.instance.dio.interceptors;
+    interceptors.add(interceptor);
+    addTearDown(() => interceptors.remove(interceptor));
+    return requests;
+  }
+
+  for (final cold in [true, false]) {
+    testWidgets(
+        'reed link only prefills discovery on ${cold ? 'cold' : 'warm'} start',
+        (tester) async {
+      final requests = recordDiscoveryRequests();
+      const url = 'reed://feed-url.com/rss';
+      initial = {
+        'kind': IncomingShareService.reedLink,
+        'url': cold ? url : 'reed://'
+      };
+      await tester.pumpWidget(const ProviderScope(child: ReederApp()));
+      await settle(tester);
+      if (!cold) {
+        expect(find.byType(ReederDialog), findsNothing);
+        await sendReedLink(tester, url);
+      }
+      expect(find.text('https://feed-url.com/rss'), findsOneWidget);
+      expect(requests, isEmpty);
+      expect(await db.select(db.feeds).get(), isEmpty);
+      expect(await db.select(db.feedItems).get(), isEmpty);
+      await disposeApp(tester);
+    });
+  }
+
+  testWidgets('finishing a subscription leaves a newer reed link open',
+      (tester) async {
+    final requests = recordDiscoveryRequests();
+    initial = {
+      'kind': IncomingShareService.reedLink,
+      'url': 'reed://first.test'
+    };
+    await tester.pumpWidget(const ProviderScope(child: ReederApp()));
+    await settle(tester);
+    await tester.tap(find.text('Discover Feeds'));
+    await settle(tester);
+
+    // Dispatch the second link before the first subscription can finish.
+    final subscribe = find
+        .ancestor(
+          of: find.text('First feed'),
+          matching: find.byType(GestureDetector),
+        )
+        .first;
+    tester.widget<GestureDetector>(subscribe).onTap!();
+    await sendReedLink(tester, 'reed://second.test');
+
+    expect(find.text('https://second.test'), findsOneWidget);
+    expect(find.byType(ReederDialog), findsOneWidget);
+    expect(
+        (await db.select(db.feeds).getSingle()).feedUrl, 'https://first.test');
+    expect(requests, ['https://first.test']);
+    await disposeApp(tester);
+  });
+
   test('shortcut update publishes the real unread count', () async {
     await IncomingShareService.updateShortcuts(7);
 
@@ -55,7 +146,8 @@ void main() {
       .map((call) => call.arguments)
       .toList();
 
-  test('iOS clears the previous account count before publishing zero', () async {
+  test('iOS clears the previous account count before publishing zero',
+      () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await IncomingShareService.updateShortcuts(null);
@@ -73,6 +165,7 @@ void main() {
 
     expect(unreadUpdates().first, {'unreadCount': null});
     expect(unreadUpdates().last, {'unreadCount': 0});
+    await disposeApp(tester);
   });
 
   testWidgets(
@@ -147,6 +240,7 @@ void main() {
 
     expect(unreadUpdates().first, {'unreadCount': null});
     expect(unreadUpdates().last, {'unreadCount': 5});
+    await disposeApp(tester);
   });
 
   testWidgets(
@@ -225,5 +319,6 @@ void main() {
         tester.widget<ArticleDetailPage>(find.byType(ArticleDetailPage));
     expect(detail.articleId, latest);
     expect(detail.forceReader, isTrue);
+    await disposeApp(tester);
   });
 }

@@ -18,8 +18,8 @@ class ListenPriorityStore {
   static Future<Map<int, int>> load(int? account, {AppDatabase? db}) async {
     final database = db ?? AppDatabase.instance;
     final rows = await (database.select(database.homeEntries)
-          ..where((e) =>
-              e.scope.equals(account ?? 0) & e.name.like('$prefix%')))
+          ..where(
+              (e) => e.scope.equals(account ?? 0) & e.name.like('$prefix%')))
         .get();
     for (final row in rows) {
       try {
@@ -143,7 +143,7 @@ class ListenPlanService {
   }
 
   Future<ListenPlan> generate(int availableMinutes,
-      {Map<int, int>? priorities}) async {
+      {Map<int, int>? priorities, List<int>? savedArticleIds}) async {
     final db = _database;
     final a = db.feedItems;
     final f = db.feeds;
@@ -175,9 +175,8 @@ class ListenPlanService {
       ])
       ..where(a.audioUrl.isNotNull() & a.audioUrl.equals('').not())
       ..where(a.audioDuration.isBetweenValues(900, 2400))
-      ..where(account == null
-          ? a.accountId.isNull()
-          : a.accountId.equals(account!))
+      ..where(
+          account == null ? a.accountId.isNull() : a.accountId.equals(account!))
       ..where(queued.articleId.isNull());
     final since = _since;
     if (since != null) {
@@ -204,11 +203,10 @@ class ListenPlanService {
       if (row.read(progress.completed) == true) continue;
       final durationSeconds = row.read(a.audioDuration)!;
       final positionMs = row.read(progress.positionMs) ?? 0;
-      final remainingMs =
-          (durationSeconds * 1000 - positionMs).clamp(0, durationSeconds * 1000);
+      final remainingMs = (durationSeconds * 1000 - positionMs)
+          .clamp(0, durationSeconds * 1000);
       if (remainingMs <= 0) continue;
-      final speed =
-          effectiveSpeed(row.read(p.speed), _globalSpeed);
+      final speed = effectiveSpeed(row.read(p.speed), _globalSpeed);
       final remainingSeconds = (remainingMs / 1000).ceil();
       candidates.add(_Candidate(
         articleId: row.read(a.id)!,
@@ -241,18 +239,26 @@ class ListenPlanService {
             : a.title.toLowerCase().compareTo(b.title.toLowerCase());
       });
 
-    candidates.sort((a, b) {
-      final byPriority = b.priority.compareTo(a.priority);
-      if (byPriority != 0) return byPriority;
-      final byFeed = a.feedOrder.compareTo(b.feedOrder);
-      if (byFeed != 0) return byFeed;
-      final byDate = b.publishedAt.compareTo(a.publishedAt);
-      return byDate != 0 ? byDate : b.articleId.compareTo(a.articleId);
-    });
+    Iterable<_Candidate> ordered = candidates;
+    if (savedArticleIds != null) {
+      // Recheck availability on open without replacing removed episodes.
+      final byId = {for (final item in candidates) item.articleId: item};
+      ordered =
+          savedArticleIds.toSet().map((id) => byId[id]).whereType<_Candidate>();
+    } else {
+      candidates.sort((a, b) {
+        final byPriority = b.priority.compareTo(a.priority);
+        if (byPriority != 0) return byPriority;
+        final byFeed = a.feedOrder.compareTo(b.feedOrder);
+        if (byFeed != 0) return byFeed;
+        final byDate = b.publishedAt.compareTo(a.publishedAt);
+        return byDate != 0 ? byDate : b.articleId.compareTo(a.articleId);
+      });
+    }
 
     var used = 0;
     final selected = <ListenPlanEpisode>[];
-    for (final candidate in candidates) {
+    for (final candidate in ordered) {
       if (used + candidate.listenSeconds > durationLimit) continue;
       used += candidate.listenSeconds;
       selected.add(candidate.toEpisode());

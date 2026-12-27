@@ -17,6 +17,7 @@ import '../podcast_player/auto_downloads.dart';
 import '../../data/services/article_mutes.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/feed_refresh_service.dart';
+import '../../data/services/storage_cleanup.dart';
 import '../../data/services/sync/sync_bridge.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
@@ -77,6 +78,136 @@ final tagRepositoryProvider = Provider<TagRepository>((ref) {
 final feedRefreshServiceProvider = Provider<FeedRefreshService>((ref) {
   return FeedRefreshService();
 });
+
+final opmlFeedSourceProvider = Provider((_) => RssRemoteDataSource());
+
+// Normal sync invalidates the source list, but only an account change or reset
+// should invalidate a file picker, preview or in-flight import.
+final localOpmlImportProvider = Provider((ref) {
+  final service = LocalOpmlImport._(ref, ref.watch(accountSwitchProvider));
+  service._active = !ref.watch(resettingDataProvider);
+  ref.onDispose(() => service._active = false);
+  return service;
+});
+
+class LocalOpmlPreview {
+  LocalOpmlPreview._(this.owner, this.feeds, this.selectableUrls, this.skipped);
+
+  final LocalOpmlImport owner;
+  final List<FlatOpmlFeed> feeds;
+  final Set<String> selectableUrls;
+  final int skipped;
+}
+
+class LocalOpmlImport {
+  LocalOpmlImport._(this._ref, this.accountId);
+
+  final Ref _ref;
+  final int? accountId;
+  bool _active = false;
+  AppDatabase get _db => AppDatabase.instance;
+
+  String? _opmlUrl(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        !['http', 'https'].contains(uri.scheme) ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri.removeFragment().toString();
+  }
+
+  Future<LocalOpmlPreview> previewOpml(String content) async {
+    if (!_active) throw StateError('Account changed');
+    final entries = OpmlParser.flatten(OpmlParser.parse(content));
+    final feeds = <FlatOpmlFeed>[];
+    final urls = <String>{};
+    for (final entry in entries) {
+      final url = _opmlUrl(entry.feedUrl);
+      if (url == null || !urls.add(url)) continue;
+      final folder = entry.folderName?.trim();
+      feeds.add(FlatOpmlFeed(
+        title: entry.title.trim().isEmpty ? url : entry.title.trim(),
+        feedUrl: url,
+        folderName: folder == '' ? null : folder,
+      ));
+    }
+    if (feeds.isEmpty) throw const FormatException('No OPML feeds');
+    await _excludeSubscriptions(urls);
+    if (!_active) throw StateError('Account changed');
+    return LocalOpmlPreview._(this, List.unmodifiable(feeds),
+        Set.unmodifiable(urls), entries.length - feeds.length);
+  }
+
+  Future<void> _excludeSubscriptions(Set<String> urls) async {
+    final table = _db.feeds;
+    final rows = await (_db.selectOnly(table)
+          ..addColumns([table.feedUrl])
+          ..where(table.accountId.equalsNullable(accountId)))
+        .get();
+    for (final row in rows) {
+      urls.remove(_opmlUrl(row.read(table.feedUrl)!));
+    }
+  }
+
+  Future<int> importOpml(LocalOpmlPreview preview, Set<String> selected) async {
+    if (preview.owner != this || !_active) return 0;
+    final urls = preview.selectableUrls.intersection(selected);
+    if (urls.isEmpty) return 0;
+    await _excludeSubscriptions(urls);
+    if (!_active || urls.isEmpty) return 0;
+    final entries = preview.feeds.where((f) => urls.contains(f.feedUrl));
+    final account = accountId;
+    final imported = account == null
+        ? await _importLocal(entries)
+        : await _ref.read(syncBridgeProvider).importOpmlWithSync(
+              entries,
+              accountId: account,
+              isCurrent: () => _active,
+            );
+    if (_active && imported > 0) _ref.invalidate(sourceListControllerProvider);
+    return imported;
+  }
+
+  Future<int> _importLocal(Iterable<FlatOpmlFeed> entries) async {
+    final source = _ref.read(opmlFeedSourceProvider);
+    final repo = _ref.read(feedRepositoryProvider);
+    final accounts = _ref.read(syncRepositoryProvider);
+    var imported = 0;
+    for (final entry in entries) {
+      if (!_active) break;
+      try {
+        final parsed = await source.fetchFeed(entry.feedUrl);
+        if (!_active) break;
+        if (parsed.feed.feedUrl != entry.feedUrl) continue;
+        // Fetch outside the transaction. A failed feed must not leave a folder.
+        await _db.transaction(() async {
+          if (await accounts.getActiveAccount() != null || !_active) {
+            throw StateError('Account changed');
+          }
+          final feed = await repo.addFeed(entry.feedUrl, parsed: parsed);
+          final name = entry.folderName;
+          if (name != null) {
+            final folder = await (_db.select(_db.folders)
+                  ..where((f) => f.name.equals(name) & f.accountId.isNull())
+                  ..limit(1))
+                .getSingleOrNull();
+            final now = DateTime.now();
+            final id = folder?.id ??
+                await _db.into(_db.folders).insert(FoldersCompanion.insert(
+                    name: name, createdAt: now, updatedAt: now));
+            await repo.moveFeedToFolder(feed.id, id);
+          }
+          if (!_active) throw StateError('Account changed');
+        });
+        imported++;
+      } catch (_) {
+        // Continue with the remaining selections and report the partial count.
+      }
+    }
+    return imported;
+  }
+}
 
 /// Controller for the source list page.
 ///
@@ -340,14 +471,24 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   }
 
   /// Adds a new feed subscription (with remote sync).
-  Future<Feed> addFeed(String feedUrl, {FeedParseResult? parsed}) async {
+  Future<Feed> addFeed(String feedUrl,
+      {FeedParseResult? parsed, bool autoGroup = false}) async {
     _log.info('addFeed: feedUrl=$feedUrl');
-    final feed = await _syncBridge.addFeedWithSync(feedUrl,
+    var feed = await _syncBridge.addFeedWithSync(feedUrl,
         accountId: _activeAccountId, parsed: parsed);
+    if (autoGroup && feed.accountId == null && feed.folderId == null) {
+      try {
+        final folderId = await _groupLocalFeeds(feed.type, feedId: feed.id);
+        feed = feed.copyWith(folderId: Value(folderId));
+      } catch (e, st) {
+        // The subscription is already saved. Retrying it would be a duplicate.
+        _log.error('Could not group feed ${feed.id}', error: e, stackTrace: st);
+      }
+    }
     if (mounted && feed.accountId == null && feed.unreadCount > 0) {
       _refreshOffline();
     }
-    await _loadData();
+    if (mounted) await _loadData();
     return feed;
   }
 
@@ -478,55 +619,49 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
 
   // ─── Auto-Grouping ───────────────────────────────────────
 
-  /// Auto-groups ungrouped feeds by their FeedType into folders.
-  ///
-  /// Creates folders named "Blogs", "Podcasts", "Videos" etc.
-  /// and moves feeds of matching type into them.
+  /// Explicit bulk grouping keeps the two-feed minimum for each local type.
   Future<void> autoGroupFeeds() async {
     final account = await _ref.read(accountSwitchProvider.notifier).resolve();
-    final feeds = await _scopedFeeds(account);
-    final ungroupedFeeds = feeds.where((f) => f.folderId == null).toList();
+    if (account != null) return;
+    for (final type in FeedType.values) {
+      if (!mounted || _activeAccountId != null) return;
+      await _groupLocalFeeds(type, feedId: null);
+    }
+    if (mounted) await _loadData();
+  }
 
-    if (ungroupedFeeds.isEmpty) return;
-
-    // Group by type
-    final byType = <FeedType, List<Feed>>{};
-    for (final feed in ungroupedFeeds) {
-      byType.putIfAbsent(feed.type, () => []).add(feed);
+  Future<int?> _groupLocalFeeds(FeedType type, {required int? feedId}) {
+    final db = _db;
+    Expression<bool> matches($FeedsTable t) {
+      final ungrouped = t.accountId.isNull() &
+          t.folderId.isNull() &
+          t.type.equalsValue(type);
+      return feedId == null ? ungrouped : ungrouped & t.id.equals(feedId);
     }
 
-    // Create folders and move feeds
-    for (final entry in byType.entries) {
-      if (entry.value.length < 2) continue; // Skip if only 1 feed of this type
+    // Keep folder creation and assignment local even if the account switches.
+    return db.transaction(() async {
+      final minimum = feedId == null ? 2 : 1;
+      final candidates = await (db.select(db.feeds)
+            ..where(matches)
+            ..limit(minimum))
+          .get();
+      if (candidates.length < minimum) return null;
 
-      final folderName = _feedTypeFolderName(entry.key);
-
-      // Check if folder already exists
-      if (!mounted || _activeAccountId != account) return;
-      final existingFolder = await (_db.select(_db.folders)
-            ..where((t) =>
-                t.name.equals(folderName) &
-                (account == null
-                    ? t.accountId.isNull()
-                    : t.accountId.equals(account))))
+      final name = _feedTypeFolderName(type);
+      final folder = await (db.select(db.folders)
+            ..where((t) => t.accountId.isNull() & t.name.equals(name))
+            ..orderBy([(t) => OrderingTerm.asc(t.id)])
+            ..limit(1))
           .getSingleOrNull();
-
-      int folderId;
-      if (!mounted || _activeAccountId != account) return;
-      if (existingFolder != null) {
-        folderId = existingFolder.id;
-      } else {
-        final folder = await createFolder(folderName);
-        folderId = folder.id;
-      }
-
-      // Move feeds to folder
-      for (final feed in entry.value) {
-        await _feedRepo.moveFeedToFolder(feed.id, folderId);
-      }
-    }
-
-    await _loadData();
+      final now = DateTime.now();
+      final folderId = folder?.id ??
+          await db.into(db.folders).insert(FoldersCompanion.insert(
+              name: name, createdAt: now, updatedAt: now));
+      await (db.update(db.feeds)..where(matches)).write(
+          FeedsCompanion(folderId: Value(folderId), updatedAt: Value(now)));
+      return folderId;
+    });
   }
 
   String _feedTypeFolderName(FeedType type) {
@@ -543,72 +678,6 @@ class SourceListController extends StateNotifier<AsyncValue<SourceListState>> {
   }
 
   // ─── OPML Import/Export ───────────────────────────────────
-
-  /// Imports feeds from an OPML string.
-  ///
-  /// Returns the number of feeds successfully imported.
-  Future<int> importOpml(String opmlContent) async {
-    final account = await _ref.read(accountSwitchProvider.notifier).resolve();
-    final outlines = OpmlParser.parse(opmlContent);
-    final flatFeeds = OpmlParser.flatten(outlines);
-
-    int imported = 0;
-
-    // Create folders for OPML folders
-    final folderMap = <String, int>{}; // folder name → folder ID
-
-    for (final flatFeed in flatFeeds) {
-      if (flatFeed.folderName != null &&
-          !folderMap.containsKey(flatFeed.folderName)) {
-        // Check if folder already exists
-        final existing = await (_db.select(_db.folders)
-              ..where((t) =>
-                  t.name.equals(flatFeed.folderName!) &
-                  (account == null
-                      ? t.accountId.isNull()
-                      : t.accountId.equals(account))))
-            .getSingleOrNull();
-        if (!mounted || _activeAccountId != account) return imported;
-
-        if (existing != null) {
-          folderMap[flatFeed.folderName!] = existing.id;
-        } else {
-          final folder = await createFolder(flatFeed.folderName!);
-          folderMap[flatFeed.folderName!] = folder.id;
-        }
-      }
-    }
-
-    // Import feeds
-    for (final flatFeed in flatFeeds) {
-      try {
-        // Skip if already subscribed
-        if (await _feedRepo.isSubscribed(flatFeed.feedUrl, accountId: account)) {
-          continue;
-        }
-        if (!mounted || _activeAccountId != account) return imported;
-        final feed =
-            await _feedRepo.addFeed(flatFeed.feedUrl, accountId: account);
-
-        // Move to folder if applicable
-        if (flatFeed.folderName != null &&
-            folderMap.containsKey(flatFeed.folderName)) {
-          await _feedRepo.moveFeedToFolder(
-            feed.id,
-            folderMap[flatFeed.folderName],
-          );
-        }
-
-        imported++;
-      } catch (_) {
-        // Skip feeds that fail to import
-        continue;
-      }
-    }
-
-    await _loadData();
-    return imported;
-  }
 
   // FeedRepository.getAllFeeds(null) is unscoped, while local feeds have a NULL owner.
   Future<List<Feed>> _scopedFeeds(int? account) => account == null

@@ -750,7 +750,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webDavRestoreHint => '覆盖当前账号和本地数据';
 
   @override
-  String get webDavRestoreConfirm => '恢复会覆盖当前账号和本地阅读数据，是否继续？';
+  String get webDavRestoreConfirm =>
+      '恢复将替换当前账号的阅读数据。本地模式还会恢复应用设置。旧版同步账号备份缺少身份信息，无法恢复。没有用户名的账号仅支持在原设备的原登录下恢复。继续吗？';
 
   @override
   String get webDavPrivacy =>

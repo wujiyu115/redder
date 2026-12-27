@@ -201,13 +201,16 @@ class ArticleFindBar extends StatelessWidget {
             if (hasHits)
               Padding(
                   padding: const EdgeInsets.only(left: 4),
-                  child: Text('${matches.index + 1}/${matches.count}',
-                      semanticsLabel: readingText(
-                          context,
-                          '第 ${matches.index + 1} 个匹配，共 ${matches.count} 个',
-                          'Result ${matches.index + 1} of ${matches.count}'),
-                      style: theme.typography.caption
-                          .copyWith(color: theme.secondaryTextColor))),
+                  child: Semantics(
+                      container: true,
+                      liveRegion: matches.index == 0,
+                      child: Text('${matches.index + 1}/${matches.count}',
+                          semanticsLabel: readingText(
+                              context,
+                              '第 ${matches.index + 1} 个匹配，共 ${matches.count} 个',
+                              'Result ${matches.index + 1} of ${matches.count}'),
+                          style: theme.typography.caption
+                              .copyWith(color: theme.secondaryTextColor)))),
             ReederButton.icon(
                 label: t.previousHit,
                 icon: const Icon(CupertinoIcons.chevron_up),
@@ -226,9 +229,11 @@ class ArticleFindBar extends StatelessWidget {
           if (matches.query.isNotEmpty && !hasHits)
             Row(children: [
               Expanded(
-                  child: Text(t.noArticleHit,
-                      style: theme.typography.caption
-                          .copyWith(color: theme.secondaryTextColor))),
+                  child: Semantics(
+                      liveRegion: true,
+                      child: Text(t.noArticleHit,
+                          style: theme.typography.caption
+                              .copyWith(color: theme.secondaryTextColor)))),
               if (onOriginal != null)
                 ReederButton.text(label: t.openOriginal, onPressed: onOriginal)
             ]),

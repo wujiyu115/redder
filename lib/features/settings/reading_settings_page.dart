@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reeder/l10n/app_localizations.dart';
@@ -14,7 +14,9 @@ import '../../data/services/notification_service.dart';
 import '../../data/services/reading_goal_service.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
+import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_nav_bar.dart';
+import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/widgets/reeder_scaffold.dart';
 import '../../shared/widgets/reeder_slider.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
@@ -222,15 +224,45 @@ class _ReadingGoalSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = ReadingGoalText.of(context);
     final service = ref.watch(readingGoalServiceProvider);
-    final goal = ref.watch(readingGoalProvider(account)).valueOrNull ??
-        const ReadingGoalSettings();
+    final goal = ref.watch(readingGoalProvider(account)).valueOrNull;
+    if (goal == null) return const SizedBox.shrink();
     final progress =
         ref.watch(readingGoalProgressProvider(account)).valueOrNull;
 
     Future<void> save(ReadingGoalSettings next) async {
       await service.save(account, next);
+      if (!context.mounted) return;
       ref.invalidate(readingGoalProvider(account));
       ref.invalidate(readingGoalProgressProvider(account));
+    }
+
+    Future<void> pickTime() async {
+      final l10n = AppLocalizations.of(context)!;
+      var minute = goal.dailyReminderMinute;
+      final accepted = await ReederDialog.show<bool>(
+        context: context,
+        builder: (_) => ReederDialog(
+          title: text.reminderTime,
+          width: 340,
+          content: SizedBox(
+              height: 180,
+              child: CupertinoDatePicker(
+                mode: CupertinoDatePickerMode.time,
+                use24hFormat: true,
+                initialDateTime:
+                    DateTime(2000, 1, 1, 0, goal.dailyReminderMinute),
+                onDateTimeChanged: (value) =>
+                    minute = value.hour * 60 + value.minute,
+              )),
+          actions: [
+            ReederDialogAction(label: l10n.cancel),
+            ReederDialogAction(label: l10n.save, value: true, isDefault: true),
+          ],
+        ),
+      );
+      if (accepted == true && context.mounted) {
+        await save(goal.copyWith(dailyReminderMinute: minute));
+      }
     }
 
     final options = {
@@ -255,13 +287,33 @@ class _ReadingGoalSection extends ConsumerWidget {
         title: text.reminder,
         subtitle: text.reminderDesc,
         value: goal.reminderEnabled,
-        last: true,
         onChanged: (enabled) async {
           await save(goal.copyWith(reminderEnabled: enabled));
           if (enabled) {
             await NotificationService.instance.requestPermissions();
           }
         },
+      ),
+      SettingsToggle(
+        title: text.dailyReminder,
+        value: goal.dailyReminderEnabled,
+        onChanged: (enabled) async {
+          await save(goal.copyWith(dailyReminderEnabled: enabled));
+          if (enabled &&
+              !await NotificationService.instance.requestPermissions() &&
+              context.mounted) {
+            ReederToast.show(context, text.denied, isError: true);
+          }
+        },
+      ),
+      ReederListTile(
+        title: text.reminderTime,
+        showSeparator: false,
+        showDisclosure: true,
+        trailing: Text(
+            '${(goal.dailyReminderMinute ~/ 60).toString().padLeft(2, '0')}:'
+            '${(goal.dailyReminderMinute % 60).toString().padLeft(2, '0')}'),
+        onTap: pickTime,
       ),
     ]);
   }

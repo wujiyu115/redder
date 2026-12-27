@@ -6,11 +6,13 @@ import '../../../core/constants/app_durations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/reeder_button.dart';
 import '../../../shared/widgets/reeder_more_button.dart';
+import 'feed_drag.dart';
 
 /// A folder with separate targets for opening its timeline and showing feeds.
 class SourceSection extends StatelessWidget {
   const SourceSection({
     super.key,
+    required this.folderId,
     required this.title,
     required this.isExpanded,
     required this.unreadCount,
@@ -22,6 +24,7 @@ class SourceSection extends StatelessWidget {
     this.onLongPressAt,
   });
 
+  final int folderId;
   final String title;
   final String? iconName;
   final bool isExpanded;
@@ -37,7 +40,7 @@ class SourceSection extends StatelessWidget {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final onLongPress = onLongPressAt;
-    return Padding(
+    final header = Padding(
       padding: const EdgeInsets.only(
         left: AppDimensions.spacingS,
         right: AppDimensions.spacingS,
@@ -99,5 +102,6 @@ class SourceSection extends StatelessWidget {
         ],
       ),
     );
+    return FeedDropTarget(folderId: folderId, child: header);
   }
 }

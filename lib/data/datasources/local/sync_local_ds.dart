@@ -232,6 +232,14 @@ class SyncLocalDataSource {
     return result?.localId;
   }
 
+  /// Remove only mappings whose account no longer owns the target row.
+  Future<void> deleteOrphanMappings(int accountId) => _db.customStatement('''
+    DELETE FROM remote_id_mappings WHERE account_id = ? AND (
+      (local_type = 'feed' AND NOT EXISTS (SELECT 1 FROM feeds f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
+      (local_type = 'folder' AND NOT EXISTS (SELECT 1 FROM folders f WHERE f.id = local_id AND f.account_id = remote_id_mappings.account_id)) OR
+      (local_type = 'article' AND NOT EXISTS (SELECT 1 FROM feed_items a WHERE a.id = local_id AND a.account_id = remote_id_mappings.account_id)))
+  ''', [accountId]);
+
   /// Deletes all mappings for an account.
   Future<int> deleteMappingsByAccountId(int accountId) {
     return (_db.delete(_db.remoteIdMappings)

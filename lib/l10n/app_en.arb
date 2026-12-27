@@ -252,7 +252,7 @@
   "webDavBackupHint": "Upload the current account and local data",
   "webDavRestore": "Restore backup",
   "webDavRestoreHint": "Replace the current account and local data",
-  "webDavRestoreConfirm": "Restoring will replace the current account and local reading data. Continue?",
+  "webDavRestoreConfirm": "Restore replaces reading data for this account. Local mode also restores app settings. Older synced backups lack an account identity and cannot be restored. Accounts without a username require the original login on the same device. Continue?",
   "webDavPrivacy": "The backup excludes the WebDAV password, sync queue, and image/audio caches. Use HTTPS WebDAV. Article content and private notes are stored as JSON on the server.",
   "webDavInvalidUrl": "Enter a valid WebDAV URL",
   "webDavDone": "WebDAV operation completed",

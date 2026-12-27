@@ -9,6 +9,7 @@ import 'package:reeder/l10n/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/constants/app_durations.dart';
 import 'core/router/app_router.dart';
+import 'core/router/reed_link.dart';
 import 'shared/providers/theme_provider.dart';
 import 'shared/providers/settings_provider.dart';
 import 'shared/widgets/sync_lifecycle_bridge.dart';
@@ -19,6 +20,7 @@ import 'features/podcast_player/system_playback.dart';
 import 'features/podcast_player/podcast_controller.dart';
 import 'data/services/incoming_share.dart';
 import 'features/source_list/source_list_controller.dart';
+import 'features/source_list/widgets/add_feed_dialog.dart';
 import 'shared/providers/account_provider.dart';
 import 'shared/widgets/reeder_toast.dart';
 
@@ -189,19 +191,15 @@ class _AppShellState extends ConsumerState<_AppShell>
   }
 
   Future<void> _startIncomingShare() async {
-    if (_incomingShareStarted) return;
+    if (!mounted || _incomingShareStarted) return;
     _incomingShareStarted = true;
-    IncomingShareService.channel.setMethodCallHandler((call) async {
-      if (call.method == IncomingShareService.share) {
-        await _saveIncomingShare(call.arguments);
-      } else {
-        await _openShortcut(call.method);
-      }
-    });
+    IncomingShareService.channel.setMethodCallHandler(
+      (call) => _handleIncoming(call.method, call.arguments),
+    );
     try {
       final initial = await IncomingShareService.channel
           .invokeMethod<Object?>('getInitial');
-      if (initial != null) await _handleIncoming(initial);
+      if (initial is Map) await _handleIncoming(initial['kind'], initial);
     } on MissingPluginException {
       // Widget tests and unsupported platforms have no native share channel.
     } on PlatformException {
@@ -209,21 +207,19 @@ class _AppShellState extends ConsumerState<_AppShell>
     }
   }
 
-  Future<void> _handleIncoming(Object arguments) async {
-    final kind = arguments is Map && arguments['kind'] is String
-        ? arguments['kind'] as String
-        : null;
-    if (kind == IncomingShareService.openLater ||
-        kind == IncomingShareService.openContinueReading ||
-        kind == IncomingShareService.openUnread) {
-      await _openShortcut(kind!);
-    } else {
-      await _saveIncomingShare(arguments);
-    }
-  }
-
-  Future<void> _openShortcut(String kind) async {
-    if (kind == IncomingShareService.openLater) {
+  Future<void> _handleIncoming(Object? kind, Object? arguments) async {
+    if (!mounted) return;
+    if (kind == IncomingShareService.reedLink && arguments is Map) {
+      final url = reedFeedUrl(arguments['url']);
+      if (url == null) return;
+      // The app shell is above the router, so use its navigator for the dialog.
+      final navigator = ref.read(appRouterProvider).routerDelegate.navigatorKey;
+      final context = navigator.currentState?.overlay?.context;
+      if (context != null) showAddFeedDialog(context, initialUrl: url);
+    } else if (kind == IncomingShareService.share && arguments is Map) {
+      final text = arguments['text'];
+      if (text is String) await _saveIncomingShare(text);
+    } else if (kind == IncomingShareService.openLater) {
       await _openLater();
     } else if (kind == IncomingShareService.openContinueReading) {
       await _openContinueReading();
@@ -232,8 +228,7 @@ class _AppShellState extends ConsumerState<_AppShell>
     }
   }
 
-  Future<void> _saveIncomingShare(Object? arguments) async {
-    final text = arguments is Map ? arguments['text'] as String? : null;
+  Future<void> _saveIncomingShare(String text) async {
     final account = await ref.read(accountSwitchProvider.notifier).resolve();
     final result = await IncomingShareService.saveUrl(text, account);
     if (!mounted || result == null) return;

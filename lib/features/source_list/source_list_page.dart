@@ -8,6 +8,7 @@ import '../../core/database/app_database.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/feed.dart';
 import '../../data/models/tag.dart';
+import '../../data/services/sync/subscription_move.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -38,6 +39,7 @@ import 'smart_lists.dart';
 import 'home_layout.dart';
 import 'source_list_controller.dart';
 import 'tag_export_actions.dart';
+import 'widgets/feed_drag.dart';
 import 'widgets/resume_tile.dart';
 import 'widgets/source_section.dart';
 import 'widgets/source_item.dart';
@@ -362,7 +364,7 @@ class SourceListPage extends ConsumerWidget {
         for (final filter in state.filters) filterRow(filter),
     ];
 
-    return CustomScrollView(
+    final list = CustomScrollView(
       // The empty library moves Add Feed above the reading shortcuts.
       key: ValueKey((state.accountId, hasFeeds)),
       slivers: [
@@ -389,6 +391,11 @@ class SourceListPage extends ConsumerWidget {
           );
         }),
       ],
+    );
+    return FeedDragArea(
+      key: ValueKey((accountId, ref.watch(accountSwitchProvider))),
+      onMove: (feed, folderId) => _moveFeed(ref, feed, folderId),
+      child: list,
     );
   }
 
@@ -462,6 +469,7 @@ class SourceListPage extends ConsumerWidget {
         }
         return SourceSection(
           key: ValueKey(folder.id),
+          folderId: folder.id,
           title: folder.name,
           iconName: folder.iconName,
           showIcon: ref.watch(showFolderIconsProvider),
@@ -479,6 +487,14 @@ class SourceListPage extends ConsumerWidget {
           key: ValueKey((row.pinned ? 'pin' : 'feed', feed.id)),
           title: feed.title,
           iconUrl: feed.iconUrl,
+          dragHandle: row.pinned || (feed.folderId == null && state.folders.isEmpty)
+              ? null
+              : (icon) => FeedDragHandle(
+                    feed: feed,
+                    icon: icon,
+                    onTap: () => _showMoveFeedDialog(
+                        context, ref, feed, state.folders),
+                  ),
           count: feed.unreadCount,
           showCount: showCounts,
           dimWhenRead: true,
@@ -712,7 +728,7 @@ class SourceListPage extends ConsumerWidget {
         _showRenameFeedDialog(context, ref, feed, theme);
         break;
       case 'move':
-        _showMoveFeedDialog(context, ref, feed, folders, theme);
+        _showMoveFeedDialog(context, ref, feed, folders);
         break;
       case 'mute':
         final changed = await showSourceMuteMenu(
@@ -775,19 +791,63 @@ class SourceListPage extends ConsumerWidget {
 
   // ─── Move Feed to Folder ──────────────────────────────────
 
+  Future<void> _moveFeed(WidgetRef ref, Feed feed, int? folderId) async {
+    final state = ref.read(sourceListControllerProvider).asData?.value;
+    if (state == null ||
+        state.accountId != feed.accountId ||
+        ref.read(accountSwitchProvider) != feed.accountId ||
+        feed.folderId == folderId) {
+      return;
+    }
+    // A sync can move or remove either row while the user is choosing a target.
+    final current = state.feeds.where((f) => f.id == feed.id).firstOrNull;
+    if (current == null ||
+        current.accountId != feed.accountId ||
+        current.folderId != feed.folderId) {
+      return;
+    }
+    if (folderId != null && !state.folders.any((folder) =>
+        folder.id == folderId && folder.accountId == feed.accountId)) {
+      return;
+    }
+    final controller = ref.read(sourceListControllerProvider.notifier);
+    final context = ref.context;
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    String message;
+    var failed = false;
+    try {
+      await controller.moveFeedToFolder(feed.id, folderId);
+      message = isZh ? '订阅源已移动' : 'Feed moved';
+    } on SubscriptionMoveFailure catch (error) {
+      failed = true;
+      message = switch (error) {
+        SubscriptionMoveFailure.multipleFolders => isZh
+            ? '订阅源属于多个文件夹，无法直接移到根目录'
+            : 'Feeds in multiple folders cannot be moved to the root.',
+        SubscriptionMoveFailure.unknownFolder => isZh
+            ? '无法确认远端文件夹，已取消移动'
+            : 'Move cancelled because the remote folder is unclear.',
+        SubscriptionMoveFailure.unconfirmed => isZh
+            ? '服务器未确认移动，请同步后检查'
+            : 'Move not confirmed. Sync to check the result.',
+      };
+    } catch (_) {
+      message = isZh ? '移动订阅源失败' : 'Could not move feed';
+      failed = true;
+    }
+    if (context.mounted && ref.read(accountSwitchProvider) == feed.accountId &&
+        ref.read(sourceListControllerProvider.notifier) == controller) {
+      ReederToast.show(context, message, isError: failed);
+    }
+  }
+
   void _showMoveFeedDialog(
     BuildContext context,
     WidgetRef ref,
     Feed feed,
     List<Folder> folders,
-    ReederThemeData theme,
   ) {
     final l10n = AppLocalizations.of(context)!;
-    void move(int? folderId) {
-      _runDestructive(context, ref, l10n, () => ref
-          .read(sourceListControllerProvider.notifier)
-          .moveFeedToFolder(feed.id, folderId));
-    }
     ReederDialog.show(
       context: context,
       builder: (ctx) => ReederDialog(
@@ -800,7 +860,7 @@ class SourceListPage extends ConsumerWidget {
               label: l10n.noFolder,
               isSelected: feed.folderId == null,
               onTap: () {
-                move(null);
+                if (context.mounted) _moveFeed(ref, feed, null);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -810,7 +870,7 @@ class SourceListPage extends ConsumerWidget {
                 label: folder.name,
                 isSelected: feed.folderId == folder.id,
                 onTap: () {
-                  move(folder.id);
+                  if (context.mounted) _moveFeed(ref, feed, folder.id);
                   Navigator.of(ctx).pop();
                 },
               ),

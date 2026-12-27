@@ -1511,7 +1511,7 @@ abstract class AppLocalizations {
   /// No description provided for @webDavRestoreConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Restoring will replace the current account and local reading data. Continue?'**
+  /// **'Restore replaces reading data for this account. Local mode also restores app settings. Older synced backups lack an account identity and cannot be restored. Accounts without a username require the original login on the same device. Continue?'**
   String get webDavRestoreConfirm;
 
   /// No description provided for @webDavPrivacy.

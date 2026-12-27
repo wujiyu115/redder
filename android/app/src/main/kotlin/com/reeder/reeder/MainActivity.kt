@@ -35,6 +35,10 @@ class MainActivity: AudioServiceActivity() {
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
         imageOcr = ImageOcrChannel(applicationContext, engine.dartExecutor.binaryMessenger)
+        MethodChannel(engine.dartExecutor.binaryMessenger, "reeder/timezone").setMethodCallHandler { call, result ->
+            if (call.method == "getTimeZone") result.success(java.util.TimeZone.getDefault().id)
+            else result.notImplemented()
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "reeder/article_archive").setMethodCallHandler { call, result ->
             if (call.method != "directory") {
                 result.notImplemented()
@@ -101,6 +105,10 @@ class MainActivity: AudioServiceActivity() {
 
     private fun payload(intent: Intent): Pair<String, Map<String, String>>? {
         shortcutKind(intent.action)?.let { return it to mapOf("kind" to it) }
+        if (intent.action == Intent.ACTION_VIEW && intent.scheme == "reed") {
+            val url = intent.dataString ?: return null
+            return "reedLink" to mapOf("kind" to "reedLink", "url" to url)
+        }
         if (intent.action != Intent.ACTION_SEND) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
         return "share" to mapOf("kind" to "share", "text" to text)

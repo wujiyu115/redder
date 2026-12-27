@@ -8,7 +8,10 @@ import '../../core/utils/app_logger.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../features/podcast_player/auto_downloads.dart';
 import '../../data/services/article_retention.dart';
+import '../providers/scheduled_tasks_provider.dart';
 import '../providers/account_provider.dart';
+import '../providers/reminder_provider.dart';
+import '../../data/services/excerpt_review_service.dart';
 import '../../data/services/article_prefetch.dart';
 import '../../data/services/filter_action_service.dart';
 import '../../data/services/background_refresh_service.dart';
@@ -112,6 +115,9 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.invalidate(scheduledTasksProvider);
+      ref.invalidate(dueReviewCardsProvider);
+      ref.invalidate(reminderBindingProvider);
       ref.invalidate(autoDownloadsProvider);
       ref.invalidate(articlePrefetchProvider);
       unawaited(_syncIfStale(reason: 'resume'));
@@ -140,6 +146,9 @@ class _SyncLifecycleBridgeState extends ConsumerState<SyncLifecycleBridge>
       ref.invalidate(sourceListControllerProvider);
       ref.invalidate(articleListControllerProvider);
     });
+    ref.watch(reminderBindingProvider(
+        Localizations.localeOf(context).languageCode == 'zh'));
+    ref.watch(scheduledTasksProvider);
     ref.watch(autoDownloadsProvider);
     ref.watch(articlePrefetchProvider);
     return widget.child;

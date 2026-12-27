@@ -12,6 +12,75 @@ const reviewIntervalDays = [1, 3, 7, 14, 30];
 /// Cards live in `home_entries` as `review:<excerptId>:<stage>:<dueMs>` so no
 /// schema change is needed and removing a card never touches the excerpt row.
 const _reviewPrefix = 'review:';
+const _reminderPrefix = 'review-reminder:';
+const _cardsWithExcerpts = '''
+    FROM home_entries h
+    JOIN excerpts e ON e.scope = h.scope
+      AND e.id = CAST(substr(h.name, 8, instr(substr(h.name, 8), ':') - 1) AS INTEGER)
+''';
+
+final reviewReminderEnabledProvider =
+    FutureProvider.autoDispose.family<bool, int?>((ref, account) async {
+  final db = AppDatabase.instance;
+  final row = await (db.select(db.homeEntries)
+        ..where((row) =>
+            row.scope.equals(account ?? 0) & row.name.like('$_reminderPrefix%'))
+        ..limit(1))
+      .getSingleOrNull();
+  return row != null;
+});
+
+Future<void> setReviewReminder(int? account, bool enabled, {DateTime? now}) {
+  final db = AppDatabase.instance;
+  final scope = account ?? 0;
+  return db.transaction(() async {
+    await (db.delete(db.homeEntries)
+          ..where((row) =>
+              row.scope.equals(scope) & row.name.like('$_reminderPrefix%')))
+        .go();
+    if (enabled) {
+      final start = (now ?? DateTime.now()).millisecondsSinceEpoch;
+      await db.into(db.homeEntries).insert(HomeEntriesCompanion.insert(
+          scope: scope, name: '$_reminderPrefix$start'));
+    }
+  });
+}
+
+/// Only read card metadata. Anchor the short grace period to adding a card
+/// or enabling reminders so resuming the app never re-alerts the same batch.
+Future<List<int>> reviewReminderTimes(int? account, {DateTime? now}) async {
+  final rows = await AppDatabase.instance.customSelect('''
+    SELECT r.name AS reminder, h.name AS card
+    $_cardsWithExcerpts
+    JOIN home_entries r ON r.scope = h.scope AND r.name LIKE '$_reminderPrefix%'
+    WHERE h.scope = ? AND h.name LIKE '$_reviewPrefix%'
+  ''', variables: [Variable(account ?? 0)]).get();
+  if (rows.isEmpty) return const [];
+  final start = int.tryParse(
+      rows.first.read<String>('reminder').substring(_reminderPrefix.length));
+  if (start == null) return const [];
+  final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
+  final times = <int>[];
+  for (final row in rows) {
+    final parts = row.read<String>('card').split(':');
+    if (parts.length != 4) continue;
+    final due = int.tryParse(parts.last);
+    if (due == null) continue;
+    final fire = due <= start || parts[2] == '0'
+        ? math.max(due, start) + Duration.millisecondsPerMinute
+        : due;
+    if (fire > at) times.add(fire);
+  }
+  times.sort();
+  final batches = <int>[];
+  for (final time in times) {
+    if (batches.isEmpty ||
+        time - batches.last >= Duration.millisecondsPerMinute) {
+      batches.add(time);
+    }
+  }
+  return batches;
+}
 
 final dueReviewCardsProvider = FutureProvider.autoDispose
     .family<List<ExcerptReviewCard>, int?>(
@@ -81,8 +150,7 @@ Future<bool> addReviewCard(Excerpt entry, {DateTime? now}) async {
     if (existing.isNotEmpty) return false;
     await db.into(db.homeEntries).insert(HomeEntriesCompanion.insert(
           scope: entry.scope,
-          name:
-              '${prefix}0:${(now ?? DateTime.now()).millisecondsSinceEpoch}',
+          name: '${prefix}0:${(now ?? DateTime.now()).millisecondsSinceEpoch}',
         ));
     return true;
   });
@@ -94,9 +162,7 @@ Future<List<ExcerptReviewCard>> dueReviewCards(int? account,
   final at = (now ?? DateTime.now()).millisecondsSinceEpoch;
   final rows = await AppDatabase.instance.customSelect('''
     SELECT e.*, h.name AS card_name
-    FROM home_entries h
-    JOIN excerpts e ON e.scope = h.scope
-      AND e.id = CAST(substr(h.name, 8, instr(substr(h.name, 8), ':') - 1) AS INTEGER)
+    $_cardsWithExcerpts
     WHERE h.scope = ? AND h.name LIKE '$_reviewPrefix%'
   ''', variables: [Variable(account ?? 0)]).get();
   return rows

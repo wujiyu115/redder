@@ -7,15 +7,26 @@ class ReadingGoalSettings {
   const ReadingGoalSettings({
     this.dailyMinutes = ReadingGoalService.defaultDailyMinutes,
     this.reminderEnabled = false,
+    this.dailyReminderEnabled = false,
+    this.dailyReminderMinute = 20 * 60,
   });
 
   final int dailyMinutes;
   final bool reminderEnabled;
 
-  ReadingGoalSettings copyWith({int? dailyMinutes, bool? reminderEnabled}) =>
+  final bool dailyReminderEnabled;
+  final int dailyReminderMinute;
+
+  ReadingGoalSettings copyWith(
+          {int? dailyMinutes,
+          bool? reminderEnabled,
+          bool? dailyReminderEnabled,
+          int? dailyReminderMinute}) =>
       ReadingGoalSettings(
         dailyMinutes: dailyMinutes ?? this.dailyMinutes,
         reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+        dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+        dailyReminderMinute: dailyReminderMinute ?? this.dailyReminderMinute,
       );
 }
 
@@ -78,7 +89,13 @@ class ReadingGoalService {
     if (minutes == null || minutes < 1 || minutes > Duration.minutesPerDay) {
       return const ReadingGoalSettings();
     }
+    final minute = parts.length > 3 ? int.tryParse(parts[3]) : null;
+    final valid =
+        minute != null && minute >= 0 && minute < Duration.minutesPerDay;
     return ReadingGoalSettings(
+      dailyReminderEnabled: valid && parts[2] == '1',
+      dailyReminderMinute:
+          valid ? minute : const ReadingGoalSettings().dailyReminderMinute,
       dailyMinutes: minutes,
       reminderEnabled: parts.length > 1 && parts[1] == '1',
     );
@@ -94,18 +111,26 @@ class ReadingGoalService {
   }
 
   Future<void> save(int? account, ReadingGoalSettings settings) async {
+    RangeError.checkValueInInterval(settings.dailyReminderMinute, 0,
+        Duration.minutesPerDay - 1, 'dailyReminderMinute');
     final minutes = settings.dailyMinutes;
     if (minutes < 1 || minutes > Duration.minutesPerDay) {
       throw ArgumentError.value(minutes, 'dailyMinutes');
     }
     final scope = _scope(account);
+    final schedule = settings.dailyReminderEnabled ||
+            settings.dailyReminderMinute !=
+                const ReadingGoalSettings().dailyReminderMinute
+        ? ':${settings.dailyReminderEnabled ? 1 : 0}:${settings.dailyReminderMinute}'
+        : '';
     await _db.transaction(() async {
       await (_db.delete(_db.homeEntries)
             ..where((t) => t.scope.equals(scope) & t.name.like('$_prefix%')))
           .go();
       await _db.into(_db.homeEntries).insert(HomeEntriesCompanion.insert(
             scope: scope,
-            name: '$_prefix$minutes:${settings.reminderEnabled ? '1' : '0'}',
+            name:
+                '$_prefix$minutes:${settings.reminderEnabled ? 1 : 0}$schedule',
           ));
     });
   }

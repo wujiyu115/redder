@@ -8,6 +8,8 @@ import 'package:reeder/core/theme/app_theme.dart';
 import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/repositories/settings_repository.dart';
+import 'package:reeder/data/services/reading_position_auto_sync.dart';
+import 'package:reeder/data/services/reading_position_sync.dart';
 import 'package:reeder/data/services/sync/sync_models.dart';
 import 'package:reeder/features/article_detail/widgets/article_content_view.dart';
 import 'package:reeder/features/article_list/article_list_controller.dart';
@@ -20,7 +22,13 @@ import 'package:reeder/shared/providers/settings_provider.dart';
 import 'package:reeder/shared/providers/sync_provider.dart';
 import 'package:reeder/shared/widgets/pull_to_refresh.dart';
 
-Widget _wrap(Widget page) => ProviderScope(
+class _TimelineSyncEnabled extends Fake implements ReadingPositionSyncService {
+  @override
+  Future<bool> timelineEnabled(int? accountId) async => true;
+}
+
+Widget _wrap(Widget page, {bool sync = false}) => ProviderScope(
+      overrides: [if (sync) readingPositionSyncProvider.overrideWithValue(_TimelineSyncEnabled())],
       child: ReederTheme(
         data: lightTheme,
         child: MaterialApp(
@@ -265,6 +273,25 @@ void main() {
     expect(saved.lastItemId, isNotNull);
     expect(saved.itemOffset, lessThanOrEqualTo(0));
     expect(saved.scrollOffset, closeTo(position.pixels, 0.01));
+  });
+
+  testWidgets('a synced unread timeline opens at its imported item without saving the top', (tester) async {
+    await AppDatabase.initializeForTesting();
+    addTearDown(AppDatabase.shutdown);
+    final db = AppDatabase.instance;
+    final now = DateTime(2026);
+    for (var i = 1; i <= 40; i++) {
+      await db.into(db.feedItems).insert(FeedItemsCompanion.insert(
+        feedId: 1, title: 'Story $i', url: 'https://example.org/$i',
+        publishedAt: now.add(Duration(minutes: i)), fetchedAt: now, createdAt: now));
+    }
+    await db.into(db.scrollPositions).insert(ScrollPositionsCompanion.insert(
+      timelineId: '0/feed_1/newest/true/any/false', lastItemId: const Value(18),
+      itemDate: Value(now.add(const Duration(minutes: 18))), savedAt: now));
+    await tester.pumpWidget(_wrap(const ArticleListPage(timelineId: 'feed_1'), sync: true));
+    await tester.pumpAndSettle();
+    expect(find.text('Story 18').hitTestable(), findsOneWidget);
+    expect((await db.select(db.scrollPositions).getSingle()).lastItemId, 18);
   });
 
   testWidgets('unread stays anchored during sync but reopens at the top',

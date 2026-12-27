@@ -13,8 +13,12 @@ class ReaderRemoteDataSource {
   ///
   /// [serverUrl] is the base URL of the Reader server.
   /// Unlike FreshRSS, Reader uses the server URL directly as the API base URL.
-  ReaderRemoteDataSource({required String serverUrl})
-      : _api = GoogleReaderApi(baseUrl: serverUrl, idPageSize: 10000);
+  ReaderRemoteDataSource({required String serverUrl, bool freshRss = false})
+      : _api = GoogleReaderApi(
+          baseUrl: serverUrl,
+          idPageSize: freshRss ? 1000 : 10000,
+          useWriteToken: freshRss,
+        );
 
   /// Authenticates with Reader using username and password.
   ///

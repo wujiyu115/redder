@@ -20,6 +20,7 @@ class IncomingShareService {
   static const openContinueReading = 'openContinueReading';
   static const openUnread = 'openUnread';
   static const share = 'share';
+  static const reedLink = 'reedLink';
   static const _feedUrl = 'reeder://shared-links';
   static const _feedTitle = 'Shared links';
 

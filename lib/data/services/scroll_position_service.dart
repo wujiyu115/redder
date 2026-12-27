@@ -4,11 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/app_database.dart';
 import '../../core/utils/app_logger.dart';
 
-final scrollPositionServiceProvider =
-    Provider((ref) => ScrollPositionService());
+import 'reading_position_auto_sync.dart';
+
+final scrollPositionServiceProvider = Provider((ref) => ScrollPositionService(
+      onSaved: (accountId) =>
+          ref.read(readingPositionAutoSyncProvider).timelineSaved(accountId),
+    ));
 
 /// A scope key includes the account, timeline, sort order and active filters.
 class ScrollPositionService {
+  ScrollPositionService({this.onSaved});
+  final void Function(int?)? onSaved;
   static const _log = AppLogger('ScrollPosition');
 
   Future<void> savePosition({
@@ -32,6 +38,7 @@ class ScrollPositionService {
       await db.into(db.scrollPositions).insert(row,
           onConflict:
               DoUpdate((_) => row, target: [db.scrollPositions.timelineId]));
+      onSaved?.call(accountId);
     } catch (error) {
       _log.error('Cannot save timeline position', error: error);
     }

@@ -241,7 +241,7 @@
   "webDavBackupHint": "上传当前账号和本地数据",
   "webDavRestore": "恢复备份",
   "webDavRestoreHint": "覆盖当前账号和本地数据",
-  "webDavRestoreConfirm": "恢复会覆盖当前账号和本地阅读数据，是否继续？",
+  "webDavRestoreConfirm": "恢复将替换当前账号的阅读数据。本地模式还会恢复应用设置。旧版同步账号备份缺少身份信息，无法恢复。没有用户名的账号仅支持在原设备的原登录下恢复。继续吗？",
   "webDavPrivacy": "备份不包含 WebDAV 密码、同步队列或图片/音频缓存。请使用 HTTPS WebDAV，备份正文和私人笔记会以 JSON 形式存放在服务端。",
   "webDavInvalidUrl": "请输入有效的 WebDAV 地址",
   "webDavDone": "WebDAV 操作完成",

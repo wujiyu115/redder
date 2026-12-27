@@ -17,9 +17,39 @@ class ListenPlanText {
   String get minutesHint => zh ? '可用时间（分钟）' : 'Available minutes';
   String get generate => zh ? '生成' : 'Generate';
   String get priority => zh ? '节目优先级' : 'Show priority';
-  String get priorityHint =>
-      zh ? '优先节目会先进入听单，设置按账号保存' : 'Priority shows are picked first; saved per account';
+  String get priorityHint => zh
+      ? '优先节目会先进入听单，设置按账号保存'
+      : 'Priority shows are picked first; saved per account';
   String get save => zh ? '保存' : 'Save';
+  String get saveAs => zh ? '保存方案' : 'Save as';
+  String get planName => zh ? '方案名称' : 'Mix name';
+  String get dailyTime => zh ? '每日时间 HH:mm（可选）' : 'Daily HH:mm (optional)';
+  String get scheduleHint => zh
+      ? '按本地时间生成草案，错过时下次打开补生成。编辑过的草案会保留，删除草案可恢复每日生成。'
+      : 'Drafts use local time and catch up on next open. Editing a draft pauses updates until you delete the draft.';
+  String get invalidName => zh ? '请填写未使用的名称' : 'Enter a unique name';
+  String get invalidTime => zh ? '时间格式如 07:30' : 'Use a time like 07:30';
+  String get noSaved => zh ? '暂无已保存的方案' : 'No saved mixes yet';
+  String get saved => zh ? '我的方案' : 'Saved mixes';
+  String get draft => zh ? '定时草案' : 'Daily draft';
+  String get protected => zh ? '已编辑，暂停更新' : 'Edited, updates paused';
+  String get delete => zh ? '删除' : 'Delete';
+  String get deleteMix =>
+      zh ? '删除方案及其定时草案？' : 'Delete this mix and its daily draft?';
+  String get deleteDraft =>
+      zh ? '删除此草案并恢复定时生成？' : 'Delete this draft and resume daily updates?';
+  String get mixChanged => zh
+      ? '听单已更新，本次操作未保存。请在“我的方案”中查看最新版本。'
+      : 'Mix changed. Your action was skipped. Check Saved mixes for the latest version.';
+  String get saveFailed => zh ? '无法保存听单更改' : 'Could not save mix changes';
+  String mixDetails(int minutes, int? time) {
+    final duration = zh ? '$minutes 分钟' : '$minutes min';
+    if (time == null) return duration;
+    final clock =
+        '${(time ~/ 60).toString().padLeft(2, '0')}:${(time % 60).toString().padLeft(2, '0')}';
+    return zh ? '$duration · 每日 $clock' : '$duration · Daily $clock';
+  }
+
   String get cancel => zh ? '取消' : 'Cancel';
   String get retry => zh ? '重试' : 'Try again';
   String get loadFailed => zh ? '无法生成听单' : 'Could not build the mix';
@@ -30,9 +60,8 @@ class ListenPlanText {
   String get reorder => zh ? '调整顺序' : 'Reorder';
   String get emptyCandidates =>
       zh ? '通勤列表暂无可用单集' : 'No commute episodes available';
-  String noFit(int minutes) => zh
-      ? '没有单集能在 $minutes 分钟内听完'
-      : 'No episodes fit in $minutes min';
+  String noFit(int minutes) =>
+      zh ? '没有单集能在 $minutes 分钟内听完' : 'No episodes fit in $minutes min';
   String get noFitHint =>
       zh ? '增加可用时间或调高播放倍速' : 'Add time or raise the playback speed';
   String get emptyDraft => zh ? '听单为空' : 'The mix is empty';
@@ -47,9 +76,13 @@ class ListenPlanText {
     final parts = <String>[
       if (priority) zh ? '优先' : 'Priority',
       feedTitle,
-      zh ? '剩余 ${duration(remainingSeconds)}' : '${duration(remainingSeconds)} left',
+      zh
+          ? '剩余 ${duration(remainingSeconds)}'
+          : '${duration(remainingSeconds)} left',
       speedLabel(speed),
-      zh ? '约 ${duration(listenSeconds)}' : '${duration(listenSeconds)} at speed',
+      zh
+          ? '约 ${duration(listenSeconds)}'
+          : '${duration(listenSeconds)} at speed',
     ];
     return parts.join(' · ');
   }

@@ -1,8 +1,27 @@
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/services.dart';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest_all.dart' as zones;
+import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/utils/app_logger.dart';
+
+/// Use calendar days rather than adding 24 hours across DST boundaries.
+tz.TZDateTime nextReadingReminder(tz.TZDateTime now, int minute) {
+  RangeError.checkValueInInterval(minute, 0, Duration.minutesPerDay - 1);
+  final hour = minute ~/ 60;
+  for (var day = now.day;; day++) {
+    final next = tz.TZDateTime(
+        now.location, now.year, now.month, day, hour, minute % 60);
+    // Skip a nonexistent spring-forward time without shifting the daily repeat.
+    if (next.isAfter(now) && next.hour == hour && next.minute == minute % 60) {
+      return next;
+    }
+  }
+}
 
 /// Singleton wrapper around `flutter_local_notifications`.
 ///
@@ -26,7 +45,7 @@ class NotificationService {
 
   bool _initialized = false;
 
-  /// Initializes the plugin, requests permissions (iOS) and creates the
+  /// Initializes the plugin without prompting and creates the
   /// Android notification channel. Safe to call multiple times (no-op after
   /// the first success). Failures are logged and swallowed so that a missing
   /// notification setup never blocks app functionality.
@@ -108,38 +127,139 @@ class NotificationService {
     }
   }
 
-  /// Shows a single local notification. Silently no-ops if [initialize] has
-  /// not succeeded.
+  // Reserve distinct positive Int32 ranges for immediate alerts, reminders
+  // and per-list OPML updates. Repeating schedules must keep stable IDs.
+  // Keep room for other pending iOS notifications (64 per app).
+  static const reviewBatchLimit = 8;
+  static const _readingId = 0x3fffffff - reviewBatchLimit;
+  static int _idCounter = 0;
+
   Future<void> showArticleNotification({
     required String title,
     required String body,
     String? payload,
-  }) async {
+  }) =>
+      _show((_idCounter++) % _readingId, title, body,
+          payload: payload,
+          android: const AndroidNotificationDetails(_channelId, _channelName,
+              channelDescription: _channelDescription));
+
+  Future<void> showNotification({
+    required String title,
+    required String body,
+    String? payload,
+  }) =>
+      _show((_idCounter++) % _readingId, title, body, payload: payload);
+
+  Future<void> showRemoteOpmlNotification(
+      {required int trackingId, required int count}) async {
+    if (count <= 0) return;
+    final zh = PlatformDispatcher.instance.locale.languageCode == 'zh';
+    await _show(
+        0x40000000 | (trackingId & 0x3fffffff),
+        zh ? '订阅列表有更新' : 'Subscription list updated',
+        zh
+            ? '有 $count 个新订阅源待确认。'
+            : '$count new ${count == 1 ? 'feed' : 'feeds'} to review.',
+        reportFailure: true);
+  }
+
+  Future<void> _show(int id, String title, String body,
+      {String? payload,
+      bool reportFailure = false,
+      AndroidNotificationDetails android = const AndroidNotificationDetails(
+          'reeder_updates', 'Updates')}) async {
     if (!_initialized) {
-      _log.warning('showArticleNotification: not initialized, dropping "$title"');
+      if (reportFailure) throw StateError('Notifications not initialized');
       return;
     }
     try {
       await _plugin.show(
-        _nextId(),
-        title,
-        body,
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channelId,
-            _channelName,
-            channelDescription: _channelDescription,
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-          ),
-          iOS: DarwinNotificationDetails(),
-          macOS: DarwinNotificationDetails(),
-        ),
-        payload: payload,
-      );
-    } catch (e, st) {
-      _log.error('showArticleNotification: failed for "$title"', error: e, stackTrace: st);
+          id,
+          title,
+          body,
+          NotificationDetails(
+              android: android,
+              iOS: const DarwinNotificationDetails(),
+              macOS: const DarwinNotificationDetails()),
+          payload: payload);
+    } catch (e) {
+      _log.warning('show failed: ${e.runtimeType}');
+      if (reportFailure) rethrow;
     }
+  }
+
+  static const _timezoneChannel = MethodChannel('reeder/timezone');
+  bool _zonesReady = false;
+  Future<void> _pending = Future.value();
+
+  Future<tz.Location> _localZone() async {
+    if (!_zonesReady) {
+      zones.initializeTimeZones();
+      _zonesReady = true;
+    }
+    final name = await _timezoneChannel.invokeMethod<String>('getTimeZone');
+    if (name == null || name.isEmpty) {
+      throw StateError('Missing local time zone');
+    }
+    return tz.getLocation(name);
+  }
+
+  Future<void> setDailyReadingReminder(int? minute, {required bool zh}) =>
+      _replaceReminder(
+          _readingId,
+          minute,
+          zh ? '每日阅读提醒' : 'Daily reading reminder',
+          zh ? '留一点时间，继续今天的阅读。' : 'Take a moment to read today.');
+
+  Future<void> setReviewReminders(List<int> times, {required bool zh}) {
+    for (var i = 0; i < reviewBatchLimit; i++) {
+      _replaceReminder(
+          _readingId + 1 + i,
+          i < times.length ? times[i] : null,
+          zh ? '摘录复习提醒' : 'Review reminder',
+          zh ? '有复习卡到期了。' : 'Your review cards are due.');
+    }
+    return _pending;
+  }
+
+  Future<void> cancelReminders() {
+    setDailyReadingReminder(null, zh: false);
+    return setReviewReminders(const [], zh: false);
+  }
+
+  // Serialize replacements so a slow time-zone lookup cannot resurrect a
+  // schedule after a later account switch, opt-out or reset.
+  Future<void> _replaceReminder(int id, int? value, String title, String body) {
+    return _pending = _pending.then((_) async {
+      if (!_initialized) return;
+      try {
+        await _plugin.cancel(id);
+        if (value == null) return;
+        final zone = await _localZone();
+        final daily = id == _readingId;
+        final date = daily
+            ? nextReadingReminder(tz.TZDateTime.now(zone), value)
+            : tz.TZDateTime.fromMillisecondsSinceEpoch(zone, value);
+        if (!date.isAfter(DateTime.now())) return;
+        await _plugin.zonedSchedule(
+            id,
+            title,
+            body,
+            date,
+            const NotificationDetails(
+                android:
+                    AndroidNotificationDetails('reeder_reminders', 'Reminders'),
+                iOS: DarwinNotificationDetails(),
+                macOS: DarwinNotificationDetails()),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation:
+                UILocalNotificationDateInterpretation.absoluteTime,
+            matchDateTimeComponents: daily ? DateTimeComponents.time : null);
+      } catch (e) {
+        _log.warning('reminder $id failed: ${e.runtimeType}');
+      }
+    });
   }
 
   /// Clears all delivered notifications (e.g. on app foreground).
@@ -152,15 +272,9 @@ class NotificationService {
     }
   }
 
-  // ponytail: monotonic id from a single counter is plenty for a low-volume
-  // RSS notification source; collisions under ~2^31 notifications are not a
-  // concern. Switch to a persisted counter if dedup-by-id becomes a real need.
-  static int _idCounter = 0;
-  static int _nextId() => (_idCounter++) % 0x7FFFFFFF;
-
   // Tap handling is out of scope for the new-article flow (no deep link yet);
   // log only so the wiring is visible when it lands.
   static void _onNotificationResponse(NotificationResponse response) {
-    _log.info('notification tapped: id=${response.id} payload=${response.payload}');
+    _log.info('notification tapped: id=${response.id}');
   }
 }

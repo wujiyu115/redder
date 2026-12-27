@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/services/notification_service.dart';
 import '../../data/services/remote_opml_service.dart';
 import '../../data/services/storage_cleanup.dart';
 import '../../l10n/app_localizations.dart';
@@ -14,6 +17,8 @@ import '../article_detail/widgets/article_link_preview_fetch.dart';
 import '../article_list/article_list_controller.dart';
 import '../source_list/source_list_controller.dart';
 import 'settings_list.dart';
+
+final remoteOpmlScheduleRevisionProvider = StateProvider<int>((_) => 0);
 
 final remoteOpmlTransportProvider =
     Provider<LinkPreviewTransport>((_) => const IoLinkPreviewTransport());
@@ -35,13 +40,23 @@ class _Text {
   final bool zh;
   String get title => zh ? '远程 OPML 订阅' : 'Remote OPML lists';
   String get hint => zh
-      ? '仅限本地账号。手动检查并选择新增源，远程移除或取消跟踪都不会删除本地源。'
-      : 'Local account only. Check manually and choose new feeds. Removing a feed from a list or stopping tracking keeps your local feeds.';
+      ? '仅限本地账号。可按清单开启每日检查。只提醒新增源，不会自动导入或删除本地源。'
+      : 'Local account only. Turn on daily checks for individual lists. New feeds require confirmation. Local feeds are never removed.';
   String get url => zh
       ? '公开 HTTPS 清单地址（不含查询参数）'
       : 'Public HTTPS list URL without query parameters';
   String get add => zh ? '添加清单并预览' : 'Add list and preview';
   String get check => zh ? '检查更新' : 'Check for updates';
+  String get daily => zh ? '每日检查新增源' : 'Check daily for new feeds';
+  String get alerts => zh
+      ? '发现新增时发送本地通知，需手动确认导入。'
+      : 'Notify me about new feeds. Import requires confirmation.';
+  String get denied => zh
+      ? '未获得通知权限，仍会在此页提示新增源。'
+      : 'Notifications are unavailable. New feeds will still appear here.';
+  String pending(int n) => zh
+      ? '有 $n 个新增源，点按查看'
+      : '$n new ${n == 1 ? 'feed' : 'feeds'} · Tap to review';
   String get stop => zh ? '取消跟踪，保留本地源' : 'Stop tracking and keep local feeds';
   String get none => zh ? '暂无可新增的 HTTPS 源' : 'No new HTTPS feeds';
   String get failed => zh
@@ -88,23 +103,29 @@ class _RemoteOpmlPageState extends State<_RemoteOpmlPage> {
   final _url = TextEditingController();
   final _selected = <String>{};
   RemoteOpmlPreview? _preview;
-  List<String> _lists = [];
+  List<RemoteOpmlList> _lists = [];
+  StreamSubscription<List<RemoteOpmlList>>? _subscription;
   String? _message;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _run();
+    if (!widget.service.isLocal()) return;
+    _subscription = widget.service.watchLists().listen(
+          (lists) => setState(() => _lists = lists),
+          onError: (_) => setState(() => _message = _Text.of(context).failed),
+        );
   }
 
   @override
   void dispose() {
+    _subscription?.cancel();
     _url.dispose();
     super.dispose();
   }
 
-  Future<void> _run([Future<void> Function(RemoteOpmlService)? action]) async {
+  Future<void> _run(Future<void> Function(RemoteOpmlService) action) async {
     if (_busy) return;
     final service = widget.service;
     if (!service.isLocal()) return;
@@ -113,13 +134,29 @@ class _RemoteOpmlPageState extends State<_RemoteOpmlPage> {
       _message = null;
     });
     try {
-      if (action != null) await action(service);
-      _lists = await service.lists();
+      await action(service);
     } catch (_) {
       if (mounted) _message = _Text.of(context).failed;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _scheduleChanged() {
+    if (!mounted || !widget.service.isLocal()) return;
+    ProviderScope.containerOf(context, listen: false)
+        .read(remoteOpmlScheduleRevisionProvider.notifier).state++;
+  }
+
+  void _setEnabled(RemoteOpmlList list, bool enabled) {
+    _run((service) async {
+      await service.setEnabled(list, enabled);
+      _scheduleChanged();
+      if (enabled && mounted) {
+        final granted = await NotificationService.instance.requestPermissions();
+        if (!granted && mounted) _message = _Text.of(context).denied;
+      }
+    });
   }
 
   void _check(String url, {bool add = false}) {
@@ -193,17 +230,30 @@ class _RemoteOpmlPageState extends State<_RemoteOpmlPage> {
                 for (final list in _lists)
                   SettingsSection(children: [
                     ReederListTile(
-                      title: text.check,
-                      subtitle: list,
+                      title: list.pendingCount > 0
+                          ? text.pending(list.pendingCount)
+                          : text.check,
+                      subtitle: list.url,
                       disabled: _busy,
-                      onTap: () => _check(list),
+                      onTap: () => _check(list.url),
+                    ),
+                    SettingsToggle(
+                      title: text.daily,
+                      subtitle: text.alerts,
+                      value: list.enabled,
+                      onChanged: _busy
+                          ? null
+                          : (enabled) => _setEnabled(list, enabled),
                     ),
                     ReederListTile(
                       title: text.stop,
                       disabled: _busy,
                       titleColor: ReederTheme.of(context).destructiveColor,
                       showSeparator: false,
-                      onTap: () => _run((service) => service.stop(list)),
+                      onTap: () => _run((service) async {
+                        await service.stop(list.url);
+                        _scheduleChanged();
+                      }),
                     ),
                   ]),
               ] else ...[

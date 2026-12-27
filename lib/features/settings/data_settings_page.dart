@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageRoute;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ import '../../data/services/speech_cache.dart';
 import '../../data/services/storage_cleanup.dart';
 import '../../data/services/article_retention.dart';
 import '../../data/services/article_prefetch.dart';
+import '../../data/services/sync/account_repair.dart';
 import '../../data/services/sync/sync_models.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
@@ -37,6 +39,7 @@ import '../filter/filter_controller.dart';
 import '../mutes/mute_ui.dart';
 import '../search/search_controller.dart' show searchControllerProvider;
 import '../source_list/source_list_controller.dart';
+import 'local_opml_preview_page.dart';
 import 'remote_opml_page.dart';
 import 'settings_list.dart';
 import 'storage_section.dart';
@@ -49,6 +52,7 @@ class DataSettingsPage extends ConsumerWidget {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final accountInfo = ref.watch(activeAccountInfoProvider).valueOrNull;
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
     final rebuilding =
         ref.watch(syncStatusProvider).valueOrNull == SyncStatus.syncing;
     final notifier = ref.read(settingsProvider.notifier);
@@ -188,11 +192,27 @@ class DataSettingsPage extends ConsumerWidget {
                       showSeparator: false,
                       onTap: () => _rebuild(context, ref, accountInfo.id)),
                 ]),
+              if (accountInfo != null &&
+                  accountInfo.serviceType.supportsAccountRepair)
+                SettingsSection(title: l10n.syncMaintenance, children: [
+                  ReederListTile(
+                    title: zh ? '修复账号数据' : 'Repair Account Data',
+                    subtitle: rebuilding
+                        ? l10n.syncing
+                        : zh
+                            ? '重新统计本地数量，可选补拉近期内容。无法恢复全部历史。'
+                            : 'Recount local items and optionally fetch recent items. Full history is unavailable.',
+                    disabled: rebuilding || ref.watch(resettingDataProvider),
+                    showSeparator: false,
+                    onTap: () => _repair(context, ref, accountInfo, zh),
+                  ),
+                ]),
               SettingsSection(title: l10n.importExport, children: [
                 ReederListTile(
                   title: l10n.importOpml,
                   subtitle: l10n.importOpmlDesc,
                   showDisclosure: true,
+                  disabled: ref.watch(resettingDataProvider),
                   onTap: () => _importOpml(context, ref),
                 ),
                 const RemoteOpmlTile(),
@@ -256,6 +276,76 @@ class DataSettingsPage extends ConsumerWidget {
     }
   }
 
+  Future<void> _repair(BuildContext context, WidgetRef ref,
+      SyncAccountInfo account, bool zh) async {
+    final id = account.id;
+    final t = AppLocalizations.of(context)!;
+    final unreadOnly = account.serviceType == SyncServiceType.inoreader;
+    try {
+      final owner = await ref.read(accountSwitchProvider.notifier).resolve();
+      if (!context.mounted || owner != id) return;
+      final pending =
+          (await ref.read(syncLocalDataSourceProvider).getAllQueueItems(id))
+              .isNotEmpty;
+      if (!context.mounted || ref.read(accountSwitchProvider) != id) return;
+      final scope = pending
+          ? (zh
+              ? '有待同步操作，仅可本地修复。'
+              : 'Pending changes limit repair to this device.')
+          : (zh
+              ? '联网还能补齐分组、订阅及最近最多 $repairPageSize 条${unreadOnly ? '未读' : ''}文章，不含完整历史。'
+              : 'Online repair also fills gaps in folders, feeds and up to $repairPageSize recent ${unreadOnly ? 'unread ' : ''}items. Full history is unavailable.');
+      final summary = zh
+          ? '重新统计文章和未读数。保留已有记录、笔记和队列，不发送本地操作。'
+          : 'Recount items and unread totals. Keep records, notes and queues without sending changes.';
+      final fetchRecent = await ReederDialog.show<bool>(
+        context: context,
+        builder: (_) => ReederDialog(
+          title: zh ? '修复账号数据' : 'Repair Account Data',
+          message: '${account.displayLabel}\n$summary\n$scope',
+          actions: [
+            ReederDialogAction(label: t.cancel),
+            ReederDialogAction(
+                label: zh ? '仅本地修复' : 'Repair Locally', value: false),
+            if (!pending)
+              ReederDialogAction(
+                  label: zh ? '修复并联网补拉' : 'Repair and Fetch Recent Items',
+                  value: true),
+          ],
+        ),
+      );
+      if (!context.mounted ||
+          fetchRecent == null ||
+          ref.read(accountSwitchProvider) != id ||
+          ref.read(resettingDataProvider)) {
+        return;
+      }
+      final added = await ref
+          .read(syncEngineProvider)
+          .repairAccount(id, fetchRecent: fetchRecent);
+      if (!context.mounted || ref.read(accountSwitchProvider) != id) return;
+      ref.invalidate(storageBytesProvider);
+      ref.invalidate(articleListControllerProvider);
+      ref.invalidate(sourceListControllerProvider);
+      ReederToast.show(
+          context,
+          fetchRecent
+              ? (zh
+                  ? '已重新统计，新增 $added 条文章'
+                  : 'Counts repaired. Added $added items.')
+              : (zh ? '本地统计已修复' : 'Local counts repaired'));
+    } catch (_) {
+      if (context.mounted && ref.read(accountSwitchProvider) == id) {
+        ReederToast.show(
+            context,
+            zh
+                ? '修复失败，未保存更改。请检查连接、登录状态及待同步操作。'
+                : 'Repair failed. No changes saved. Check your connection, sign-in and pending changes.',
+            isError: true);
+      }
+    }
+  }
+
   Future<void> _rebuild(BuildContext context, WidgetRef ref, int id) async {
     final t = AppLocalizations.of(context)!;
     final confirmed = await ReederDialog.show<bool>(
@@ -289,6 +379,11 @@ class DataSettingsPage extends ConsumerWidget {
   Future<void> _importOpml(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context)!;
     try {
+      final account = await ref.read(accountSwitchProvider.notifier).resolve();
+      if (!context.mounted || ref.read(accountSwitchProvider) != account) {
+        return;
+      }
+      final importer = ref.read(localOpmlImportProvider);
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['opml', 'xml'],
@@ -299,13 +394,35 @@ class DataSettingsPage extends ConsumerWidget {
       final content = picked.bytes != null
           ? utf8.decode(picked.bytes!)
           : await File(picked.path!).readAsString();
-      if (!context.mounted) return;
-      final count = await ref
-          .read(sourceListControllerProvider.notifier)
-          .importOpml(content);
-      if (context.mounted) {
-        ReederToast.show(context, l10n.opmlImportSuccess(count));
+      if (!context.mounted || ref.read(localOpmlImportProvider) != importer) {
+        return;
       }
+      final preview = await importer.previewOpml(content);
+      if (!context.mounted || ref.read(localOpmlImportProvider) != importer) {
+        return;
+      }
+      final imported = await Navigator.of(context).push(
+        CupertinoPageRoute<OpmlImportResult>(
+          builder: (_) => LocalOpmlPreviewPage(preview: preview),
+        ),
+      );
+      if (imported == null ||
+          !context.mounted ||
+          ref.read(localOpmlImportProvider) != importer) {
+        return;
+      }
+      if (imported.count == 0) {
+        ReederToast.show(context, l10n.opmlImportFailed, isError: true);
+        return;
+      }
+      ref.invalidate(articleListControllerProvider);
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      final message = imported.count == imported.total
+          ? l10n.opmlImportSuccess(imported.count)
+          : zh
+              ? '已导入 ${imported.count} / ${imported.total} 个源'
+              : 'Imported ${imported.count} of ${imported.total} feeds';
+      ReederToast.show(context, message);
     } catch (_) {
       if (context.mounted) {
         ReederToast.show(context, l10n.opmlImportFailed, isError: true);

@@ -19,7 +19,15 @@ class GoogleReaderApi {
   static const _log = AppLogger('GReaderAPI');
 
   final int idPageSize;
-  GoogleReaderApi({required String baseUrl, Dio? dio, this.idPageSize = 1000})
+  final bool useWriteToken;
+  String? _writeToken;
+
+  GoogleReaderApi({
+    required String baseUrl,
+    Dio? dio,
+    this.idPageSize = 1000,
+    this.useWriteToken = false,
+  })
       : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         _dio = dio ?? DioClient.instance.dio;
 
@@ -27,11 +35,13 @@ class GoogleReaderApi {
 
   /// Sets the auth token for subsequent requests.
   void setAuthToken(String token) {
+    _writeToken = null;
     _authToken = token;
   }
 
   /// Clears the auth token.
   void clearAuthToken() {
+    _writeToken = null;
     _authToken = null;
   }
 
@@ -90,7 +100,7 @@ class GoogleReaderApi {
       for (final line in lines) {
         if (line.startsWith('Auth=')) {
           final token = line.substring(5).trim();
-          _authToken = token;
+          setAuthToken(token);
           _log.info('clientLogin: success');
           return token;
         }
@@ -644,10 +654,26 @@ class GoogleReaderApi {
 
   // ─── Private Helpers ────────────────────────────────────────────────
 
-  Future<Response<dynamic>> _postForm(String path, Map<String, dynamic> data) {
+  Future<Response<dynamic>> _postForm(
+    String path,
+    Map<String, dynamic> data,
+  ) async {
+    final auth = _authToken;
+    // FreshRSS requires a separate form token, scoped to the login.
+    if (useWriteToken && _writeToken == null) {
+      final response = await _dio.get<String>(
+        _apiUrl('/reader/api/0/token'),
+        options: _authOptions().copyWith(responseType: ResponseType.plain),
+      );
+      final token = response.data?.trim() ?? '';
+      if (auth == null || auth != _authToken || token.isEmpty) {
+        throw StateError('Missing or stale Reader write token');
+      }
+      _writeToken = token;
+    }
     return _dio.post(
       _apiUrl(path),
-      data: {...data, if (_authToken != null) 'T': _authToken},
+      data: {...data, if (auth != null) 'T': _writeToken ?? auth},
       options: _authOptions(contentType: Headers.formUrlEncodedContentType),
     );
   }
@@ -735,15 +761,18 @@ class GReaderCategory {
 class GReaderTag {
   final String id;
   final String? sortId;
+  final String? type;
 
   GReaderTag({
     required this.id,
     this.sortId,
+    this.type,
   });
 
   factory GReaderTag.fromJson(Map<String, dynamic> json) {
     return GReaderTag(
       id: json['id'] as String,
+      type: json['type'] as String?,
       sortId: json['sortid'] as String?,
     );
   }

@@ -23,8 +23,10 @@ class _RecordingAdapter implements HttpClientAdapter {
     requestBodies.add(requestStream == null
         ? ''
         : await utf8.decoder.bind(requestStream).join());
+    final result = onRequest(options);
+    if (result is ResponseBody) return result;
     return ResponseBody.fromString(
-      jsonEncode(onRequest(options)),
+      jsonEncode(result),
       200,
       headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType],
@@ -139,6 +141,47 @@ void main() {
     expect(form['T'], ['token']);
     expect(form['i'], ['12', '34']);
     expect(form['a'], ['user/-/state/com.google/starred']);
+  });
+
+  test('FreshRSS gets a separate write token once per login', () async {
+    adapter = _RecordingAdapter((request) {
+      if (!request.path.endsWith('/token')) return 'OK';
+      final auth = request.headers['Authorization'];
+      return ResponseBody.fromString(
+          auth == 'GoogleLogin auth=first' ? 'first-write\n' : 'second-write\n',
+          200);
+    });
+    api = GoogleReaderApi(
+      baseUrl: 'https://reader.example.com/api/greader.php',
+      dio: Dio()..httpClientAdapter = adapter,
+      useWriteToken: true,
+    )..setAuthToken('first');
+    await api.starItems(['12']);
+    await api.starItems(['13']);
+    api.setAuthToken('second');
+    await api.starItems(['14']);
+    expect(adapter.requests.map((r) => r.method),
+        ['GET', 'POST', 'POST', 'GET', 'POST']);
+    expect(
+        adapter.requestBodies
+            .where((body) => body.isNotEmpty)
+            .map((body) => Uri.splitQueryString(body)['T']),
+        ['first-write', 'first-write', 'second-write']);
+  });
+
+  test('FreshRSS skips the write if the login changes during token fetch',
+      () async {
+    adapter = _RecordingAdapter((request) {
+      api.setAuthToken('other');
+      return ResponseBody.fromString('stale-write', 200);
+    });
+    api = GoogleReaderApi(
+      baseUrl: 'https://reader.example.com',
+      dio: Dio()..httpClientAdapter = adapter,
+      useWriteToken: true,
+    )..setAuthToken('first');
+    await expectLater(api.starItems(['12']), throwsStateError);
+    expect(adapter.requests.single.method, 'GET');
   });
 
   group('getUnreadItemIds', () {

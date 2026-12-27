@@ -4,6 +4,12 @@ import '../../datasources/remote/feedbin_remote_ds.dart';
 import 'sync_models.dart';
 import 'sync_service.dart';
 
+typedef FeedbinSyncArticles = ({
+  List<SyncArticle> articles,
+  Set<String> unread,
+  Set<String> starred,
+});
+
 /// Feedbin sync service implementation.
 ///
 /// Implements the [SyncService] interface for Feedbin's REST API v2.
@@ -76,6 +82,9 @@ class FeedbinSyncService implements SyncService {
 
   @override
   bool get isAuthenticated => _credentials != null && _credentials!.isBasicAuth;
+
+  bool matchesLogin(String? username) =>
+      username != null && _credentials?.username == username;
 
   @override
   Future<bool> validateCredentials() async {
@@ -166,59 +175,89 @@ class FeedbinSyncService implements SyncService {
     );
   }
 
+  static int _numericId(String raw) {
+    final id = int.tryParse(raw);
+    if (id == null || id <= 0 || id.toString() != raw) {
+      throw const FormatException('Invalid Feedbin ID');
+    }
+    return id;
+  }
+
+  // Feed and subscription IDs are different namespaces and can overlap.
+  Future<Map<String, String>> _subscriptionIds() async {
+    final byFeed = <String, String>{};
+    final ids = <String>{};
+    for (final sub in await _remoteDataSource.getSubscriptions()) {
+      _numericId(sub.feedId);
+      _numericId(sub.id);
+      if (byFeed.containsKey(sub.feedId) || !ids.add(sub.id)) {
+        throw StateError('Ambiguous Feedbin subscription');
+      }
+      byFeed[sub.feedId] = sub.id;
+    }
+    return byFeed;
+  }
+
+  Future<String> _subscriptionId(String feedId) async {
+    _numericId(feedId);
+    return (await _subscriptionIds())[feedId] ??
+        (throw StateError('Missing Feedbin subscription'));
+  }
+
+  // A previous DELETE may have succeeded before its response was lost.
+  Future<void> retryRemoveFeeds(List<String> feedIds) async {
+    if (feedIds.isEmpty) throw const FormatException('Missing Feedbin ID');
+    for (final feedId in feedIds) {
+      _numericId(feedId);
+    }
+    final byFeed = await _subscriptionIds();
+    for (final feedId in feedIds.toSet()) {
+      final id = byFeed[feedId];
+      if (id != null) await _remoteDataSource.deleteSubscription(id);
+    }
+  }
+
   @override
   Future<void> removeFeed(String feedRemoteId) async {
-    // First, remove any taggings for this feed
-    final taggings = await _remoteDataSource.getTaggings();
-    for (final tagging in taggings) {
-      if (tagging.feedId == feedRemoteId) {
-        try {
-          await _remoteDataSource.deleteTagging(tagging.id);
-        } catch (e) {
-          // Ignore tagging deletion errors
-        }
-      }
-    }
-
-    // Then delete the subscription
-    await _remoteDataSource.deleteSubscription(feedRemoteId);
+    final id = await _subscriptionId(feedRemoteId);
+    await _remoteDataSource.deleteSubscription(id);
   }
 
   @override
   Future<void> renameFeed(String feedRemoteId, String newTitle) async {
     await _remoteDataSource.updateSubscription(
-      subscriptionId: feedRemoteId,
+      subscriptionId: await _subscriptionId(feedRemoteId),
       title: newTitle,
     );
   }
 
   @override
   Future<void> moveFeed(String feedRemoteId, String? folderId) async {
-    // Remove existing taggings for this feed
+    final feedId = _numericId(feedRemoteId);
+    if (folderId != null && folderId.trim().isEmpty) {
+      throw ArgumentError('Empty Feedbin folder name');
+    }
     final taggings = await _remoteDataSource.getTaggings();
-    for (final tagging in taggings) {
-      if (tagging.feedId == feedRemoteId) {
-        try {
-          await _remoteDataSource.deleteTagging(tagging.id);
-        } catch (e) {
-          // Ignore tagging deletion errors
-        }
+    final current = taggings.where((t) => t.feedId == feedRemoteId).toList();
+    for (final tag in current) {
+      _numericId(tag.id);
+      if (taggings.where((t) => t.id == tag.id).length != 1) {
+        throw StateError('Ambiguous Feedbin tagging');
       }
     }
-
-    // If folderId is provided, create a new tagging
-    if (folderId != null) {
-      final feedId = int.tryParse(feedRemoteId);
-      if (feedId != null) {
-        try {
-          await _remoteDataSource.createTagging(
-            name: folderId,
-            feedId: feedId,
-          );
-        } catch (e) {
-          // Ignore tagging errors
-        }
+    if (folderId != null && !current.any((t) => t.name == folderId)) {
+      final added = await _remoteDataSource.createTagging(
+        name: folderId,
+        feedId: feedId,
+      );
+      _numericId(added.id);
+      if (added.feedId != feedRemoteId || added.name != folderId ||
+          taggings.any((t) => t.id == added.id)) {
+        throw StateError('Unconfirmed Feedbin tagging');
       }
+    }
+    for (final tag in current) {
+      if (tag.name != folderId) await _remoteDataSource.deleteTagging(tag.id);
     }
   }
 
@@ -287,21 +326,39 @@ class FeedbinSyncService implements SyncService {
 
   @override
   Future<List<SyncArticle>> getArticles({DateTime? since, int? limit}) async {
-    // Fetch entries
-    final entriesResponse = await _remoteDataSource.getEntries(
-      since: since,
-      perPage: limit,
-    );
+    final page = await _remoteDataSource.getEntries(since: since, perPage: limit);
+    return (await _withState(page.entries)).articles;
+  }
 
-    // Fetch unread and starred IDs to determine state
-    final unreadIds = await _remoteDataSource.getUnreadEntries();
-    final starredIds = await _remoteDataSource.getStarredEntries();
+  Future<FeedbinSyncArticles> getSyncArticles({DateTime? since}) async {
+    const pageSize = 100;
+    final entries = <String, FeedbinEntry>{};
+    var page = 1;
+    while (true) {
+      final response = await _remoteDataSource.getEntries(
+        page: page,
+        since: since,
+        perPage: pageSize,
+      );
+      final previousCount = entries.length;
+      for (final entry in response.entries) {
+        entries[entry.id] = entry;
+      }
+      final next = response.nextPage;
+      if (entries.length == previousCount &&
+          (next != null || response.entries.isNotEmpty)) {
+        throw StateError('Repeated Feedbin entries page');
+      }
+      if (next == null && response.entries.length < pageSize) break;
+      page = next ?? page + 1;
+    }
+    return _withState(entries.values);
+  }
 
-    final unreadIdSet = unreadIds.toSet();
-    final starredIdSet = starredIds.toSet();
-
-    // Convert to SyncArticle
-    return entriesResponse.entries.map((entry) {
+  Future<FeedbinSyncArticles> _withState(Iterable<FeedbinEntry> entries) async {
+    final unread = (await _remoteDataSource.getUnreadEntries()).toSet();
+    final starred = (await _remoteDataSource.getStarredEntries()).toSet();
+    final articles = entries.map((entry) {
       return SyncArticle(
         remoteId: entry.id,
         feedRemoteId: entry.feedId,
@@ -311,14 +368,15 @@ class FeedbinSyncService implements SyncService {
         url: entry.url,
         author: entry.author,
         publishedAt: entry.publishedAt,
-        isRead: !unreadIdSet.contains(entry.id),
-        isStarred: starredIdSet.contains(entry.id),
+        isRead: !unread.contains(entry.id),
+        isStarred: starred.contains(entry.id),
         imageUrl: entry.imageUrl,
         audioUrl: null,
         videoUrl: null,
         audioDuration: null,
       );
     }).toList();
+    return (articles: articles, unread: unread, starred: starred);
   }
 
   @override

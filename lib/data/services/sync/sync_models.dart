@@ -29,6 +29,15 @@ enum SyncServiceType {
 
 /// Extension to provide display metadata for [SyncServiceType].
 extension SyncServiceTypeExtension on SyncServiceType {
+  bool get supportsAccountRepair => switch (this) {
+        SyncServiceType.feedbin ||
+        SyncServiceType.freshRss ||
+        SyncServiceType.feedly ||
+        SyncServiceType.inoreader =>
+          true,
+        _ => false,
+      };
+
   /// Human-readable service name.
   String get displayName {
     switch (this) {

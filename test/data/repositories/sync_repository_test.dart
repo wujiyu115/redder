@@ -253,6 +253,17 @@ void main() {
         expect(captured.serverUrl.value, 'https://old.example.com');
       });
 
+      test('Feedbin cannot change the username of an existing account',
+          () async {
+        final feedbin =
+            existing().copyWith(serviceType: SyncServiceType.feedbin.index);
+        when(mockLocalDs.getAccountById(1)).thenAnswer((_) async => feedbin);
+
+        await expectLater(
+            repository.updateAccount(1, username: 'newuser'), throwsStateError);
+        verifyNever(mockLocalDs.upsertAccount(any));
+      });
+
       test('throws StateError when the account does not exist', () async {
         when(mockLocalDs.getAccountById(42)).thenAnswer((_) async => null);
 

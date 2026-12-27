@@ -21,6 +21,9 @@ class SourceItem extends StatefulWidget {
   /// URL of the feed icon (used if icon is null).
   final String? iconUrl;
 
+  /// Optional drag handle in place of the usual leading icon.
+  final Widget Function(Widget icon)? dragHandle;
+
   /// Title text.
   final String title;
 
@@ -47,6 +50,7 @@ class SourceItem extends StatefulWidget {
     super.key,
     this.icon,
     this.iconUrl,
+    this.dragHandle,
     required this.title,
     this.count = 0,
     this.showCount = true,
@@ -80,6 +84,13 @@ class _SourceItemState extends State<SourceItem> {
     final theme = ReederTheme.of(context);
 
     final showCount = widget.showCount && widget.count > 0;
+    final dragHandle = widget.dragHandle;
+    final indent = widget.indented ? AppDimensions.spacingXL : 0.0;
+    final icon = SizedBox(
+      width: AppDimensions.feedIconSize,
+      height: AppDimensions.feedIconSize,
+      child: _buildIcon(theme),
+    );
     final row = Semantics(
       label: showCount ? '${widget.title}, ${widget.count}' : widget.title,
       button: true,
@@ -101,22 +112,19 @@ class _SourceItemState extends State<SourceItem> {
             ? theme.separatorColor.withValues(alpha: 0.3)
             : theme.backgroundColor,
         padding: EdgeInsets.only(
-          left: widget.indented
-              ? AppDimensions.listItemPaddingH + AppDimensions.spacingXL
-              : AppDimensions.listItemPaddingH,
+          left: dragHandle == null
+              ? AppDimensions.listItemPaddingH + indent
+              : AppDimensions.spacingXS,
           right: AppDimensions.listItemPaddingH,
           top: AppDimensions.spacingS + 2,
           bottom: AppDimensions.spacingS + 2,
         ),
         child: Row(
           children: [
-            // Icon
-            SizedBox(
-              width: AppDimensions.feedIconSize,
-              height: AppDimensions.feedIconSize,
-              child: _buildIcon(theme),
-            ),
-            const SizedBox(width: AppDimensions.spacingM),
+            if (dragHandle == null) ...[
+              icon,
+              const SizedBox(width: AppDimensions.spacingM),
+            ],
 
             // Title
             Expanded(
@@ -154,10 +162,12 @@ class _SourceItemState extends State<SourceItem> {
       ),
     );
     final showMenu = widget.onLongPressAt;
-    if (showMenu == null) return row;
+    if (showMenu == null && dragHandle == null) return row;
     return Row(children: [
+      if (dragHandle != null)
+        Padding(padding: EdgeInsets.only(left: indent), child: dragHandle(icon)),
       Expanded(child: row),
-      ReederMoreButton(onPressed: showMenu),
+      if (showMenu != null) ReederMoreButton(onPressed: showMenu),
     ]);
   }
 

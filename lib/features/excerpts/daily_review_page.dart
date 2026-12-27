@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../data/services/excerpt_review_service.dart';
+import '../../data/services/notification_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/widgets/empty_state.dart';
@@ -27,15 +28,42 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
   final revealed = <int>{};
   bool showNotes = false;
   bool _busy = false;
+  Set<int>? _session;
+  int _total = 0;
+
+  void _exitSession() => setState(() {
+        _session = null;
+        revealed.clear();
+      });
+
+  Future<void> _toggleReminder(int? account, bool enabled) async {
+    await setReviewReminder(account, enabled);
+    if (!mounted) return;
+    ref.invalidate(reviewReminderEnabledProvider(account));
+    if (enabled &&
+        !await NotificationService.instance.requestPermissions() &&
+        mounted) {
+      ReederToast.show(context, ExcerptStrings.of(context).notificationsDenied,
+          isError: true);
+    }
+  }
 
   Future<void> _review(ExcerptReviewCard card,
       {required bool remembered}) async {
-    if (_busy) return;
+    if (_busy || (ref.read(accountSwitchProvider) ?? 0) != card.excerpt.scope) {
+      return;
+    }
     _busy = true;
     try {
       await reviewCard(card, remembered: remembered);
-      if (!mounted) return;
-      setState(() => revealed.remove(card.excerpt.id));
+      if (!mounted ||
+          (ref.read(accountSwitchProvider) ?? 0) != card.excerpt.scope) {
+        return;
+      }
+      setState(() {
+        revealed.remove(card.excerpt.id);
+        _session?.remove(card.excerpt.id);
+      });
       ref.invalidate(dueReviewCardsProvider);
     } finally {
       _busy = false;
@@ -72,7 +100,7 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
           border: Border(
               bottom: BorderSide(color: theme.separatorColor, width: .5))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (source.isNotEmpty) Text(source, style: detail),
+        if (_session == null && source.isNotEmpty) Text(source, style: detail),
         const SizedBox(height: 4),
         Text(card.prompt,
             style:
@@ -81,7 +109,7 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
           const SizedBox(height: 6),
           Text(s.answer(card.answer),
               style: theme.typography.body.copyWith(color: theme.accentColor)),
-          if (showNotes && excerpt.note.trim().isNotEmpty)
+          if (_session == null && showNotes && excerpt.note.trim().isNotEmpty)
             Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(excerpt.note, style: detail)),
@@ -100,8 +128,9 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
                 label: s.reviewAgain,
                 onPressed: () => _review(card, remembered: false)),
           ],
-          ReederButton.text(
-              label: s.removeReviewCard, onPressed: () => _removeCard(card)),
+          if (_session == null)
+            ReederButton.text(
+                label: s.removeReviewCard, onPressed: () => _removeCard(card)),
         ]),
       ]),
     );
@@ -118,17 +147,68 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
       setState(() {
         revealed.clear();
         showNotes = false;
+        _session = null;
       });
     });
-    final cards =
-        ref.watch(dueReviewCardsProvider(ref.watch(accountSwitchProvider)));
-    final today =
-        ref.watch(dailyReviewProvider(ref.watch(accountSwitchProvider)));
+    final account = ref.watch(accountSwitchProvider);
+    final cards = ref.watch(dueReviewCardsProvider(account));
+    final session = _session;
+    if (session != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _exitSession();
+        },
+        child: ReederScaffold(
+          navBar: ReederNavBar(
+              title: s.focusReview, showBackButton: true, onBack: _exitSession),
+          body: cards.when(
+            loading: () => const Center(child: CupertinoActivityIndicator()),
+            error: (_, __) => Center(child: Text(text.error)),
+            data: (due) {
+              final remaining =
+                  due.where((card) => session.contains(card.excerpt.id));
+              if (remaining.isEmpty) {
+                return Center(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(s.reviewComplete, style: theme.typography.listTitle),
+                  ReederButton.text(
+                      label: s.exitReview, onPressed: _exitSession),
+                ]));
+              }
+              final card = remaining.first;
+              return Center(
+                  child: SingleChildScrollView(
+                key: ValueKey(card.excerpt.id),
+                padding: const EdgeInsets.all(16),
+                child: Column(children: [
+                  Text('${_total - remaining.length + 1} / $_total',
+                      style: detail),
+                  _reviewCard(context, card, s, theme, detail),
+                ]),
+              ));
+            },
+          ),
+        ),
+      );
+    }
+    final reminder =
+        ref.watch(reviewReminderEnabledProvider(account)).valueOrNull;
+    final today = ref.watch(dailyReviewProvider(account));
     return ReederScaffold(
       navBar: ReederNavBar(
         title: text.dailyReview,
         showBackButton: true,
         onBack: () => context.pop(),
+        actions: [
+          if (reminder != null)
+            ReederButton.icon(
+              label: s.reviewReminder(reminder),
+              icon: Icon(
+                  reminder ? CupertinoIcons.bell_fill : CupertinoIcons.bell),
+              onPressed: () => _toggleReminder(account, !reminder),
+            ),
+        ],
       ),
       body: cards.when(
         loading: () => const Center(child: CupertinoActivityIndicator()),
@@ -143,7 +223,22 @@ class _DailyReviewPageState extends ConsumerState<DailyReviewPage> {
                     if (due.isNotEmpty) ...[
                       Padding(
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                          child: Text(s.dueReviewCards, style: detail)),
+                          child: Wrap(
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 12,
+                              children: [
+                                Text(s.dueReviewCards, style: detail),
+                                ReederButton.text(
+                                    label: s.focusReview,
+                                    onPressed: () => setState(() {
+                                          revealed.clear();
+                                          showNotes = false;
+                                          _session = due
+                                              .map((card) => card.excerpt.id)
+                                              .toSet();
+                                          _total = _session!.length;
+                                        })),
+                              ])),
                       if (due.any((c) => c.excerpt.note.trim().isNotEmpty))
                         Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 12, 4),

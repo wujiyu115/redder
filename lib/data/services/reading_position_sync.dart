@@ -8,9 +8,12 @@ import 'package:drift/drift.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/database/app_database.dart';
+import '../models/search_options.dart';
 import 'reading_position_tombstone.dart';
 import 'sync/sync_models.dart';
 import 'webdav_backup.dart';
+
+part 'timeline_position_sync.dart';
 
 /// Result of a two-way merge: [applied] remote positions updated locally,
 /// [total] positions written back to the remote file.
@@ -18,8 +21,9 @@ typedef ReadingPositionSyncResult = ({int applied, int total});
 
 /// Two-way merge of reading positions through WebDAV.
 ///
-/// Only an article hash, fraction, reader view flag and timestamp leave the
-/// device: no titles, URLs, article text or anchors. Accounts are isolated by a
+/// Article progress uses hashes, fraction, view mode and timestamp. A separate
+/// opt-in file contains hashed timeline targets and view options. No titles,
+/// URLs or article text are sent. Accounts are isolated by a
 /// stable service identity hash so local article/account IDs may differ across
 /// devices.
 class ReadingPositionSyncService {
@@ -40,6 +44,7 @@ class ReadingPositionSyncService {
   static const defaultTimeout = Duration(seconds: 15);
   static const maxFileBytes = 1024 * 1024;
   static const _enabledKey = 'webdav.reading_positions_enabled';
+  static const _timelineKey = 'webdav.timeline_positions_enabled';
   static const _identityKey = 'webdav.reading_positions_identity';
   static const _format = 1;
   static const _kind = 'reading_positions';
@@ -104,6 +109,7 @@ class ReadingPositionSyncService {
     final key = '$_identityKey.${login.key}';
     if (login.identity == trimmed) return;
     await _storage.write(key: '$_enabledKey.$accountId', value: '');
+    await setTimelineEnabled(false, accountId: accountId);
     await _storage.write(key: key, value: trimmed);
   }
 
@@ -156,7 +162,28 @@ class ReadingPositionSyncService {
       grant = _grant(login.key, scope, config);
       if (automatic) grant = 'auto.$grant';
     }
+    if (!enabled) await setTimelineEnabled(false, accountId: accountId);
     await _storage.write(key: '$_enabledKey.$accountId', value: grant);
+  }
+
+  Future<bool> timelineEnabled(int? accountId) async {
+    final grant = await _storage.read(key: '$_timelineKey.$accountId');
+    if (grant == null || grant.isEmpty) return false;
+    return grant ==
+        (await _storage.read(key: '$_enabledKey.$accountId'))
+            ?.replaceFirst(RegExp(r'^auto\.'), '');
+  }
+
+  Future<void> setTimelineEnabled(bool enabled,
+      {required int? accountId}) async {
+    final key = '$_timelineKey.$accountId';
+    if (!enabled) return _storage.write(key: key, value: '');
+    final grant = await _storage.read(key: '$_enabledKey.$accountId');
+    if (grant == null || grant.isEmpty) {
+      throw StateError('Enable reading position sync first');
+    }
+    await _storage.write(
+        key: key, value: grant.replaceFirst(RegExp(r'^auto\.'), ''));
   }
 
   /// Stable article identity across devices, matching the app's
@@ -195,6 +222,7 @@ class ReadingPositionSyncService {
       }
     }
 
+    final includeTimelines = await timelineEnabled(accountId);
     final uri = config.baseUri.resolve('reeder-progress-$scope.json');
     for (var attempt = 0;; attempt++) {
       if (attempt > 0) await checkGrant();
@@ -250,11 +278,22 @@ class ReadingPositionSyncService {
       // Apply only the accepted snapshot, never a failed or conflicting PUT.
       final applied = await _applyRemote(remote.positions, remote.deletions,
           local, localDeleted, accountId, checkGrant);
-      return (applied: applied, total: merged.length);
+      if (!includeTimelines) return (applied: applied, total: merged.length);
+      final lists = await _syncTimelines(accountId, config, scope, () async {
+        await checkGrant();
+        if (!await timelineEnabled(accountId)) {
+          throw StateError('Timeline sync disabled');
+        }
+      });
+      return (
+        applied: applied + lists.applied,
+        total: merged.length + lists.total
+      );
     }
   }
 
-  Future<_RemoteFile> _pull(WebDavConfig config, Uri uri) async {
+  Future<({String? etag, Map<String, dynamic>? data})> _readFile(
+      WebDavConfig config, Uri uri, String kind) async {
     final response = await _dio.getUri<ResponseBody>(
       uri,
       options: Options(
@@ -266,7 +305,7 @@ class ReadingPositionSyncService {
       ),
     );
     if (response.statusCode == 404) {
-      return const _RemoteFile(etag: null, positions: {}, deletions: {});
+      return (etag: null, data: null);
     }
     final etag = response.headers.value(HttpHeaders.etagHeader);
     if (etag == null || !RegExp(r'^"[^"\x00-\x20\x7f]*"$').hasMatch(etag)) {
@@ -295,9 +334,18 @@ class ReadingPositionSyncService {
     final decoded = jsonDecode(utf8.decode(data));
     if (decoded is! Map<String, dynamic> ||
         decoded['format'] != _format ||
-        decoded['kind'] != _kind) {
+        decoded['kind'] != kind) {
       throw const FormatException('Unsupported reading position sync file');
     }
+    return (etag: etag, data: decoded);
+  }
+
+  Future<_RemoteFile> _pull(WebDavConfig config, Uri uri) async {
+    final (:etag, :data) = await _readFile(config, uri, _kind);
+    if (data == null) {
+      return const _RemoteFile(etag: null, positions: {}, deletions: {});
+    }
+    final decoded = data;
     final raw = decoded['positions'];
     if (raw is! List) {
       throw const FormatException('Reading positions are invalid');
@@ -523,7 +571,15 @@ class ReadingPositionSyncService {
             {'key': key, 'deletedMs': deletions[key]}
         ],
     };
+    await _writeFile(config, uri, payload, ifMatch);
+  }
+
+  Future<void> _writeFile(WebDavConfig config, Uri uri,
+      Map<String, dynamic> payload, String? ifMatch) async {
     final bytes = utf8.encode(jsonEncode(payload));
+    if (bytes.length > maxFileBytes) {
+      throw const FormatException('Progress file too large');
+    }
     await _dio.putUri<void>(
       uri,
       data: Uint8List.fromList(bytes),

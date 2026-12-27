@@ -5,7 +5,9 @@ import 'package:reeder/l10n/app_localizations.dart';
 
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/providers/account_provider.dart';
 import '../../../shared/widgets/reeder_dialog.dart';
+import '../../../shared/widgets/reeder_switch.dart';
 import '../../../shared/widgets/reeder_text_field.dart';
 import '../../../data/services/feed_discovery_service.dart';
 import '../source_list_controller.dart';
@@ -14,15 +16,17 @@ import '../source_list_controller.dart';
 ///
 /// Allows users to enter a URL, discover available feeds,
 /// preview them, and subscribe.
-void showAddFeedDialog(BuildContext context) {
+void showAddFeedDialog(BuildContext context, {String? initialUrl}) {
   ReederDialog.show(
     context: context,
-    builder: (context) => const _AddFeedDialogContent(),
+    builder: (context) => _AddFeedDialogContent(initialUrl: initialUrl),
   );
 }
 
 class _AddFeedDialogContent extends ConsumerStatefulWidget {
-  const _AddFeedDialogContent();
+  const _AddFeedDialogContent({this.initialUrl});
+
+  final String? initialUrl;
 
   @override
   ConsumerState<_AddFeedDialogContent> createState() =>
@@ -31,9 +35,10 @@ class _AddFeedDialogContent extends ConsumerStatefulWidget {
 
 class _AddFeedDialogContentState
     extends ConsumerState<_AddFeedDialogContent> {
-  final _urlController = TextEditingController();
+  late final _urlController = TextEditingController(text: widget.initialUrl);
   final _discoveryService = FeedDiscoveryService();
 
+  bool _autoGroup = true;
   bool _isLoading = false;
   String? _error;
   List<DiscoveredFeedInfo>? _discoveredFeeds;
@@ -79,18 +84,24 @@ class _AddFeedDialogContentState
   }
 
   Future<void> _subscribeFeed(DiscoveredFeedInfo feedInfo) async {
+    final route = ModalRoute.of(context)!;
     setState(() {
       _isLoading = true;
       _error = null;
     });
 
     try {
-      await ref
-          .read(sourceListControllerProvider.notifier)
-          .addFeed(feedInfo.feedUrl, parsed: feedInfo.parsed);
+      await ref.read(sourceListControllerProvider.notifier).addFeed(
+            feedInfo.feedUrl,
+            parsed: feedInfo.parsed,
+            autoGroup: _autoGroup && ref.read(accountSwitchProvider) == null,
+          );
 
-      if (mounted) {
-        Navigator.of(context).pop();
+      if (route.isCurrent) {
+        route.navigator!.pop();
+      } else if (route.isActive) {
+        // A second reed link may have opened a new dialog during the save.
+        route.navigator!.removeRoute(route);
       }
     } catch (e) {
       if (!mounted) return;
@@ -106,20 +117,16 @@ class _AddFeedDialogContentState
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
 
-    return Padding(
-      padding: const EdgeInsets.all(AppDimensions.spacing),
-      child: Column(
+    final isZh = Localizations.localeOf(context).languageCode == 'zh';
+    final local = ref.watch(accountSwitchProvider) == null;
+
+    return ReederDialog(
+      width: 400,
+      title: l10n.addFeed,
+      content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title
-          Text(
-            l10n.addFeed,
-            style: theme.typography.articleTitle,
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: AppDimensions.spacing),
-
           // Grouped input card: URL field + discover action share one frame
           // so the address bar no longer floats on its own.
           Container(
@@ -175,6 +182,38 @@ class _AddFeedDialogContentState
                   ),
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: AppDimensions.spacingM),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isZh ? '按内容类型自动分类' : 'Auto-group by content type',
+                    style: theme.typography.body,
+                  ),
+                ),
+                Semantics(
+                  toggled: local && _autoGroup,
+                  enabled: local && !_isLoading,
+                  child: ReederSwitch(
+                    value: local && _autoGroup,
+                    disabled: !local || _isLoading,
+                    onChanged: (value) => setState(() => _autoGroup = value),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingS),
+          Text(
+            isZh
+                ? '仅为本次新增且未指定文件夹的本地订阅创建或复用分类文件夹。已有订阅和同步账号的分组保持不变。'
+                : 'Creates or reuses a folder for this new local feed if none is selected. Existing feeds and synced accounts keep their folders.',
+            style: theme.typography.caption.copyWith(
+              color: theme.secondaryTextColor,
             ),
           ),
 

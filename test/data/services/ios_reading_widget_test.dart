@@ -37,8 +37,9 @@ void main() {
 
   test('all three widget links use the Flutter cold and warm shortcut channel',
       () {
+    final schemes = plistValue('Runner/Info.plist', 'CFBundleURLSchemes');
     expect(
-        plistValue('Runner/Info.plist', 'CFBundleURLSchemes').trim(), 'reeder');
+        schemes.trim().split(RegExp(r'\s+')), containsAll(['reeder', 'reed']));
     expect(data, contains(r'reeder://widget/\(rawValue)'));
     for (final kind in [
       IncomingShareService.openUnread,

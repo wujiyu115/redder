@@ -21,6 +21,7 @@ import '../../shared/widgets/reeder_toast.dart';
 import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../article_list/article_list_controller.dart';
+import '../article_list/widgets/article_shortcut_actions.dart';
 import '../excerpts/excerpts.dart';
 import '../excerpts/article_selection.dart';
 import '../history/reading_history.dart';
@@ -741,9 +742,49 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         matches != null &&
         matches.count > 0 &&
         !matches.inTitle;
+    final controller = ref.read(articleDetailControllerProvider(
+        (widget.articleId, widget.timelineId)).notifier);
+    final later = state.laterTagId;
+    final bookmark = state.bookmarksTagId;
+    void forward(bool repeat) {
+      if (!_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (!position.hasContentDimensions ||
+          !position.hasViewportDimension ||
+          position.viewportDimension <= 0) {
+        return;
+      }
+      if (position.extentAfter <= 0) {
+        if (!repeat && !state.isReaderLoading && matches == null) {
+          _openNextArticle();
+        }
+        return;
+      }
+      _stepScreen(1, paging: paging);
+    }
+
     return ReadingShortcuts(
       focusNode: _shortcutFocus,
-      onForward: () => _stepScreen(1, paging: paging),
+      onAdjacent: _openAdjacentArticle,
+      onOpen: () => openArticleExternally(context, state.article.url),
+      onLater: later == null ? null : () => controller.toggleTag(later),
+      onBookmark: bookmark == null ? null : () => controller.toggleTag(bookmark),
+      onFavorite: controller.toggleStarred,
+      onTimeline: (jump) =>
+          returnToTimeline(context, ref, widget.timelineId, jump),
+      onSpace: (repeat) {
+        if (readingAloud) {
+          if (!repeat) ref.read(narrationProvider.notifier).togglePause();
+        } else if (!article) {
+          if (!repeat) {
+            playArticleMedia(context, ref, state.article, widget.timelineId,
+                state.feedTitle);
+          }
+        } else {
+          forward(repeat);
+        }
+      },
+      onForward: forward,
       onBackward: () => _stepScreen(-1, paging: paging),
       onFind: _openFind,
       onEscape: _escape,
@@ -894,12 +935,20 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       sliver: SliverToBoxAdapter(
                         child: Align(
                           alignment: Alignment.centerLeft,
-                          child: ReederButton(
-                            key: const ValueKey('next-article-footer'),
-                            variant: ReederButtonVariant.outlined,
-                            label: l10n.nextArticle,
-                            disabled: _openingNext,
-                            onPressed: _openNextArticle,
+                          child: Semantics(
+                            button: true,
+                            enabled: !_openingNext,
+                            hint: matches == null && !state.isReaderLoading
+                                ? readingText(context, '在文末再按一次向下键打开下一篇',
+                                    'At the end, press Down Arrow again to open the next article')
+                                : null,
+                            child: ReederButton(
+                              key: const ValueKey('next-article-footer'),
+                              variant: ReederButtonVariant.outlined,
+                              label: l10n.nextArticle,
+                              disabled: _openingNext,
+                              onPressed: _openNextArticle,
+                            ),
                           ),
                         ),
                       ),
@@ -1078,14 +1127,8 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
             tagStates: state.tagStates,
             laterTagId: state.laterTagId,
             bookmarksTagId: state.bookmarksTagId,
-            onToggleStar: () => ref
-                .read(articleDetailControllerProvider(
-                    (widget.articleId, widget.timelineId)).notifier)
-                .toggleStarred(),
-            onToggleTag: (tagId) => ref
-                .read(articleDetailControllerProvider(
-                    (widget.articleId, widget.timelineId)).notifier)
-                .toggleTag(tagId),
+            onToggleStar: controller.toggleStarred,
+            onToggleTag: controller.toggleTag,
             onMarkAsUnread: () {
               ref
                   .read(articleDetailControllerProvider(
@@ -1162,26 +1205,33 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
     _paging.currentState?.turn(dx < 0 ? 1 : -1);
   }
 
-  Future<void> _openNextArticle() async {
+  Future<void> _openNextArticle() => _openAdjacentArticle(
+      newer: ref.read(sortOrderProvider) == SortOrder.oldest);
+
+  Future<void> _openAdjacentArticle({required bool newer}) async {
     if (_openingNext) return;
     setState(() => _openingNext = true);
-    final l10n = AppLocalizations.of(context)!;
+    final previous = newer != (ref.read(sortOrderProvider) == SortOrder.oldest);
     try {
-      final nextId = await ref
-          .read(articleDetailControllerProvider(
-              (widget.articleId, widget.timelineId)).notifier)
-          .loadNextArticle();
+      final nextId = !previous
+          ? await ref
+              .read(articleDetailControllerProvider(
+                  (widget.articleId, widget.timelineId)).notifier)
+              .loadNextArticle()
+          : await adjacentArticleId(ref, widget.timelineId, widget.articleId,
+              newer: newer);
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (nextId != null) {
         context.pushReplacement(
             '/timeline/${widget.timelineId}/article/$nextId',
             extra: {'forceReader': widget.forceReader});
       } else {
-        ReederToast.show(context, l10n.endOfTimeline);
+        showArticleNavigationMessage(context, previous: previous);
       }
     } catch (_) {
-      if (mounted)
-        ReederToast.show(context, l10n.nextArticleFailed, isError: true);
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        showArticleNavigationMessage(context, previous: previous, failed: true);
+      }
     } finally {
       if (mounted) setState(() => _openingNext = false);
     }

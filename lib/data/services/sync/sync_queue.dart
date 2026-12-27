@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
+import 'feedbin_sync_service.dart';
 import 'sync_models.dart';
 import 'sync_service.dart';
 
@@ -95,7 +96,12 @@ class SyncQueue {
       );
       final itemIds = List<String>.from(jsonDecode(queueItem.itemIds));
 
-      await execute(syncService, action, itemIds);
+      if (action == SyncQueueAction.removeFeed &&
+          syncService is FeedbinSyncService) {
+        await syncService.retryRemoveFeeds(itemIds);
+      } else {
+        await execute(syncService, action, itemIds);
+      }
 
       // 成功后删除队列项
       await _localDataSource.deleteQueueItem(queueItem.id);
@@ -120,7 +126,7 @@ class SyncQueue {
     }
   }
 
-  /// 在线回写与离线重试使用同一份操作映射。
+  /// 在线回写与离线重试的通用操作映射。Feedbin 退订重试在 [_push] 处理。
   static Future<void> execute(
     SyncService syncService,
     SyncQueueAction action,

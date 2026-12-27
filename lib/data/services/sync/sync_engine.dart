@@ -4,6 +4,8 @@ import '../../../core/utils/app_logger.dart';
 import '../../datasources/local/sync_local_ds.dart';
 import '../auth/auth_service.dart';
 import '../auth/oauth_handler.dart';
+import 'account_repair.dart';
+import 'feedbin_sync_service.dart';
 import 'reader_sync_service.dart';
 import 'sync_models.dart';
 import 'sync_queue.dart';
@@ -205,6 +207,51 @@ class SyncEngine {
           {int? expectedAccountId, SyncService? verifiedSession}) =>
       runExclusive(() => _sync(expectedAccountId, verifiedSession));
 
+  /// A partial repair must never flush pending writes or advance lastSyncAt.
+  Future<int> repairAccount(int accountId, {required bool fetchRecent}) =>
+      runExclusive(() async {
+        _statusAccountId = accountId;
+        _updateStatus(SyncStatus.syncing);
+        try {
+          final account = await _localDataSource.getActiveAccount();
+          if (account == null || account.id != accountId) {
+            throw StateError('Sync account changed');
+          }
+          final type = SyncServiceType.values[account.serviceType];
+          if (!type.supportsAccountRepair) {
+            throw StateError('Unsupported account repair');
+          }
+          SyncService? service;
+          if (fetchRecent) {
+            if ((await _localDataSource.getAllQueueItems(accountId))
+                .isNotEmpty) {
+              throw StateError('Changes pending');
+            }
+            // Isolate credentials even if another account uses the same service.
+            service = _registry.createService(type);
+            final credentials = await _authService.getCredentials(accountId);
+            if (credentials == null ||
+                credentials.serviceType != type ||
+                service == null ||
+                service.serviceType != type ||
+                !await service.authenticate(credentials)) {
+              throw StateError('Cannot authenticate repair session');
+            }
+            if (service is FeedbinSyncService &&
+                !service.matchesLogin(account.username)) {
+              throw StateError('Feedbin login changed');
+            }
+          }
+          final added =
+              await repairAccountData(account, _localDataSource, service);
+          _updateStatus(SyncStatus.idle);
+          return added;
+        } catch (_) {
+          _updateStatus(SyncStatus.error);
+          rethrow;
+        }
+      });
+
   Future<SyncResult> rebuildReader(int accountId) =>
       runExclusive(() => _sync(accountId, null, rebuild: true));
 
@@ -251,8 +298,15 @@ class SyncEngine {
           activeService,
         );
       }
-      if (rebuild && activeService is! ReaderSyncService) {
+      if (rebuild &&
+          (activeService is! ReaderSyncService ||
+              activeService.serviceType != SyncServiceType.reader)) {
         throw StateError('Reader account required');
+      }
+      if (activeService is FeedbinSyncService &&
+          (account.serviceType != SyncServiceType.feedbin.index ||
+              !activeService.matchesLogin(account.username))) {
+        throw StateError('Feedbin login changed');
       }
       final syncStartedAt = DateTime.now();
       _log.info(
@@ -266,6 +320,14 @@ class SyncEngine {
 
       if (rebuild) {
         result = await (activeService as ReaderSyncService).rebuild(accountId);
+      } else if (activeService is FeedbinSyncService) {
+        result = await syncFeedbinAccount(
+            account,
+            _localDataSource,
+            activeService,
+            verifiedSession == null
+                ? lastSyncAt?.subtract(const Duration(minutes: 10))
+                : null);
       } else if (lastSyncAt == null || verifiedSession != null) {
         // 首次同步，执行全量同步
         _log.info(
@@ -342,6 +404,11 @@ class SyncEngine {
     final currentAccount = await _localDataSource.getActiveAccount();
     if (currentAccount?.id != ownerId ||
         !identical(service, _registry.activeService)) {
+      return null;
+    }
+    if (service is FeedbinSyncService &&
+        (currentAccount?.serviceType != SyncServiceType.feedbin.index ||
+            !service.matchesLogin(currentAccount?.username))) {
       return null;
     }
     if (currentAccount != null && service != null) {

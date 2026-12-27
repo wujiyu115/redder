@@ -20,8 +20,8 @@ class InoreaderRemoteDataSource {
   /// Google Reader API client wrapper.
   late final GoogleReaderApi _googleReaderApi;
 
-  InoreaderRemoteDataSource() {
-    _dio = Dio(
+  InoreaderRemoteDataSource({Dio? dio}) {
+    _dio = dio ?? Dio(
       BaseOptions(
         connectTimeout: const Duration(seconds: 15),
         receiveTimeout: const Duration(seconds: 30),
@@ -96,6 +96,11 @@ class InoreaderRemoteDataSource {
   Future<void> renameSubscription(String streamId, String newTitle) async {
     await _googleReaderApi.renameSubscription(streamId, newTitle);
   }
+
+  Future<void> moveSubscription(String streamId,
+      {String? addLabel, String? removeLabel}) =>
+      _googleReaderApi.moveSubscription(streamId,
+          addLabel: addLabel, removeLabel: removeLabel);
 
   /// Gets the tag list (folders/labels).
   Future<List<GReaderTag>> getTagList() async {

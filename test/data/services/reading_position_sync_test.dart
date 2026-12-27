@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:reeder/core/database/app_database.dart';
+import 'package:reeder/data/models/search_options.dart';
 import 'package:reeder/data/services/reading_position_auto_sync.dart';
 import 'package:reeder/data/services/reading_position_sync.dart';
 import 'package:reeder/data/services/webdav_backup.dart';
@@ -214,6 +215,145 @@ void main() {
           throwsFormatException);
     }
     expect(adapter.requests, isEmpty);
+  });
+
+  test('timeline sync is opt-in and restores a feed across different local ids',
+      () async {
+    final a = await account('https://reader.test', 'alice');
+    final b = await account('https://reader.test', 'alice');
+    const url = 'https://private.test/rss';
+    final first = await article(a, url, '$url/secret');
+    final second = await article(b, url, '$url/secret');
+    final articles = await db.select(db.feedItems).get();
+    String timeline(int owner, int feed) =>
+        '$owner/feed_$feed/oldest/true/short/false';
+    await db.into(db.scrollPositions).insert(ScrollPositionsCompanion.insert(
+          accountId: Value(a),
+          timelineId: timeline(a, articles.first.feedId),
+          lastItemId: Value(first),
+          itemDate: Value(articles.first.publishedAt),
+          itemOffset: const Value(-80),
+          savedAt: DateTime(2025),
+        ));
+    for (final id in [a, b]) {
+      await service.setEnabled(true, accountId: id, config: config);
+    }
+    await service.sync(config: config, accountId: a);
+    expect(adapter.files.keys.single, contains('reeder-progress-'));
+    await service.setTimelineEnabled(true, accountId: a);
+    await service.sync(config: config, accountId: a);
+    final payload = adapter.files.entries
+        .singleWhere((e) => e.key.contains('reeder-timelines-'));
+    expect(payload.value, isNot(contains('private.test')));
+    expect(payload.value, isNot(contains('feed_')));
+    expect(payload.value, isNot(contains('secret')));
+    await service.sync(config: config, accountId: b);
+    expect(await db.select(db.scrollPositions).get(), hasLength(1));
+    await service.setTimelineEnabled(true, accountId: b);
+    final result = await service.sync(config: config, accountId: b);
+    expect(result.applied, 1);
+    final restored = await (db.select(db.scrollPositions)
+          ..where((s) => s.accountId.equals(b)))
+        .getSingle();
+    expect(restored.lastItemId, second);
+    expect(restored.timelineId, timeline(b, articles.last.feedId));
+    expect(restored.itemDate, articles.last.publishedAt);
+    expect(restored.itemOffset, 0);
+    expect((await service.sync(config: config, accountId: b)).applied, 0);
+    await service.setEnabled(false, accountId: b, config: config);
+    await service.setEnabled(true, accountId: b, config: config);
+    expect(await service.timelineEnabled(b), isFalse);
+  });
+
+  test(
+      'a late remote timeline cannot replace a newer local scroll or cross accounts',
+      () async {
+    final a = await account('https://reader.test', 'alice');
+    final b = await account('https://reader.test', 'alice');
+    const feed = 'https://example.test/feed';
+    final id = await article(a, feed, '$feed/item');
+    final newer = await article(b, feed, '$feed/newer');
+    for (final owner in [a, b]) {
+      await service.setEnabled(true, accountId: owner, config: config);
+      await service.setTimelineEnabled(true, accountId: owner);
+    }
+    Future<void> save(int accountId, int item, int year) async {
+      await db.into(db.scrollPositions).insert(ScrollPositionsCompanion.insert(
+            accountId: Value(accountId),
+            timelineId: '$accountId/all/newest/false/any/false',
+            lastItemId: Value(item),
+            savedAt: DateTime(year),
+          ));
+    }
+
+    await save(a, id, 2024);
+    await service.sync(config: config, accountId: a);
+    expect((await service.sync(config: config, accountId: b)).applied, 0);
+    await article(b, feed, '$feed/item');
+    await save(b, newer, 2025);
+    expect((await service.sync(config: config, accountId: b)).applied, 0);
+    final row = await (db.select(db.scrollPositions)
+          ..where((s) => s.accountId.equals(b)))
+        .getSingle();
+    expect(row.lastItemId, newer);
+    final file =
+        adapter.files.keys.singleWhere((k) => k.contains('reeder-timelines-'));
+    final invalid = jsonDecode(adapter.files[file]!) as Map;
+    (invalid['positions'] as Map).values.single['saved'] = 99999999999;
+    adapter.files[file] = jsonEncode(invalid);
+    await expectLater(
+        service.sync(config: config, accountId: a), throwsFormatException);
+  });
+
+  test(
+      'saved searches map referenced feeds, same-second conflicts converge to the DAV snapshot',
+      () async {
+    final a = await account('https://reader.test', 'alice');
+    final b = await account('https://reader.test', 'alice');
+    final time = DateTime(2025);
+    const feed = 'https://feed.test/rss';
+    final remote = await article(a, feed, '$feed/remote');
+    final expected = await article(b, feed, '$feed/remote');
+    final local = await article(b, feed, '$feed/local');
+    Future<int> seed(int owner, int anchor, {int? reference}) async {
+      final id = (await (db.select(db.feedItems)
+                ..where((a) => a.id.equals(anchor)))
+              .getSingle())
+          .feedId;
+      final filter = await db.into(db.filters).insert(FiltersCompanion.insert(
+          accountId: Value(owner),
+          name: 'Private',
+          createdAt: time,
+          updatedAt: time,
+          savedSearch: Value(
+              SavedSearch('Story', SearchOptions(feedId: reference ?? id))
+                  .encode())));
+      await db.into(db.scrollPositions).insert(ScrollPositionsCompanion.insert(
+          timelineId: '$owner/filter_$filter/newest/true/any/false',
+          accountId: Value(owner),
+          lastItemId: Value(anchor),
+          savedAt: time));
+      await service.setEnabled(true, accountId: owner, config: config);
+      await service.setTimelineEnabled(true, accountId: owner);
+      return id;
+    }
+
+    final firstId = await seed(a, remote);
+    await seed(b, local);
+    await service.sync(config: config, accountId: a);
+    expect((await service.sync(config: config, accountId: b)).applied, 1);
+    expect((await service.sync(config: config, accountId: b)).applied, 0);
+    expect(
+        (await (db.select(db.scrollPositions)
+                  ..where((s) => s.accountId.equals(b)))
+                .getSingle())
+            .lastItemId,
+        expected);
+    final c = await account('https://reader.test', 'alice');
+    await article(c, feed, '$feed/remote');
+    final unrelated = await article(c, feed, '$feed/local');
+    await seed(c, unrelated, reference: firstId);
+    expect((await service.sync(config: config, accountId: c)).applied, 0);
   });
 
   test('merges across devices and accounts by stable article key', () async {

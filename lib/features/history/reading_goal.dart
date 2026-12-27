@@ -22,6 +22,10 @@ class ReadingGoalText {
   String get reminderDesc => zh
       ? '达到每日目标后发送通知（默认关闭）'
       : 'Notify when you reach your daily goal (off by default)';
+  String get dailyReminder => zh ? '每日阅读提醒' : 'Daily reading reminder';
+  String get reminderTime => zh ? '提醒时间（本地时间）' : 'Reminder time (local)';
+  String get denied =>
+      zh ? '请在系统设置中允许通知。' : 'Allow notifications in system settings.';
   String get progressTitle => zh ? '今日阅读进度' : 'Today’s reading progress';
   String progressValue(int read, int goal) =>
       zh ? '已读 $read / $goal 分钟' : '$read of $goal min read';

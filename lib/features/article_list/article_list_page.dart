@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,16 +18,17 @@ import '../../shared/widgets/empty_state.dart';
 import '../../shared/widgets/error_state.dart';
 import '../../shared/widgets/sync_icon_button.dart';
 import '../../shared/widgets/reeder_popup_menu.dart';
-import '../../shared/providers/account_provider.dart';
 import '../../shared/providers/settings_provider.dart';
 import '../../shared/providers/sync_provider.dart';
 import '../../data/services/article_duplicates.dart';
+import '../../data/services/reading_position_auto_sync.dart';
 import '../../data/services/scroll_position_service.dart';
 import '../../data/models/feed_item.dart';
 import '../../data/models/tag.dart';
 import '../../data/models/search_options.dart';
 import '../../shared/widgets/reeder_toast.dart';
 import '../../data/services/sync/sync_models.dart';
+import '../article_detail/widgets/reading_shortcuts.dart';
 import '../podcast_player/episode_actions.dart';
 import '../media/media_launcher.dart';
 import '../filter/filter_editor_strings.dart';
@@ -43,6 +45,7 @@ import '../../shared/widgets/reeder_dialog.dart';
 import '../../shared/widgets/reeder_list_tile.dart';
 import 'grouped_items.dart';
 import 'widgets/article_list_item.dart';
+import 'widgets/article_shortcut_actions.dart';
 import 'swipe_action.dart';
 import 'widgets/article_list_item_compact.dart';
 import 'widgets/timeline_control_button.dart';
@@ -73,6 +76,8 @@ class ArticleListPage extends ConsumerStatefulWidget {
 
 class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   final ScrollController _scrollController = ScrollController();
+  final _shortcutFocus = FocusNode(debugLabel: 'timeline shortcuts');
+  bool _openingArticle = false;
   bool _isRefreshing = false;
   Object? _window;
   int _move = 0;
@@ -119,6 +124,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   @override
   void dispose() {
     _scrollController.removeListener(_onScroll);
+    _shortcutFocus.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -143,16 +149,50 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         '${ref.read(sortOrderProvider).name}/${ref.read(hideReadArticlesProvider)}/'
         '${controller.readingLength?.name ?? 'any'}/${ref.read(groupByFeedProvider)}';
     // A cached manual refresh belongs to the previous visit, not this one.
-    final start = (_window == null ? widget.startAtTop : controller.refreshedWindow) ||
-        (controller.unreadOnly && key != _positionKey);
+    final start = _window == null ? widget.startAtTop : controller.refreshedWindow;
+    final unreadStart = controller.unreadOnly && key != _positionKey;
     _readHeights.clear();
     _headerHeights.clear();
+    final initial = _window == null && GoRouter.maybeOf(context) != null
+        ? GoRouterState.of(context).extra
+        : null;
     _window = controller.window;
     _positionKey = key;
-    unawaited(_restore(start: start));
+    if (initial is TimelineJump) {
+      _jump(initial);
+    } else {
+      unawaited(_restore(start: start, unreadStart: unreadStart));
+    }
   }
 
-  Future<void> _restore({bool latest = false, bool start = false}) async {
+  void _jump(TimelineJump jump) {
+    if (_window == null) return;
+    _shortcutFocus.requestFocus();
+    unawaited(_restore(
+        latest: jump == TimelineJump.latest, start: jump == TimelineJump.top));
+  }
+
+  FeedItem? get _shortcutItem {
+    final row = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<ScrollPastProbe>();
+    final focused = row?.reporter == _scrollPast ? row?.itemId : null;
+    final bounds = focused == null ? null : _scrollPast.rowBounds()[focused];
+    final id = bounds != null && bounds.bottom > 0 &&
+        _scrollController.hasClients && bounds.top < _scrollController.position.viewportDimension
+        ? focused
+        : _scrollPast.firstVisible()?.$1;
+    if (id == null) return null;
+    final state = ref.read(articleListControllerProvider(widget.timelineId));
+    return state.valueOrNull?.items.where((item) => item.id == id).firstOrNull;
+  }
+
+  void _scrollScreen(int direction) {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    position.pointerScroll(direction * position.viewportDimension * .9);
+  }
+
+  Future<void> _restore({bool latest = false, bool start = false, bool unreadStart = false}) async {
     final move = ++_move;
     _suppressScrollRead = true;
     final controller = _listController;
@@ -160,7 +200,20 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     bool active() => mounted && move == _move && controller == _listController;
     try {
       final saved = latest || start ? null : await _scrollService.getPosition(_positionKey);
-      if (!active() || (!latest && !start && saved == null)) return;
+      if (!active()) return;
+      if (!start && unreadStart) {
+        start = saved == null;
+        if (saved != null) {
+          try {
+            start = !await ref.read(readingPositionSyncProvider).timelineEnabled(controller.accountId);
+          } catch (_) {
+            // Leave the imported position intact if secure storage is locked.
+            return;
+          }
+          if (!active()) return;
+        }
+      }
+      if (!latest && !start && saved == null) return;
       final date = saved?.itemDate;
       final id = saved?.lastItemId;
       FeedItem? target;
@@ -387,6 +440,12 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     final theme = ReederTheme.of(context);
     final l10n = AppLocalizations.of(context)!;
     final provider = articleListControllerProvider(widget.timelineId);
+    ref.listen(timelineJumpProvider(widget.timelineId), (_, jump) {
+      if (jump == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.isCurrentOf(context) == true) _jump(jump);
+      });
+    });
     ref.listen(timelineSyncProvider, (_, __) {
       if (_isRefreshing || _window == null) return;
       _saveAnchor();
@@ -422,7 +481,7 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
         !widget.timelineId.startsWith('filter_');
     final unreadOnly = widget.timelineId == 'unread' || ref.watch(hideReadArticlesProvider);
 
-    return ReederScaffold(
+    final scaffold = ReederScaffold(
       navBar: ReederNavBar(
         title: title,
         showBackButton: true,
@@ -540,6 +599,41 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
           ),
         ],
       ),
+    );
+    return ReadingShortcuts(
+      focusNode: _shortcutFocus,
+      onAdjacent: ({required newer}) {
+        final item = _shortcutItem;
+        if (item != null) _openNextArticle(item, newer: newer);
+      },
+      onOpen: () {
+        final item = _shortcutItem;
+        if (item != null) openArticleExternally(context, item.url);
+      },
+      onLater: () {
+        final item = _shortcutItem;
+        if (item != null) _toggleLater(item.id);
+      },
+      onBookmark: () {
+        final item = _shortcutItem;
+        if (item != null) _toggleTag(item.id, bookmark: true);
+      },
+      onFavorite: () {
+        final item = _shortcutItem;
+        if (item != null) _toggleStarred(item.id, item.isStarred);
+      },
+      onTimeline: _jump,
+      onSpace: (repeat) {
+        final item = _shortcutItem;
+        if (item == null || resolveMediaKind(item) == MediaKind.article) {
+          _scrollScreen(1);
+        } else if (!repeat) {
+          playArticleMedia(context, ref, item, widget.timelineId,
+              layout?.feedTitles[item.feedId]);
+        }
+      },
+      onBackward: () => _scrollScreen(-1),
+      child: scaffold,
     );
   }
 
@@ -784,13 +878,28 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     // A stable key per item is what makes `findChildIndexCallback` work: rows
     // keep their Element/State when the window shifts instead of being rebuilt.
     final copies = _sources.copies[item.id];
-    Widget content = row;
+    Widget content = Focus(
+      onKeyEvent: (node, event) {
+        if (event.logicalKey != LogicalKeyboardKey.enter ||
+            HardwareKeyboard.instance.logicalKeysPressed.length != 1) {
+          return KeyEventResult.ignored;
+        }
+        if (event is KeyDownEvent) openItem();
+        return KeyEventResult.handled;
+      },
+      child: Builder(builder: (context) => ColoredBox(
+        color: Focus.of(context).hasFocus
+            ? ReederTheme.of(context).accentColor.withValues(alpha: .12)
+            : CupertinoColors.transparent,
+        child: row,
+      )),
+    );
     if (audio) {
-      content = Column(children: [row, EpisodeActions(item: item, timelineId: widget.timelineId, feedTitle: state.feedTitles[item.feedId])]);
+      content = Column(children: [content, EpisodeActions(item: item, timelineId: widget.timelineId, feedTitle: state.feedTitles[item.feedId])]);
     } else if (copies != null) {
       final text = AppLocalizations.of(context)!;
       final label = text.sourceCount(copies.length);
-      content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row,
+      content = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [content,
         ReederButton.text(label: label, onPressed: () async {
           final chosen = await ReederDialog.show<int>(context: context, builder: (dialog) => ReederDialog(
             title: label, content: SizedBox(height: MediaQuery.sizeOf(dialog).height * .45, width: double.maxFinite,
@@ -888,43 +997,26 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
   }
 
   /// Opens the next visible article in this timeline, matching list filters.
-  Future<void> _openNextArticle(FeedItem item) async {
-    final l10n = AppLocalizations.of(context)!;
+  Future<void> _openNextArticle(FeedItem item, {bool? newer}) async {
+    if (_openingArticle) return;
+    _openingArticle = true;
+    final oldest = ref.read(sortOrderProvider) == SortOrder.oldest;
+    final previous = newer != null && newer != oldest;
     try {
-      final tagId = widget.timelineId.startsWith('tag_')
-          ? int.tryParse(widget.timelineId.substring(4))
-          : null;
-      final tag =
-          tagId == null ? null : await ref.read(tagRepositoryProvider).getTagById(tagId);
-      final accountId = tag?.isBuiltIn == true
-          ? null
-          : await ref.read(accountSwitchProvider.notifier).resolve();
-      if (!mounted) return;
-      DateTime? recentAsOf;
-      if (widget.timelineId == 'recent') {
-        recentAsOf =
-            _listController.recentAsOf ?? ref.read(timelineClockProvider)();
-      }
-      final nextId = await ref.read(articleRepositoryProvider).getNextArticleId(
-            item.id,
-            timelineId: widget.timelineId,
-            accountId: accountId,
-            oldestFirst: ref.read(sortOrderProvider) == SortOrder.oldest,
-            unreadOnly: ref.read(hideReadArticlesProvider),
-            since: ref.read(timelineSinceProvider),
-            recentAsOf: recentAsOf,
-            readingLength: ref.read(readingLengthProvider(widget.timelineId)),
-          );
-      if (!mounted) return;
+      final nextId = await adjacentArticleId(ref, widget.timelineId, item.id,
+          newer: newer ?? oldest);
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
       if (nextId != null) {
         context.push('/timeline/${widget.timelineId}/article/$nextId');
       } else {
-        ReederToast.show(context, l10n.endOfTimeline);
+        showArticleNavigationMessage(context, previous: previous);
       }
     } catch (_) {
-      if (mounted) {
-        ReederToast.show(context, l10n.nextArticleFailed, isError: true);
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        showArticleNavigationMessage(context, previous: previous, failed: true);
       }
+    } finally {
+      _openingArticle = false;
     }
   }
 
@@ -1046,16 +1138,18 @@ class _ArticleListPageState extends ConsumerState<ArticleListPage> {
     }
   }
 
-  /// Toggles the "Later" tag on an article.
-  Future<void> _toggleLater(int itemId) async {
+  Future<void> _toggleLater(int itemId) => _toggleTag(itemId, bookmark: false);
+
+  Future<void> _toggleTag(int itemId, {required bool bookmark}) async {
     final tagRepo = ref.read(tagRepositoryProvider);
-    final laterTag = await tagRepo.getLaterTag();
-    if (laterTag != null) {
-      await tagRepo.toggleTag(laterTag.id, itemId);
-    }
+    final tag = await (bookmark
+        ? tagRepo.getBookmarksTag()
+        : tagRepo.getLaterTag());
+    if (tag == null) return;
+    await tagRepo.toggleTag(tag.id, itemId);
     if (mounted) {
       ref.read(articleListControllerProvider(widget.timelineId).notifier).reload();
-      // Keeps the "Later" badge on the source list in sync.
+      // Keep the source list badge in sync.
       ref.read(sourceListControllerProvider.notifier).scheduleReload();
     }
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -58,15 +59,19 @@ class ArticleHeader extends ConsumerWidget {
               const SizedBox(height: AppDimensions.spacing),
 
               // Title
-              Text.rich(
-                markedTitle ?? TextSpan(text: article.title),
-                style: theme.typography.articleTitle.copyWith(
-                  color: theme.primaryTextColor,
-                  height: 1.3,
-                  fontSize: layout?.titleSize,
-                  fontFamily: layout?.textStyle.fontFamily,
-                ),
-              ),
+              Semantics(
+                  container: true,
+                  header: true,
+                  sortKey: const OrdinalSortKey(0),
+                  child: Text.rich(
+                    markedTitle ?? TextSpan(text: article.title),
+                    style: theme.typography.articleTitle.copyWith(
+                      color: theme.primaryTextColor,
+                      height: 1.3,
+                      fontSize: layout?.titleSize,
+                      fontFamily: layout?.textStyle.fontFamily,
+                    ),
+                  )),
               const SizedBox(height: AppDimensions.spacingM),
 
               // Feed info row

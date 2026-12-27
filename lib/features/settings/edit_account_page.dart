@@ -248,25 +248,28 @@ class _EditAccountPageState extends ConsumerState<EditAccountPage> {
                       const SizedBox(height: AppDimensions.spacingM),
                     ],
 
-                    // Username / Email
-                    _buildFieldLabel(
-                      account.serviceType == SyncServiceType.feedbin
-                          ? l10n.email
-                          : l10n.username,
-                      theme,
-                    ),
-                    ReederTextField(
-                      controller: _usernameController,
-                      placeholder:
-                          account.serviceType == SyncServiceType.feedbin
-                              ? l10n.email
-                              : l10n.username,
-                      keyboardType:
-                          account.serviceType == SyncServiceType.feedbin
-                              ? TextInputType.emailAddress
-                              : null,
-                      onChanged: (_) => setState(() => _usernameError = null),
-                    ),
+                    if (account.serviceType == SyncServiceType.feedbin) ...[
+                      _buildFieldLabel(l10n.email, theme),
+                      Row(children: [
+                        Expanded(
+                            child: Text(account.username ?? '',
+                                style: theme.typography.body)),
+                        ReederButton.text(
+                          label: l10n.addAccount,
+                          onPressed: _isLoading
+                              ? null
+                              : () => context
+                                  .push('/settings/accounts/login/feedbin'),
+                        ),
+                      ]),
+                    ] else ...[
+                      _buildFieldLabel(l10n.username, theme),
+                      ReederTextField(
+                        controller: _usernameController,
+                        placeholder: l10n.username,
+                        onChanged: (_) => setState(() => _usernameError = null),
+                      ),
+                    ],
                     if (_usernameError != null)
                       _buildFieldError(_usernameError!, theme),
                     const SizedBox(height: AppDimensions.spacingM),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../../../core/network/dio_client.dart';
@@ -16,10 +18,14 @@ class FeedbinRemoteDataSource {
   static const String _baseUrl = 'https://api.feedbin.com/v2';
 
   /// Dio instance for HTTP requests.
-  final Dio _dio;
+  late final Dio _dio;
 
   /// Creates a new FeedbinRemoteDataSource instance.
-  FeedbinRemoteDataSource({Dio? dio}) : _dio = dio ?? DioClient.instance.dio;
+  FeedbinRemoteDataSource({Dio? dio}) {
+    final client = dio ?? DioClient.instance.dio;
+    // Dio.clone shares options by default, including authorization headers.
+    _dio = client.clone(options: client.options.copyWith(followRedirects: false));
+  }
 
   /// Sets Basic Auth credentials for subsequent requests.
   ///
@@ -27,19 +33,12 @@ class FeedbinRemoteDataSource {
   /// [password] - Feedbin account password or API key
   void setCredentials(String username, String password) {
     _dio.options.headers['Authorization'] =
-        'Basic ${_basicAuthHeader(username, password)}';
+        'Basic ${base64Encode(utf8.encode('$username:$password'))}';
   }
 
   /// Clears authentication headers.
   void clearCredentials() {
     _dio.options.headers.remove('Authorization');
-  }
-
-  /// Generates Basic Auth header value.
-  String _basicAuthHeader(String username, String password) {
-    final credentials = '$username:$password';
-    final encoded = Uri.encodeComponent(credentials);
-    return 'Basic $encoded';
   }
 
   /// Makes an authenticated GET request.
@@ -78,16 +77,68 @@ class FeedbinRemoteDataSource {
     return _dio.patch<T>(url, data: data);
   }
 
+  // Only carry the page number forward. Keep the endpoint and filters local.
+  static int? _nextPage(Response<List<dynamic>> response, int page) {
+    if (response.statusCode != 200) {
+      throw StateError('Incomplete Feedbin response');
+    }
+    final request = response.requestOptions.uri;
+    int? next;
+    for (final header in response.headers['link'] ?? const <String>[]) {
+      for (final link in header.split(RegExp(r',\s*(?=<)'))) {
+        final match = RegExp(r'^\s*<([^>]+)>\s*;(.*)$').firstMatch(link);
+        final rel = RegExp(
+          r'(?:^|;)\s*rel\s*=\s*(?:"([^"]+)"|([\w.-]+))\s*(?:;|$)',
+          caseSensitive: false,
+        ).firstMatch(match?[2] ?? '');
+        if (match == null || rel == null) {
+          throw const FormatException('Invalid Feedbin Link');
+        }
+        final relations = (rel[1] ?? rel[2]!).toLowerCase().split(RegExp(r'\s+'));
+        if (!relations.contains('next')) continue;
+        final uri = request.resolve(match[1]!);
+        final pages = uri.queryParametersAll['page'];
+        final raw = pages?.length == 1 ? pages!.single : '';
+        final number = int.tryParse(raw);
+        if (next != null ||
+            uri.scheme != request.scheme ||
+            uri.authority != request.authority ||
+            uri.path != request.path ||
+            number == null || number <= page || '$number' != raw) {
+          throw const FormatException('Invalid Feedbin next page');
+        }
+        next = number;
+      }
+    }
+    return next;
+  }
+
   // ─── Subscriptions ─────────────────────────────────────────────────────
 
   /// Gets all feed subscriptions.
   ///
   /// GET /subscriptions.json
   Future<List<FeedbinSubscription>> getSubscriptions() async {
-    final response = await _get<List<dynamic>>('/subscriptions.json');
-    return (response.data as List)
-        .map((json) => FeedbinSubscription.fromJson(json as Map<String, dynamic>))
-        .toList();
+    final subscriptions = <FeedbinSubscription>[];
+    final seen = <String>{};
+    int? page;
+    do {
+      final response = await _get<List<dynamic>>('/subscriptions.json',
+          queryParameters: page == null ? null : {'page': page});
+      final next = _nextPage(response, page ?? 1);
+      if (response.data!.isEmpty && (page != null || next != null)) {
+        throw StateError('Incomplete Feedbin subscriptions page');
+      }
+      for (final json in response.data!) {
+        final sub = FeedbinSubscription.fromJson(json as Map<String, dynamic>);
+        if (!seen.add(sub.id)) {
+          throw StateError('Repeated Feedbin subscription');
+        }
+        subscriptions.add(sub);
+      }
+      page = next;
+    } while (page != null);
+    return subscriptions;
   }
 
   /// Creates a new subscription.
@@ -137,7 +188,7 @@ class FeedbinRemoteDataSource {
   /// Gets entries (articles).
   ///
   /// GET /entries.json
-  /// Query params: page (int), since (int - timestamp), per_page (int)
+  /// Query params: page, since (ISO 8601 UTC), per_page.
   Future<FeedbinEntriesResponse> getEntries({
     int? page,
     DateTime? since,
@@ -148,13 +199,14 @@ class FeedbinRemoteDataSource {
       queryParameters['page'] = page;
     }
     if (since != null) {
-      queryParameters['since'] = since.millisecondsSinceEpoch ~/ 1000;
+      queryParameters['since'] = since.toUtc().toIso8601String();
     }
     if (perPage != null) {
       queryParameters['per_page'] = perPage;
     }
     final response = await _get<List<dynamic>>('/entries.json', queryParameters: queryParameters);
-    return FeedbinEntriesResponse.fromJson(response.data as List);
+    return FeedbinEntriesResponse.fromJson(response.data!,
+        nextPage: _nextPage(response, page ?? 1));
   }
 
   /// Gets unread entry IDs.
@@ -376,6 +428,7 @@ class FeedbinEntry {
   });
 
   factory FeedbinEntry.fromJson(Map<String, dynamic> json) {
+    final published = json['published'] ?? json['published_at'];
     return FeedbinEntry(
       id: json['id']?.toString() ?? '',
       title: json['title'] ?? '',
@@ -384,9 +437,7 @@ class FeedbinEntry {
       author: json['author'],
       summary: json['summary'],
       content: json['content'],
-      publishedAt: json['published_at'] != null
-          ? DateTime.parse(json['published_at'])
-          : DateTime.now(),
+      publishedAt: published != null ? DateTime.parse(published) : DateTime.now(),
       updatedAt: json['updated_at'] != null
           ? DateTime.parse(json['updated_at'])
           : null,
@@ -417,19 +468,22 @@ class FeedbinEntriesResponse {
 
   /// Total count of entries.
   final int totalCount;
+  final int? nextPage;
 
   const FeedbinEntriesResponse({
     required this.entries,
     required this.totalCount,
+    this.nextPage,
   });
 
-  factory FeedbinEntriesResponse.fromJson(List<dynamic> json) {
+  factory FeedbinEntriesResponse.fromJson(List<dynamic> json, {int? nextPage}) {
     final entries = json
         .map((e) => FeedbinEntry.fromJson(e as Map<String, dynamic>))
         .toList();
     return FeedbinEntriesResponse(
       entries: entries,
       totalCount: entries.length,
+      nextPage: nextPage,
     );
   }
 }
