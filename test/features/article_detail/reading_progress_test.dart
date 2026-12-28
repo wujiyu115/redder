@@ -466,6 +466,42 @@ void main() {
     expect(container.read(feed).requireValue.items[1].isRead, isTrue);
   });
 
+  testWidgets('archive lives beside offline saving in the bottom menu',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.localesTestValue = const [Locale('zh')];
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    await start(tester);
+    await open(tester, id);
+    final bar = find.byType(ArticleActionBar);
+    final t = AppLocalizations.of(tester.element(bar))!;
+    final archive = find.text('归档当前正文');
+    expect(archive, findsNothing);
+    expect(tester.getCenter(find.text(t.moreActions)).dx,
+        lessThan(tester.getCenter(find.text(t.nextArticle)).dx));
+    final scroll = tester.widget<ReadingProgress>(find.byType(ReadingProgress)).controller;
+    scroll.jumpTo(1250);
+    await tester.pumpAndSettle();
+    final offset = scroll.offset;
+    await tester.tap(find.text(t.moreActions));
+    await tester.pumpAndSettle();
+    expect(archive.hitTestable(), findsOneWidget);
+    expect(tester.getCenter(find.byIcon(CupertinoIcons.tray_arrow_down)).dy,
+        lessThan(tester.getCenter(archive).dy));
+    expect(tester.getCenter(archive).dy,
+        lessThan(tester.getCenter(find.text(t.addNarrationQueue)).dy));
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WebDAV'), findsOneWidget);
+    await tester.tap(find.text(t.cancel));
+    await tester.pumpAndSettle();
+    expect(archive, findsNothing);
+    expect(scroll.offset, offset);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'bottom tools float over the current paragraph and dismiss on scroll',
       (tester) async {
@@ -865,6 +901,10 @@ void main() {
         findsOneWidget);
     expect(find.text(t.readingTools), findsNothing);
     expect(find.text(t.readAloud), findsNothing);
+    await tester.tap(find.text(t.moreActions));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(CupertinoIcons.archivebox), findsNothing);
+    expect(find.text(t.narrationQueue), findsOneWidget);
   });
 
   test(

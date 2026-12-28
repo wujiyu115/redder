@@ -844,14 +844,6 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
                       ),
                     ),
 
-                    if (canRead && !state.isReaderLoading && matches == null)
-                      SliverToBoxAdapter(
-                        child: ArticleArchiveButton(
-                          item: state.article,
-                          content: content,
-                          source: state.feedTitle,
-                        ),
-                      ),
                     if (matches == null && highlights.isNotEmpty)
                       SliverToBoxAdapter(
                           child: ReederButton.text(
@@ -1043,6 +1035,10 @@ class _ArticleDetailPageState extends ConsumerState<ArticleDetailPage> {
         if (!_isFullscreen && matches == null)
           ArticleActionBar(
             onOpenOriginal: openOriginal,
+            onArchive: canRead && !state.isReaderLoading
+                ? () => archiveCurrentText(context, ref,
+                    item: state.article, content: content, source: state.feedTitle)
+                : null,
             onSummary: article && !state.isReaderLoading
                 ? () => _showSummary(state, content)
                 : null,

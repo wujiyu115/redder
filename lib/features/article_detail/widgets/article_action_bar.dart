@@ -4,7 +4,10 @@ import 'package:reeder/l10n/app_localizations.dart';
 import '../../../core/constants/app_dimensions.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/reeder_popup_menu.dart';
+import '../article_archive_page.dart';
 import 'reading_shortcuts.dart';
+
+typedef _Tool = (IconData, String, VoidCallback);
 
 class ArticleActionBar extends StatelessWidget {
   const ArticleActionBar({
@@ -19,6 +22,7 @@ class ArticleActionBar extends StatelessWidget {
     this.onEnablePaging,
     this.onReadingFocus,
     this.onReadingStats,
+    this.onArchive,
     this.onSaveOffline,
     this.offlineLabel,
     this.onAddNarrationQueue,
@@ -46,6 +50,7 @@ class ArticleActionBar extends StatelessWidget {
   final VoidCallback? onEnablePaging;
   final VoidCallback? onReadingFocus;
   final VoidCallback? onReadingStats;
+  final VoidCallback? onArchive;
   final VoidCallback? onSaveOffline;
   final String? offlineLabel;
   final VoidCallback? onAddNarrationQueue;
@@ -68,7 +73,7 @@ class ArticleActionBar extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final later = laterTagId;
     final queued = later != null && tagStates[later] == true;
-    final tools = [
+    final article = <_Tool>[
       if (onOpenOriginal != null)
         (
           CupertinoIcons.arrow_up_right_square,
@@ -81,18 +86,28 @@ class ArticleActionBar extends StatelessWidget {
           readingText(context, '摘录式摘要', 'Extractive summary'),
           onSummary!
         ),
-      if (onAutoScroll != null)
-        (CupertinoIcons.arrow_down_circle, l10n.autoScroll, onAutoScroll!),
-      if (onReadFromCurrent != null && !readingAloud)
-        (CupertinoIcons.play_arrow, l10n.readFromHere, onReadFromCurrent!),
-      if (onReadAloud != null)
-        (CupertinoIcons.speaker_2, l10n.readAloud, onReadAloud!),
-      if (onLayout != null)
-        (CupertinoIcons.textformat, l10n.readingLayout, onLayout!),
       if (onReadingStats != null)
         (CupertinoIcons.chart_bar, l10n.readingStats, onReadingStats!),
+    ];
+    final narration = <_Tool>[
+      if (onReadAloud != null)
+        (CupertinoIcons.speaker_2, l10n.readAloud, onReadAloud!),
+      if (onReadFromCurrent != null)
+        (CupertinoIcons.play_arrow, l10n.readFromHere, onReadFromCurrent!),
       if (onChooseVoice != null)
         (CupertinoIcons.waveform, l10n.chooseVoice, onChooseVoice!),
+    ];
+    final reading = <_Tool>[
+      if (onLayout != null)
+        (CupertinoIcons.textformat, l10n.readingLayout, onLayout!),
+      if (onReadingFocus != null)
+        (
+          CupertinoIcons.rectangle_compress_vertical,
+          l10n.readingFocus,
+          onReadingFocus!
+        ),
+      if (onAutoScroll != null)
+        (CupertinoIcons.arrow_down_circle, l10n.autoScroll, onAutoScroll!),
       if (onEnablePaging != null)
         (
           CupertinoIcons.arrow_left_right,
@@ -100,6 +115,14 @@ class ArticleActionBar extends StatelessWidget {
           onEnablePaging!
         ),
     ];
+    final groups = [
+      if (article.isNotEmpty) article,
+      if (narration.isNotEmpty) narration,
+      if (reading.isNotEmpty) reading,
+    ];
+    final single = groups.length == 1 && groups.first.length == 1
+        ? groups.first.first
+        : null;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.backgroundColor,
@@ -129,22 +152,20 @@ class ArticleActionBar extends StatelessWidget {
                 label: l10n.stopReading,
                 selected: true,
                 onPressed: onReadAloud)
-          else if (tools.length == 1)
+          else if (single != null)
             _ActionButton(
-                icon: tools.single.$1,
-                label: tools.single.$2,
-                onPressed: tools.single.$3)
-          else if (tools.isNotEmpty)
-            _ReadingTools(tools),
-          _ActionButton(
-            icon: CupertinoIcons.chevron_forward,
-            label: l10n.nextArticle,
-            onPressed: onNextArticle,
-          ),
+                icon: single.$1, label: single.$2, onPressed: single.$3)
+          else if (groups.isNotEmpty)
+            _ReadingTools(groups),
           _ActionButton(
             icon: CupertinoIcons.ellipsis,
             label: l10n.moreActions,
             onPressed: () => _showMore(context),
+          ),
+          _ActionButton(
+            icon: CupertinoIcons.chevron_forward,
+            label: l10n.nextArticle,
+            onPressed: onNextArticle,
           ),
         ].map((button) => Expanded(child: button)).toList(),
       ),
@@ -158,9 +179,8 @@ class ArticleActionBar extends StatelessWidget {
     final action = await ReederPopupMenu.show(
       context: context,
       position: box.localToGlobal(box.size.topRight(Offset.zero)),
+      width: MediaQuery.textScalerOf(context).scale(220).clamp(240.0, 340.0),
       items: [
-        ReederPopupMenuItem(
-            id: 'unread', label: l10n.markUnread, isDisabled: !isRead),
         if (bookmark != null)
           ReederPopupMenuItem(
               id: 'bookmark',
@@ -170,17 +190,45 @@ class ArticleActionBar extends StatelessWidget {
                       ? CupertinoIcons.bookmark_fill
                       : CupertinoIcons.bookmark,
                   size: 18)),
-        ReederPopupMenuItem(id: 'share', label: l10n.share),
-        if (onReadingFocus != null)
-          ReederPopupMenuItem(id: 'reading_focus', label: l10n.readingFocus),
         if (onSaveOffline != null)
           ReederPopupMenuItem(
-              id: 'save_offline', label: offlineLabel ?? l10n.saveOffline),
+              id: 'save_offline',
+              label: offlineLabel ?? l10n.saveOffline,
+              icon: const Icon(CupertinoIcons.tray_arrow_down, size: 18),
+              showSeparatorAfter: onArchive == null),
+        if (onArchive != null)
+          ReederPopupMenuItem(
+              id: 'archive',
+              label: ArchiveText.of(context).save,
+              icon: const Icon(CupertinoIcons.archivebox, size: 18),
+              showSeparatorAfter: true),
+        // The stop button replaces the tools while narration is active.
+        if (readingAloud && onReadingFocus != null)
+          ReederPopupMenuItem(
+              id: 'reading_focus',
+              label: l10n.readingFocus,
+              icon: const Icon(CupertinoIcons.rectangle_compress_vertical,
+                  size: 18)),
         if (onAddNarrationQueue != null)
           ReederPopupMenuItem(
-              id: 'add_narration_queue', label: l10n.addNarrationQueue),
+              id: 'add_narration_queue',
+              label: l10n.addNarrationQueue,
+              icon: const Icon(CupertinoIcons.text_badge_plus, size: 18)),
         if (onOpenNarrationQueue != null)
-          ReederPopupMenuItem(id: 'narration_queue', label: l10n.narrationQueue),
+          ReederPopupMenuItem(
+              id: 'narration_queue',
+              label: l10n.narrationQueue,
+              icon: const Icon(CupertinoIcons.music_note_list, size: 18),
+              showSeparatorAfter: true),
+        ReederPopupMenuItem(
+            id: 'unread',
+            label: l10n.markUnread,
+            icon: const Icon(CupertinoIcons.envelope_badge, size: 18),
+            isDisabled: !isRead),
+        ReederPopupMenuItem(
+            id: 'share',
+            label: l10n.share,
+            icon: const Icon(CupertinoIcons.share, size: 18)),
       ],
     );
     if (!context.mounted) return;
@@ -193,6 +241,8 @@ class ArticleActionBar extends StatelessWidget {
         onShare();
       case 'reading_focus':
         onReadingFocus?.call();
+      case 'archive':
+        onArchive?.call();
       case 'save_offline':
         onSaveOffline?.call();
       case 'add_narration_queue':
@@ -204,8 +254,8 @@ class ArticleActionBar extends StatelessWidget {
 }
 
 class _ReadingTools extends StatefulWidget {
-  const _ReadingTools(this.actions);
-  final List<(IconData, String, VoidCallback)> actions;
+  const _ReadingTools(this.groups);
+  final List<List<_Tool>> groups;
 
   @override
   State<_ReadingTools> createState() => _ReadingToolsState();
@@ -217,6 +267,19 @@ class _ReadingToolsState extends State<_ReadingTools> {
   void _close() {
     if (_portal.isShowing) setState(_portal.hide);
   }
+
+  Widget _toolRow(Iterable<_Tool> tools) => Row(children: [
+        for (final (icon, label, action) in tools)
+          Expanded(
+              child: _ActionButton(
+                  icon: icon,
+                  label: label,
+                  accent: true,
+                  onPressed: () {
+                    _close();
+                    action();
+                  })),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -238,6 +301,7 @@ class _ReadingToolsState extends State<_ReadingTools> {
                 .dy;
             return Padding(
               padding: EdgeInsets.only(
+                  top: AppDimensions.navBarHeight,
                   bottom:
                       info.overlaySize.height - top + AppDimensions.spacingS),
               child: Align(
@@ -266,27 +330,20 @@ class _ReadingToolsState extends State<_ReadingTools> {
                         ],
                       ),
                       child: SingleChildScrollView(
-                        child: LayoutBuilder(builder: (context, constraints) {
-                          final columns = widget.actions.length > 3
-                              ? 3
-                              : widget.actions.length;
-                          return Wrap(
-                              alignment: WrapAlignment.center,
-                              children: [
-                                for (final (icon, label, action)
-                                    in widget.actions)
-                                  SizedBox(
-                                      width: constraints.maxWidth / columns,
-                                      child: _ActionButton(
-                                          icon: icon,
-                                          label: label,
-                                          accent: true,
-                                          onPressed: () {
-                                            _close();
-                                            action();
-                                          })),
-                              ]);
-                        }),
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          for (final group in widget.groups) ...[
+                            if (group != widget.groups.first)
+                              Container(
+                                  height: AppDimensions.separatorThickness,
+                                  color: theme.separatorColor),
+                            if (group.length == 4) ...[
+                              _toolRow(group.take(2)),
+                              _toolRow(group.skip(2)),
+                            ] else
+                              _toolRow(group),
+                          ],
+                        ]),
                       ),
                     ),
                   ),
@@ -339,8 +396,8 @@ class _ActionButton extends StatelessWidget {
       onTap: onPressed,
       child: ExcludeSemantics(
         child: CupertinoButton(
-          padding: const EdgeInsets.symmetric(
-              vertical: AppDimensions.spacingS,
+          padding: EdgeInsets.symmetric(
+              vertical: accent ? AppDimensions.spacingXS : AppDimensions.spacingS,
               horizontal: AppDimensions.spacingXS),
           onPressed: onPressed,
           child: Column(
@@ -355,6 +412,8 @@ class _ActionButton extends StatelessWidget {
                         style: theme.typography.caption.copyWith(color: color)))
               else
                 Text(label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: theme.typography.caption.copyWith(color: color)),
             ],

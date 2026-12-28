@@ -216,3 +216,9 @@ Flutter 全量 1,459 项通过，最终定向回归 63 项通过，静态分析 
 Flutter 全量 1,483 项、同步和账号专项 214 项通过，静态分析 15 条 info、0 错误与警告。专项涵盖换邮箱时隔离旧队列、退订重试、订阅重建、短页续拉和本地并发修改。上述边界条件使用自动化测试，未在托管端制造故障。脱敏结果保存在 `/mnt/c/Users/ejoy/redder-review.CZMQ3b/results-b17`。
 
 Feedly 与 Inoreader 未完成真人验证和 OAuth 授权。[Feedly 授权文档](https://developers.feedly.com/reference/authorization) 把自助 API 令牌限定于企业客户。[Inoreader 开发者文档](https://www.inoreader.com/developers/app-auth) 说明免费账号不能取得开发者 API 权限。这些限制与使用已获批第三方应用登录的条件需要分别核实。
+
+### B18 · 2026-12-28 文章底部工具栏
+
+`3695303` 加工作区改动。MuMu Android 15 实例 3，720×1280、DPR 2，独立 x64 Release 包 `com.reeder.reeder.tool18`，使用合成中文文章。归档入口从标题下方移至「更多操作」的保存分组。实测滚动到第三节、取消归档，取消前后正文区域截图逐像素一致。确认保存显示成功，再次保存提示保留原快照。截图和测试摘要见 `/mnt/c/Users/ejoy/redder-review.CZMQ3b/results-b18`，测试包已卸载。
+
+Flutter 全量 1,485 项通过，含窄屏、横屏、大字号和媒体页入口检查。静态分析 15 条 info，0 错误与警告。本批仅验证交互与布局，未测首屏与帧耗时，未做 iOS 验收。

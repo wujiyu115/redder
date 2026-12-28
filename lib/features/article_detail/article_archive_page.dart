@@ -38,8 +38,8 @@ class ArchiveText {
       : 'Cannot access the local archive. Please try again.';
   String get noText => zh ? '当前正文没有可归档的文字' : 'No text to archive in this view';
   String get empty => zh
-      ? '暂无归档。可在文章详情中归档当前正文。'
-      : 'No snapshots yet. Archive the current text from an article.';
+      ? '暂无归档。在文章底部点「更多操作」，选择「归档当前正文」。'
+      : 'No snapshots yet. In an article, choose More actions, then Archive current text.';
   String get remove =>
       zh ? '永久删除这份本机快照？' : 'Permanently delete this local snapshot?';
   String get untitled => zh ? '无标题快照' : 'Untitled snapshot';
@@ -58,50 +58,37 @@ bool _active(WidgetRef ref, int? account) =>
     ref.read(activeAccountIdProvider).asData == AsyncData<int?>(account) &&
     !ref.read(resettingDataProvider);
 
-class ArticleArchiveButton extends ConsumerWidget {
-  const ArticleArchiveButton(
-      {super.key, required this.item, required this.content, this.source});
-  final FeedItem item;
-  final String content;
-  final String? source;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final copy = ArchiveText.of(context);
-    final account = item.accountId;
-    return ReederButton.text(
-        label: copy.save,
-        onPressed: () async {
-          final confirmed = await ReederDialog.show<bool>(
-              context: context,
-              builder: (_) =>
-                  ReederDialog(title: copy.save, message: copy.hint, actions: [
-                    ReederDialogAction(
-                        label: AppLocalizations.of(context)!.cancel),
-                    ReederDialogAction(
-                        label: AppLocalizations.of(context)!.save, value: true),
-                  ]));
-          if (confirmed != true || !context.mounted) return;
-          try {
-            await ref.read(activeAccountIdProvider.future);
-            if (!context.mounted || !_active(ref, account)) return;
-            final text = articleParagraphs(content).join('\n\n');
-            if (text.isEmpty) {
-              ReederToast.show(context, copy.noText, isError: true);
-              return;
-            }
-            final saved = await ref
-                .read(articleArchiveServiceProvider)
-                .save(account, item, text, source: source);
-            if (!context.mounted || !_active(ref, account)) return;
-            ref.invalidate(articleArchivesProvider(account));
-            ReederToast.show(context, saved ? copy.saved : copy.exists);
-          } catch (_) {
-            if (context.mounted) {
-              ReederToast.show(context, copy.failed, isError: true);
-            }
-          }
-        });
+Future<void> archiveCurrentText(BuildContext context, WidgetRef ref,
+    {required FeedItem item, required String content, String? source}) async {
+  final copy = ArchiveText.of(context);
+  final account = item.accountId;
+  final confirmed = await ReederDialog.show<bool>(
+      context: context,
+      builder: (_) =>
+          ReederDialog(title: copy.save, message: copy.hint, actions: [
+            ReederDialogAction(label: AppLocalizations.of(context)!.cancel),
+            ReederDialogAction(
+                label: AppLocalizations.of(context)!.save, value: true),
+          ]));
+  if (confirmed != true || !context.mounted) return;
+  try {
+    await ref.read(activeAccountIdProvider.future);
+    if (!context.mounted || !_active(ref, account)) return;
+    final text = articleParagraphs(content).join('\n\n');
+    if (text.isEmpty) {
+      ReederToast.show(context, copy.noText, isError: true);
+      return;
+    }
+    final saved = await ref
+        .read(articleArchiveServiceProvider)
+        .save(account, item, text, source: source);
+    if (!context.mounted || !_active(ref, account)) return;
+    ref.invalidate(articleArchivesProvider(account));
+    ReederToast.show(context, saved ? copy.saved : copy.exists);
+  } catch (_) {
+    if (context.mounted) {
+      ReederToast.show(context, copy.failed, isError: true);
+    }
   }
 }
 

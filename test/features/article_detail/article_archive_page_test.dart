@@ -9,6 +9,7 @@ import 'package:reeder/core/theme/light_theme.dart';
 import 'package:reeder/data/models/feed_item.dart';
 import 'package:reeder/data/services/article_archive_service.dart';
 import 'package:reeder/features/article_detail/article_archive_page.dart';
+import 'package:reeder/features/article_detail/widgets/article_action_bar.dart';
 import 'package:reeder/l10n/app_localizations.dart';
 import 'package:reeder/shared/providers/account_provider.dart';
 
@@ -82,14 +83,29 @@ void main() {
       (tester) async {
     await show(
         tester,
-        ArticleArchiveButton(
-            item: _item,
-            content:
-                '<p>One &amp; two</p><script>ignore</script><img src="https://example.test/image"><p>Three</p>'));
+        Consumer(
+            builder: (context, ref, _) => ArticleActionBar(
+                  readingAloud: false,
+                  isStarred: false,
+                  isRead: true,
+                  tagStates: const {},
+                  onToggleStar: () {},
+                  onToggleTag: (_) {},
+                  onMarkAsUnread: () {},
+                  onShare: () {},
+                  onNextArticle: null,
+                  onArchive: () => archiveCurrentText(context, ref,
+                      item: _item,
+                      content:
+                          '<p>One &amp; two</p><script>ignore</script><img src="https://example.test/image"><p>Three</p>'),
+                )));
+    expect(find.text('Archive current text'), findsNothing);
+    await tap(tester, 'More actions');
     await tap(tester, 'Archive current text');
     expect(find.textContaining('WebDAV'), findsOneWidget);
     await tap(tester, 'Cancel');
     expect(archive.saved, isNull);
+    await tap(tester, 'More actions');
     await tap(tester, 'Archive current text');
     await tap(tester, 'Save');
     expect(archive.saved, 'One & two\n\nThree');
